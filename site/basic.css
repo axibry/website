@@ -1,0 +1,9 @@
+@import "fonts.css";
+:root{color-scheme:light dark;--bg:#fff8ec;--fg:#2a1636;--link:#a3243f;--line:#e0c9b4}
+@media (prefers-color-scheme:dark){:root{--bg:#21102b;--fg:#f8e8d4;--link:#ffb84d;--line:#553a63}}
+body{max-width:38rem;margin:0 auto;padding:2.5rem 1.25rem 5rem;background:var(--bg);color:var(--fg);font:1.1875rem/1.55 "Alegreya Sans",system-ui,sans-serif}
+h1,h2{font-family:"Londrina Solid","Alegreya Sans",sans-serif;font-weight:400;line-height:1.1}
+h1{font-size:3rem;margin:0}h2{font-size:2rem;margin:0 0 .5rem}h3{font-size:1.1875rem;margin:1.25rem 0 0}h3+p{margin-top:.1rem}
+a{color:var(--link);text-underline-offset:.15em}a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.1rem}section{margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--line)}
+ul{padding-left:1.2rem}li{margin:.3rem 0}small{font-size:1rem;opacity:.75}

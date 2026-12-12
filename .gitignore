@@ -1,0 +1,5 @@
+.venv-blender/
+node_modules/
+__pycache__/
+*.blend1
+.claude/

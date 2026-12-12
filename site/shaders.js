@@ -14,7 +14,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.);
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV; in vec2 vUv; in vec4 vC;
-uniform float lineW; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
+uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
 ${NOISE}
 // a constant-width ink line where d (any field) crosses 0; gone once the pattern is too fine to read
 float ln(float d,float w){float f=max(fwidth(d),1e-6);return (1.-smoothstep(w-.6,w+.6,abs(d)/f));}
@@ -44,7 +44,7 @@ void main(){
  else if(kind==9.){ gloss=2.; }
  else if(kind==10.){ vec2 q=vec2(vP.x*.7+vP.z*.7,vP.y)*9.; float f=fbm(vec2(q.x*1.2,q.y*.8-time*2.2)+id)+.22-(q.y-5.6)*.12; c=f>.8?vec3(1.,.96,.7):f>.6?vec3(1.,.75,.2):f>.42?vec3(1.,.42,.12):vec3(.8,.16,.2); glow=1.; }
  vec3 lit=c;
- if(sky>.5){ float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); } lit=mix(c,vec3(1.,.83,.6),.28); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,1.); return; }
+ if(sky>.5){ float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); } lit=mix(c,vec3(1.,.83,.6),.28); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,0.); return; }
  float sun=0.; vec3 tint=vec3(0.); float I=0.;
  if(glow<.5){
   if(outside>.5){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float b=fbm(p*1.1+3.); I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
@@ -67,21 +67,22 @@ void main(){
  if(outside>.5){ // stepped aerial perspective, out to a pale gold sky
    float f=clamp((dist-8.)/23.,0.,1.); f=floor(f*6.+.5)/6.; vec3 air=mix(vec3(.28,.76,.72),vec3(1.,.83,.6),smoothstep(.2,1.,f)); if(kind!=6.) lit=mix(lit,air,f*.86); ink*=1.-f; lw=1.-f*.85; }
  vec3 inkc=outside>.5?vec3(.1,.16,.34):vec3(.13,.055,.17);
+ float hot=all(greaterThan(vP,hotA))&&all(lessThan(vP,hotB))?hotK:0.; lit=mix(lit,lit*1.1+vec3(.09,.07,.03),hot); // a station being pointed at
  lit=mix(lit,inkc,clamp(ink,0.,1.)*(glow>.5?0.:1.));
- oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id+seed,lw,outside,1.);
+ oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id+seed,lw,outside,hot);
 }`;
 export const postFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time;
 ${NOISE}
 vec3 skyc(vec2 u){ return vec3(0.); }
-float edge(vec2 u){ vec2 d=lw/res; vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
+float edge(vec2 u,out float hot){ vec2 d=lw/res; vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
  for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d); b[i]=texture(tI,u+O[i]*d); }
  float zm=min(z0,min(min(a[0].w,a[1].w),min(a[2].w,a[3].w)));
  for(int i=0;i<4;i+=2){ float l=abs(1./a[i].w+1./a[i+1].w-2./z0)*z0; e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.0004,abs(b[i].x-b[i+1].x))); }
- float w=i0.y,zz=z0; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].y; } return e*w; }
+ float w=i0.y,zz=z0; hot=i0.a; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].y; hot=b[i].a; } return e*w; }
 void main(){ vec2 u=vUv; // the pen wanders a little
  vec2 wob=(vec2(vn(u*res/lw/9.),vn(u*res/lw/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
- vec3 c=texture(tC,u).rgb; float e=edge(v); float out_=texture(tI,v).z; vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_);
+ vec3 c=texture(tC,u).rgb; float hot; float e=edge(v,hot); float out_=texture(tI,v).z; vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_); ink=mix(ink,vec3(1.,.97,.7),hot);
  c=mix(c,ink,e); float g=vn(u*res/lw*1.1)*.6+vn(u*res/lw*.31)*.4-.5; c+=g*.035; o=vec4(c,1.); }`;
 export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; 
-void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b)); oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,1.,1.); }`;
+void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b)); oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,1.,0.); }`;

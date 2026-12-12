@@ -10,6 +10,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/londrina-solid": "^5.3.1",
     "playwright-core": "^1.66.0",
     "three": "^0.187.0"
   }

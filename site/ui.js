@@ -1,0 +1,22 @@
+// The HUD, the label and the panel. The address is the state: #projects is the table, no hash is the whole room,
+// so links, Back and bookmarks need nothing extra. The panel's words come out of basic.html.
+const $=s=>document.querySelector(s);
+export function makeUI({go,hover}){
+  const panel=$("#panel"), words=$("#words"), label=$("#label"), hud=$("#hud"), links=Object.fromEntries([...document.querySelectorAll("#hud nav a")].map(a=>[a.hash.slice(1),a])), title=document.title;
+  let page=null, at="home";
+  const ready=fetch("basic.html").then(r=>{ if(!r.ok) throw Error(r.status); return r.text(); }).then(t=>{ page=new DOMParser().parseFromString(t,"text/html"); fill(); }).catch(e=>{ console.error("basic.html",e); page=false; fill(); });
+  function fill(){ if(at==="home") return; const s=page&&page.getElementById(at); words.replaceChildren(...(s?[...s.cloneNode(true).childNodes]:[])); if(page===false||(page&&!s)) words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; }
+  function route(){ const k=location.hash.slice(1), name=links[k]?k:"home", was=at; at=name; go(name);
+    for(const n in links) n===name?links[n].setAttribute("aria-current","true"):links[n].removeAttribute("aria-current");
+    const open=name!=="home"; panel.classList.toggle("open",open); panel.inert=!open; document.title=open?`${links[name].textContent.trim()} · ${title}`:title;
+    if(open){ panel.setAttribute("aria-label",links[name].textContent.trim()); if(was!==name){ fill(); panel.scrollTop=0; panel.focus({preventScroll:true}); } } else if(links[was]) links[was].focus({preventScroll:true,focusVisible:false}); }
+  const open=name=>{ const h=name==="home"?"":"#"+name; if(h===location.hash) return; history.pushState(null,"",location.pathname+location.search+h); route(); };
+  addEventListener("hashchange",route); addEventListener("popstate",route); addEventListener("keydown",e=>{ if(e.key==="Escape") open("home"); });
+  // links to "#" go home without leaving a bare # in the address
+  document.addEventListener("click",e=>{ const a=e.target.closest?.('a[href="#"]'); if(a&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); open("home"); } });
+  for(const k in links){ const a=links[k]; a.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse") hover(k); }); a.addEventListener("pointerleave",()=>hover(null)); a.addEventListener("focus",()=>{ if(a.matches(":focus-visible")) hover(k); }); a.addEventListener("blur",()=>hover(null)); }
+  const ui={ ready, open, hudHeight:()=>hud.offsetHeight,
+    panelSize(){ const side=panel.offsetWidth<innerWidth; return side?{w:panel.offsetWidth,h:0}:{w:0,h:panel.offsetHeight}; },
+    mark(k){ for(const n in links) links[n].classList.toggle("hot",n===k); },
+    label(k,x,y,ok=true){ label.classList.toggle("on",!!k&&ok); if(!k) return; if(label.textContent!==links[k].textContent.trim()) label.textContent=links[k].textContent.trim(); const w=label.offsetWidth; x=Math.max(8,Math.min(innerWidth-w-8,x-w/2)); y=Math.max(hud.offsetHeight+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
+  queueMicrotask(route); return ui; }
