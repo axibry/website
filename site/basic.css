@@ -101,18 +101,6 @@ body{
   justify-content:space-between;
   gap:1rem 1.25rem;
 }
-.brand-wrap{
-  display:flex;
-  align-items:center;
-  gap:.9rem;
-}
-.emblem{
-  width:52px;
-  height:52px;
-  flex:none;
-  display:block;
-  filter:drop-shadow(2px 2px 0 #0d0414);
-}
 .masthead h1,.masthead .site-name{
   font:400 clamp(2.25rem,5vw,3rem)/1 "Londrina Solid","Alegreya Sans",sans-serif;
   margin:0;
@@ -121,43 +109,6 @@ body{
   letter-spacing:.01em;
 }
 .masthead .site-name:hover{color:var(--amber)}
-.tagline{
-  margin:.2rem 0 0;
-  font-size:1rem;
-  color:#e2c6d8;
-}
-.cta-row{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:.6rem;
-}
-.cabin-btn{
-  display:inline-flex;
-  align-items:center;
-  gap:.4rem;
-  padding:.5rem .95rem;
-  background:var(--amber);
-  color:#21102b;
-  border:2.5px solid #0d0414;
-  box-shadow:3px 3px 0 #0d0414;
-  font:400 1.2rem/1 "Londrina Solid","Alegreya Sans",sans-serif;
-  text-decoration:none;
-  letter-spacing:.01em;
-  transition:transform .12s,box-shadow .12s,background .12s;
-}
-.cabin-btn:hover{
-  background:#ffd066;
-  transform:translate(-1px,-1px);
-  box-shadow:4px 4px 0 #0d0414;
-}
-.cabin-btn:active{transform:translate(1px,1px);box-shadow:2px 2px 0 #0d0414}
-.cabin-btn.ghost{
-  background:#361a48;
-  color:var(--cream);
-  border-color:#ffb938;
-}
-.cabin-btn.ghost:hover{background:#482460;color:var(--amber)}
 
 /* ---- station navigation pills ---- */
 .stations{
@@ -199,7 +150,6 @@ body{
 .banner{
   display:block;
   line-height:0;
-  border-bottom:3px solid var(--border);
   background:#21102b;
   overflow:hidden;
 }
@@ -221,12 +171,12 @@ a:hover{color:var(--link-hi)}
 a:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 
 /* ---- sections & illuminated dividers ---- */
-section{position:relative;padding-top:.25rem}
-section+section{margin-top:2.5rem;padding-top:2.5rem}
+section{position:relative;scroll-margin-top:1.25rem}
+section+section{margin-top:4.5rem}
 section+section::before{
   content:"";
   position:absolute;
-  top:0;left:0;right:0;
+  top:-2.9rem;left:0;right:0;
   height:22px;
   background:var(--divider) center/260px 22px no-repeat;
 }
@@ -319,6 +269,7 @@ code{
   border:1px solid var(--rule);
   padding:.08em .32em;
   border-radius:3px;
+  overflow-wrap:anywhere;
 }
 pre{
   overflow-x:auto;
@@ -340,10 +291,10 @@ hr{
   background:var(--divider) center/260px 22px no-repeat;
 }
 img{max-width:100%;height:auto}
+.table-wrap{overflow-x:auto;margin:1.25rem 0;padding:0 4px 4px 0}
 table{
   width:100%;
   border-collapse:collapse;
-  margin:1.25rem 0;
   border:2px solid var(--border);
   box-shadow:4px 4px 0 var(--shadow);
 }
@@ -372,13 +323,12 @@ body.post article h2{margin-top:2rem}
 }
 body.post article>p:first-of-type::first-letter{
   float:left;
-  margin:.12rem .55rem 0 0;
-  padding:.22rem .48rem .14rem;
-  background:#21102b;
-  color:var(--amber);
-  border:2px solid var(--border);
-  box-shadow:3px 3px 0 var(--shadow);
-  font:400 2.75rem/.9 "Londrina Solid","Alegreya Sans",sans-serif;
+  margin:.06rem .38rem -.12rem 0;
+  color:var(--red);
+  font:400 3.5rem/.82 "Londrina Solid","Alegreya Sans",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  body.post article>p:first-of-type::first-letter{color:var(--amber)}
 }
 body.post article figure,body.post article p>img{
   border:2.5px solid var(--border);
@@ -391,10 +341,8 @@ body.post article figure,body.post article p>img{
   flex-direction:column;
   align-items:center;
   gap:.65rem;
-  padding:1.25rem 1.5rem 1.85rem;
+  padding:1rem 1.5rem 2rem;
   text-align:center;
-  border-top:2px solid var(--rule);
-  margin:0 clamp(1.15rem,4.5vw,3rem);
   font-size:.98rem;
   color:var(--muted);
 }
@@ -404,7 +352,6 @@ body.post article figure,body.post article p>img{
 @media (max-width:600px){
   .stations{display:grid;grid-template-columns:repeat(3,1fr)}
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
-  .emblem{width:42px;height:42px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -413,7 +360,7 @@ body.post article figure,body.post article p>img{
 @media print{
   body{background:#fff;color:#000;padding:0}
   .folio{border:0;box-shadow:none;max-width:none}
-  .folio::before,.folio::after,.cabin-btn,.stations,.tailpiece{display:none}
+  .folio::before,.folio::after,.stations,.tailpiece{display:none}
   .masthead{background:#fff;color:#000;border-bottom:2px solid #000;padding:0 0 .75rem}
-  .masthead h1{color:#000}.tagline{color:#333}
+  .masthead h1,.masthead .site-name{color:#000}
 }

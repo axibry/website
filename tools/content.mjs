@@ -12,7 +12,7 @@ const SITE_TITLE = "Alexei Bendebury";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Station icons (matching site/index.html HUD) + chapbook window emblem & colophon tailpiece
+// Station icons (matching site/index.html HUD) + chapbook colophon tailpiece
 const ICONS = {
   about: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><path d="M12 2.5V8M12 16v5.5M2.5 12H8M16 12h5.5"/></svg>`,
   projects: `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10.5" ry="4.5" transform="rotate(-28 12 12)"/><circle class="f" cx="12" cy="12" r="3"/><circle class="f" cx="20.5" cy="6.5" r="1.6"/></svg>`,
@@ -22,8 +22,6 @@ const ICONS = {
   colophon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5v-7a7.5 7.5 0 0 1 15 0v7zM12 5V2"/><circle class="f" cx="9" cy="13" r="1.7"/><circle class="f" cx="15" cy="13" r="1.7"/></svg>`,
   default: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L21 12 12 21 3 12z"/><circle class="f" cx="12" cy="12" r="2.5"/></svg>`
 };
-
-const EMBLEM = `<svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="winSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f79a5a"/><stop offset="55%" stop-color="#ef5f8c"/><stop offset="100%" stop-color="#1fa3a0"/></linearGradient></defs><circle cx="32" cy="32" r="27" fill="url(#winSky)" stroke="#36c6b8" stroke-width="5"/><circle cx="32" cy="32" r="16" fill="none" stroke="#ffbe3d" stroke-width="2.4"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12" stroke="#21102b" stroke-width="3.4" stroke-linecap="round"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12" stroke="#ffbe3d" stroke-width="1.6" stroke-linecap="round"/><polygon points="32,19 42,32 32,45 22,32" fill="#7dfbe8" stroke="#21102b" stroke-width="2.6" stroke-linejoin="round"/><circle cx="32" cy="6" r="3" fill="#ffbe3d" stroke="#21102b" stroke-width="1.5"/><circle cx="58" cy="32" r="3" fill="#ffbe3d" stroke="#21102b" stroke-width="1.5"/><circle cx="32" cy="58" r="3" fill="#ffbe3d" stroke="#21102b" stroke-width="1.5"/><circle cx="6" cy="32" r="3" fill="#ffbe3d" stroke="#21102b" stroke-width="1.5"/></svg>`;
 
 const TAILPIECE = `<svg viewBox="0 0 170 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h42M124 22h42" opacity=".45"/><circle cx="56" cy="22" r="4.5" fill="#1f8f92"/><circle cx="114" cy="22" r="4.5" fill="#c9304a"/><circle cx="85" cy="22" r="16" fill="#21102b" stroke="#ffb938" stroke-width="2.2"/><circle cx="85" cy="22" r="9.5" stroke="#ffb938" stroke-width="1.5"/><path d="M85 6v32M69 22h32M73.7 10.7l22.6 22.6M96.3 10.7L73.7 33.3" stroke="#ffb938" stroke-width="1.4"/><circle cx="85" cy="22" r="4.5" fill="#ffb938" stroke="#21102b" stroke-width="1.6"/><circle cx="85" cy="22" r="1.8" fill="#c9304a" stroke="none"/></g></svg>`;
 
@@ -50,7 +48,7 @@ function renderMarkdown(md, shift = 0) {
       }
     });
   }
-  return parser.parse(md).trim();
+  return parser.parse(md).trim().replace(/<table>[\s\S]*?<\/table>/g, m => `<div class="table-wrap">${m}</div>`);
 }
 
 const postList = () => `<ul>\n${posts.map(p =>
@@ -107,17 +105,7 @@ ${meta.description ? `<meta name="description" content="${esc(meta.description)}
 <div class="folio" id="top">
 <header class="masthead">
   <div class="masthead-top">
-    <div class="brand-wrap">
-      ${EMBLEM}
-      <div>
-        <a class="site-name" href="../basic.html">${esc(SITE_TITLE)}</a>
-        <p class="tagline">Notes from the cabin</p>
-      </div>
-    </div>
-    <div class="cta-row">
-      <a class="cabin-btn ghost" href="../basic.html#writing">&larr; All writing</a>
-      <a class="cabin-btn" href="../#writing">3D cabin &rarr;</a>
-    </div>
+    <a class="site-name" href="../basic.html">${esc(SITE_TITLE)}</a>
   </div>
 </header>
 <main>
@@ -127,7 +115,7 @@ ${article}
 </main>
 <footer class="tailpiece">
   ${TAILPIECE}
-  <nav aria-label="Footer"><a href="#top">&uarr; Back to top</a> <a href="../basic.html#writing">&larr; All writing</a></nav>
+  <nav aria-label="Footer"><a href="../basic.html#writing">&larr; All writing</a></nav>
 </footer>
 </div>
 </body>
@@ -167,10 +155,7 @@ const basicHtml = `<!DOCTYPE html>
 <div class="folio" id="top">
 <header class="masthead">
   <div class="masthead-top">
-    <div class="brand-wrap">
-      ${EMBLEM}
-      <h1>${esc(SITE_TITLE)}</h1>
-    </div>
+    <h1>${esc(SITE_TITLE)}</h1>
   </div>
   <nav class="stations" aria-label="Sections">
     ${nav}
@@ -185,7 +170,6 @@ ${sections.map(s => s.html).join("\n\n")}
 </main>
 <footer class="tailpiece">
   ${TAILPIECE}
-  <nav aria-label="Footer"><a href="#top">&uarr; Back to top</a></nav>
 </footer>
 </div>
 </body>

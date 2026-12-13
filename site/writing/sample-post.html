@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Sample Post] Checking the Chapbook Layout · Alexei Bendebury</title>
+<meta name="description" content="Dummy post exercising all Markdown elements in the chapbook layout.">
+<meta name="theme-color" content="#20102a">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../basic.css">
+</head>
+<body class="post">
+<!-- Generated from content/writing/sample-post.md by `node tools/content.mjs` -->
+<div class="folio" id="top">
+<header class="masthead">
+  <div class="masthead-top">
+    <a class="site-name" href="../basic.html">Alexei Bendebury</a>
+  </div>
+</header>
+<main>
+<article>
+<h1>[Sample Post] Checking the Chapbook Layout</h1>
+<div class="post-meta">2026-12-13</div>
+<p>This is a dummy post for checking the standalone writing layout — delete <code>content/writing/sample-post.md</code> and run <code>node tools/content.mjs</code> whenever you want it removed. The opening paragraph tests the illuminated drop cap, body measure, line height, and how inline <code>code</code>, <strong>bold</strong>, <em>italic</em>, and <a href="../basic.html#writing">links</a> read against the parchment background.</p>
+<h2>Subheadings and Rhythm</h2>
+<p>Secondary headings pick up <code>Londrina Solid</code> with clean breathing room above them and no redundant bottom border. Short notes and longer essays should feel equally comfortable at this measure.</p>
+<h3>A Deeper Section</h3>
+<p>Third-level headings carry a small crimson/amber diamond marker before the title and sit snugly above their paragraph.</p>
+<blockquote>
+<p>Here is a cel-shaded pull quote or block quotation — framed with a crisp ink border, a bold left accent bar, and a hard offset shadow echoing the cabin&#39;s flat tones.</p>
+</blockquote>
+<h3>Lists, Rules, Code and Tables</h3>
+<p>Unordered lists swap standard dots for stepped kilim diamonds:</p>
+<ul>
+<li>First bullet with a <a href="../#about">relative link</a> back to a cabin station</li>
+<li>Second bullet with inline <code>const ink = &quot;#21102b&quot;</code> formatting</li>
+<li>Third bullet wrapping onto a second line to check hanging-indent alignment across the text column</li>
+</ul>
+<p>Ordered lists keep bold crimson/amber markers:</p>
+<ol>
+<li>Write Markdown in <code>content/writing/&lt;slug&gt;.md</code></li>
+<li>Run <code>node tools/content.mjs</code></li>
+<li>Inspect the compiled HTML in both light and dark mode</li>
+</ol>
+<hr>
+<pre><code class="language-js">// Fenced code block on deep cabin-plum paper
+const P = (x, y, z) =&gt; new THREE.Vector3(x, z, -y);
+console.log(&quot;Lighting the stove&quot;, P(0.35, 3.2, 2.0));
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Where it lives</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Masthead &amp; kilim frieze</td>
+<td><code>tools/content.mjs</code></td>
+<td>Shared with <code>basic.html</code></td>
+</tr>
+<tr>
+<td>Drop cap &amp; callouts</td>
+<td><code>site/basic.css</code></td>
+<td>Adapts to light and dark mode</td>
+</tr>
+<tr>
+<td>Post listing</td>
+<td><code>#writing</code> section</td>
+<td>Auto-sorted newest first</td>
+</tr>
+</tbody></table></div>
+</article>
+</main>
+<footer class="tailpiece">
+  <svg viewBox="0 0 170 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h42M124 22h42" opacity=".45"/><circle cx="56" cy="22" r="4.5" fill="#1f8f92"/><circle cx="114" cy="22" r="4.5" fill="#c9304a"/><circle cx="85" cy="22" r="16" fill="#21102b" stroke="#ffb938" stroke-width="2.2"/><circle cx="85" cy="22" r="9.5" stroke="#ffb938" stroke-width="1.5"/><path d="M85 6v32M69 22h32M73.7 10.7l22.6 22.6M96.3 10.7L73.7 33.3" stroke="#ffb938" stroke-width="1.4"/><circle cx="85" cy="22" r="4.5" fill="#ffb938" stroke="#21102b" stroke-width="1.6"/><circle cx="85" cy="22" r="1.8" fill="#c9304a" stroke="none"/></g></svg>
+  <nav aria-label="Footer"><a href="../basic.html#writing">&larr; All writing</a></nav>
+</footer>
+</div>
+</body>
+</html>
