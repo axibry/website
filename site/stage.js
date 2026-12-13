@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { P, query, sorry } from "./common.js";
 import { MATS } from "./materials.js";
 import { vert, frag, postFrag } from "./shaders.js";
-import { makeTextures, makeScreen } from "./textures.js";
+import { makeTextures } from "./textures.js";
+import { makeScreen } from "./screen.js";
 
 THREE.ColorManagement.enabled = false; // the palette is painted straight in screen colours
 

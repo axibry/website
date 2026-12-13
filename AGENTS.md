@@ -26,7 +26,8 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
 | `site/materials.js` | Material name → base colour, pattern number, options |
 | `site/shaders.js` | `frag`: patterns, the four flat tones, hatching. `postFrag`: ink lines and paper grain |
-| `site/textures.js` | Textiles, banners, script and the terminal screen, drawn on canvases |
+| `site/textures.js` | Textiles, banners and script, drawn on canvases |
+| `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |

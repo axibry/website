@@ -375,6 +375,3 @@ export function makeTextures(){ const T={
   map:map1(), map2:map2(), map3:map3(), label:labelTex(), dial:dialTex() };
   return T; }
 // the desk terminal: redrawn a few times a second
-export function makeScreen(){ const c=document.createElement("canvas"); c.width=c.height=256; const g=c.getContext("2d"), t=new THREE.CanvasTexture(c); t.flipY=false;
-  return {t,draw(s){ seed=777; g.fillStyle="#0d5560"; g.fillRect(0,0,256,256); g.strokeStyle="#7dffe0"; g.lineWidth=5; for(let i=1;i<4;i++){ g.beginPath(); g.arc(128,120,i*27,0,7); g.stroke(); } g.beginPath(); g.moveTo(128,120); g.lineTo(128+Math.cos(s)*84,120+Math.sin(s)*84); g.stroke();
-    g.fillStyle="#ff8fb0"; for(let i=0;i<5;i++){ const a=i*1.9+.4, r=24+i*13; if(((s-a)%6.283+6.283)%6.283<2.6){ g.beginPath(); g.arc(128+Math.cos(a)*r,120+Math.sin(a)*r,7,0,7); g.fill(); } } for(let i=0;i<6;i++) glyph(g,60+i*27,226,8,"#ffd27a",3); t.needsUpdate=true; }}; }
