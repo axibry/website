@@ -2,7 +2,7 @@
 
 A personal website whose front page is a live 3D room: a cabin in an alien forest, cel shaded with ink lines. Six things in the room are the site's sections. There is also a plain HTML page with the same words.
 
-**Art direction:** Moebius, *Kill Six Billion Demons*, *Sable*. Maximalist, futuristic, alien, warm; wood, textiles, stone, metal; saturated colours. Reference images live in `refs/`, which is on the owner's machine only. `refs/inspo.png` is the closest to the target, so look there first for how something should be built or hung.
+**Art direction:** Moebius, *Kill Six Billion Demons*, *Sable*. Maximalist, futuristic, alien, warm; wood, textiles, stone, metal; saturated colours. Reference images live in `refs/` (`refs/inspo_desert.png` and `refs/temperate.png` are closest to the target; `refs/copyrighted/` holds third-party art and is kept on the owner's machine only).
 
 ## How it fits together
 
@@ -112,7 +112,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 ## Rules
 
-- Never commit `refs/` (other people's art) or `node_modules/`. Both were deliberately removed from the git history.
+- Never commit `refs/copyrighted/` (other people's art) or `node_modules/`. Both are gitignored.
 - Text in `[square brackets]` in `content/*.md` is a placeholder for the owner to fill in. Don't invent biography, projects or posts.
 - Keep `basic.html` working without JavaScript, and keep all asset/link paths inside `site/` relative (no leading `/`) so the site works on both a custom domain and a GitHub Pages project subpath. In the cabin, keep keyboard navigation, focus handling and `prefers-reduced-motion` support.
 - `master` is the live direction. The `organic` branch is an archived alternative room and isn't kept up to date.

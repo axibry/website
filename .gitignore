@@ -2,8 +2,8 @@
 node_modules/
 .venv-blender/
 __pycache__/
-# reference images: other people's art, kept on this machine only
-/refs/
+# copyrighted reference images: other people's art, kept on this machine only
+/refs/copyrighted/
 # Blender's automatic backups
 *.blend1
 .claude/
