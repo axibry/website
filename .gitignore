@@ -1,5 +1,9 @@
-.venv-blender/
+# dependencies
 node_modules/
+.venv-blender/
 __pycache__/
+# reference images: other people's art, kept on this machine only
+/refs/
+# Blender's automatic backups
 *.blend1
 .claude/
