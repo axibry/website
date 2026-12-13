@@ -1,5 +1,9 @@
 # About
 
-[Placeholder: two or three sentences on who you are and what you do.]
+I work on training reliability at DeepMind. Before that, I worked on low-latency indexing systems for Google web search.
 
-[Placeholder: what you care about, or what you're working on now.]
+Some publications that credit me:
+
+- blah blah
+
+In my spare time, I like to explore books and music and play around with ways to discover more of them with LLMs.
