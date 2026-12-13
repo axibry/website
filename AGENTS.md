@@ -27,8 +27,9 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `content/*.md` | **All the words** (one Markdown file per station, plus optional `content/writing/*.md` posts) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `check.mjs` tests navigation |
+| `.github/workflows/pages.yml` | Compiles `content/*.md` and deploys `site/` to GitHub Pages on push to `master` |
 
-`site/` is static and has no build step. Three.js and the fonts are vendored in it.
+`site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
 
 ## Commands
 
@@ -37,7 +38,7 @@ Run from the repo root.
 ```sh
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/content.mjs                                   # compile content/*.md -> site/basic.html
-.venv-blender/bin/python scene/build.py                  # rebuild the room, ~25 s
+.venv-blender/bin/python scene/build.py                  # rebuild the room, ~55 s
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
@@ -45,6 +46,7 @@ node tools/check.mjs                                     # navigation test, ~1 m
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
+- Compression is a separate Node step because the PyPI `bpy` wheel omits native Draco/Meshopt `.so` bridges. `compress.mjs` uses 12-bit vertex color quantization so `pid` ink seams stay crisp and out-of-`[0,1]` metre UVs survive without `KHR_texture_transform`.
 - A full build + compress is repeatable: the same source gives a byte-identical `.glb`.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit `cabin.glb` and `cabin.blend` with the source that made them. The `.blend` is output: edits made in it are lost at the next build.
@@ -63,7 +65,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
-- Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. If a large shot times out, lower the supersampling.
+- Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. Don't run two large `shot.mjs` renders in parallel — CPU contention can trigger the screenshot timeout; if a single large shot times out, lower the supersampling.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - Put scratch renders outside the repo. `previews/` is committed: refresh the affected images when the look changes.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
@@ -79,10 +81,10 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 ## Modelling notes
 
-- **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint`. Lines also appear at creases and depth steps.
-- **Winding matters.** Faces are single sided unless the material has `two:1`. `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
+- **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` where `seed` is per-material, so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
+- **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `main.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
-- **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do.
+- **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
 - **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too.
 - **New material:** add the name to `materials.js`. Pattern 4 also needs a texture of the same name in `makeTextures()`. A missing name shows as magenta, with a console warning.
 - `build.py` is dense and runs top to bottom. Find things by the `# ----` headings.
@@ -104,12 +106,13 @@ Earlier reviews were mostly about physical plausibility. Before showing work, ch
 - **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `main.js`. They are not read from the model.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
+- **Changing the home look or `.glb` size:** when refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
 
 ## Rules
 
 - Never commit `refs/` (other people's art) or `node_modules/`. Both were deliberately removed from the git history.
 - Text in `[square brackets]` in `content/*.md` is a placeholder for the owner to fill in. Don't invent biography, projects or posts.
-- Keep `basic.html` working without JavaScript. In the cabin, keep keyboard navigation, focus handling and `prefers-reduced-motion` support.
+- Keep `basic.html` working without JavaScript, and keep all asset/link paths inside `site/` relative (no leading `/`) so the site works on both a custom domain and a GitHub Pages project subpath. In the cabin, keep keyboard navigation, focus handling and `prefers-reduced-motion` support.
 - `master` is the live direction. The `organic` branch is an archived alternative room and isn't kept up to date.
 
 ## Not done yet
