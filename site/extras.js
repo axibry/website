@@ -21,10 +21,23 @@ export const sky = new THREE.Mesh(
     depthWrite: false,
     vertexShader: `out vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: skyFrag,
+    uniforms: { night: shared.night, time: shared.time, moonAt: { value: new THREE.Vector3() } },
   }),
 );
 sky.renderOrder = -1;
 scene.add(sky);
+
+// ---- the moon: small and pale in the day sky. At night it is larger, and stands where the window has a gap in the trees
+const MOON = { day: P(-4.5, 95, 16.5), night: P(-3.2, 95, 9.4), grown: 1.6 }; // day is where scene/props.py puts it
+let moon = null;
+export function hangMoon(mesh) { moon = mesh; }
+
+function moveMoon() {
+  const n = shared.night.value, size = 1 + (MOON.grown - 1) * n, at = sky.material.uniforms.moonAt.value;
+  at.lerpVectors(MOON.day, MOON.night, n);
+  moon.scale.setScalar(size);
+  moon.position.copy(at).addScaledVector(MOON.day, -size);
+}
 
 // ---- the projector on the table: a small orrery of light
 const FLOAT = 0.95; // its height above the floor
@@ -86,6 +99,7 @@ export const steam = new THREE.Mesh(
       jit: { value: 0 },
       outside: { value: 0 },
       sky: { value: 0 },
+      gleam: { value: -1 }, // dimmer at night
       lineW: { value: 0.6 },
       seed: { value: 700 },
       tex: { value: null },
@@ -98,6 +112,7 @@ steam.frustumCulled = false;
 scene.add(steam);
 
 export function animate(t) {
+  if (moon) moveMoon();
   for (const [spin, speed] of orbits) spin.rotation.z = (t + 9) * speed;
   orrery.rotation.y = t * 0.15;
   orrery.position.y = FLOAT + Math.sin(t) * 0.015;

@@ -11,6 +11,9 @@ export const P = (x, y, z) => new THREE.Vector3(x, z, -y);
 // .matches is true when the visitor has asked for less motion
 export const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
+// .matches is true when the visitor's system is in dark mode. Then it is night in the cabin
+export const dark = matchMedia("(prefers-color-scheme:dark)");
+
 export function sorry() {
   document.getElementById("load").innerHTML =
     '<p>The cabin couldn’t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>';

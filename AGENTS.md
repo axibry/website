@@ -19,13 +19,14 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
-| `site/stage.js` | Renderer, lamps (`LIGHTS`), the sun's shadow, materials from `materials.js`, the passes that make a frame |
+| `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
+| `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
 | `site/view.js` | The camera's spring, leaning after the pointer, picking and highlighting stations |
-| `site/extras.js` | What isn't in the model: sky, the projector's orrery, steam |
+| `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, steam |
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
 | `site/materials.js` | Material name → base colour, pattern number, options |
-| `site/shaders.js` | `frag`: patterns, the four flat tones, hatching. `postFrag`: ink lines and paper grain |
+| `site/shaders.js` | `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
@@ -47,7 +48,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
-node tools/art.mjs                                       # remake the art on basic.html, ~4 min
+node tools/art.mjs                                       # remake the art on basic.html, ~10 min
 node tools/check.mjs                                     # navigation test, 1-2 min
 ```
 
@@ -70,6 +71,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 | `home` | The whole room |
 | `about` `projects` `writing` `lab` `links` `colophon` | A station with its panel open |
 | `lit-projects` | The home view with that station highlighted |
+| `night-home`, `night-lab`, … | Any of these in dark mode, when it is night |
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
@@ -114,19 +116,28 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 ## Values that must change together
 
 - **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
-- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and one lamp light in `stage.js`.
-- **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `stage.js`. They are not read from the model.
+- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and the orrery's light in `lamps.js`.
+- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. The robot, the terminal and the desk lantern have night lights too.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` for `basic.html`'s art (`cabin-*`, `pic-*` and `trim-*.webp` in `site/assets/`, not remade by the deploy). `node tools/art.mjs lab,trim` makes only those. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` for `basic.html`'s art (`cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, not remade by the deploy). `node tools/art.mjs lab,trim` makes only those. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
 
 ## Writing a post
 
 Add `content/writing/<slug>.md` and run `node tools/content.mjs`. It makes `site/writing/<slug>.html` and lists the post under Writing, newest first, after whatever `content/writing.md` says. Optional front matter: `title`, `date` (write `2026-12-13`, so posts sort), `description`. Deleting the Markdown removes the page at the next run.
 
+## Day and night
+
+Dark mode (`prefers-color-scheme`) is night. `shared.night` goes from 0 (day) to 1 (night), over `DUSK` seconds when the visitor's system switches, at once with reduced motion. `main.js` sets it and the shaders blend by it. `basic.html` shows the `-night` pictures through `<picture>`, and the panel has dark colours in `cabin.css`.
+
+- Keep the two apart: anything for night sits behind `if(night>0.)` or a blend by `night`, so day renders stay byte-identical. Check with `cmp`.
+- At night each lamp lights a pool of its own (the falloff is squared). If the lamps reach too far the room turns evenly orange and stops looking like night.
+- `gleam` in `materials.js` makes a material glow at night: the window's script, crystals, the forest's mushrooms.
+- The moon moves to a gap in the trees that shows from `home` and `about` (`MOON` in `extras.js`). Its light on the floor is the sun's shadow map in another colour.
+
 ## When frames are drawn
 
-Drawing is costly, so `main.js` does it only as needed. At full speed while `awake`: the camera, the pointer's lean or a highlight is moving. At 30 a second while only the steam, fire and orrery move. Not at all under `prefers-reduced-motion` once the view has settled; time is frozen there too. **Anything new that changes the picture must set `awake = true`.**
+Drawing is costly, so `main.js` does it only as needed. At full speed while `awake`: the camera, the pointer's lean or a highlight is moving, or night is falling. At 30 a second while only the steam, fire and orrery move. Not at all under `prefers-reduced-motion` once the view has settled; time is frozen there too. **Anything new that changes the picture must set `awake = true`.**
 
 ## Rules
 

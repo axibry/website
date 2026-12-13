@@ -1,4 +1,4 @@
-// node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links, reduced motion). Exits 1 if anything fails. Takes a minute or two without a GPU
+// node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links, dark mode, reduced motion). Exits 1 if anything fails. Takes a minute or two without a GPU
 import {chromium} from "playwright-core"; import http from "http"; import fs from "fs"; import path from "path";
 const root=path.resolve(import.meta.dirname,"../site"), MT={".html":"text/html",".js":"text/javascript",".css":"text/css",".glb":"model/gltf-binary",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml"};
 const srv=http.createServer((q,r)=>{ const f=path.join(root,path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/,"/index.html")); fs.readFile(f,(e,b)=>{ r.writeHead(e?404:200,{"content-type":MT[path.extname(f)]||"application/octet-stream"}); r.end(b); }); }).listen(0,"127.0.0.1"); await new Promise(r=>srv.once("listening",r));
@@ -17,8 +17,12 @@ try{
   await expect("escape","home"); await p.click('#hud a[href="#lab"]'); await p.click('#hud a[href="#writing"]'); await wait(300); await expect("nav","writing"); await p.goBack(); await wait(300); await expect("back","lab"); await p.click("#panel .close"); await wait(300); await expect("close link","home");
   await p.goto("about:blank"); await p.goto(U+"?ss=.25#links"); await ready(); await expect("deep link","links"); await p.goto("about:blank"); await p.goto(U+"?ss=.25#nonsense"); await ready(); await expect("unknown link","home","#nonsense");
   await p.goto("about:blank"); await p.goto(U+"?ss=.25#constructor"); await ready(); await expect("a link named like a JavaScript built-in","home","#constructor");
+  // dark mode is night. Switching while the page is open turns it gradually, and back
+  const turns=async(colorScheme,to)=>{ await p.emulateMedia({colorScheme}); const seen=await p.evaluate(to=>new Promise(done=>{ const all=[], t0=performance.now(), look=()=>{ all.push(CABIN.night); all.at(-1)===to||performance.now()-t0>60000?done(all):requestAnimationFrame(look); }; look(); }),to); const ok=seen.at(-1)===to&&seen.some(n=>n>0&&n<1); if(!ok) bad++; console.log(ok?"ok  ":"FAIL",colorScheme+" mode",ok?"":seen.slice(-3)); };
+  await turns("dark",1); await turns("light",0);
   // with reduced motion nothing is drawn while nothing changes, and a click still gets there
   await p.emulateMedia({reducedMotion:"reduce"}); await p.goto("about:blank"); await p.goto(U+"?ss=.25"); await p.waitForFunction("window.CABIN&&CABIN.frames>3",null,{timeout:120000}); await wait(3000);
   const f=()=>p.evaluate("CABIN.frames"), f0=await f(); await wait(2000); const still=await f()===f0; if(!still) bad++; console.log(still?"ok  ":"FAIL","reduced motion holds still"); await p.click('#hud a[href="#lab"]'); await wait(1500); await expect("reduced motion nav","lab");
+  await p.emulateMedia({colorScheme:"dark"}); await wait(3000); const n=await p.evaluate("CABIN.night"), f1=await f(); await wait(1500); const set=n===1&&await f()===f1; if(!set) bad++; console.log(set?"ok  ":"FAIL","reduced motion goes straight to night, then holds still",set?"":n);
 }catch(e){ bad++; console.log("FAIL",e.message.split("\n")[0]); }
 await b.close(); srv.close(); console.log(bad?`${bad} failed`:"all ok"); process.exit(bad?1:0);

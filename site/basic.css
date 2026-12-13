@@ -168,7 +168,7 @@ section:first-child::before{border-top-width:0}
 #colophon{--trim:url(assets/trim-colophon.webp)}
 
 /* ---- section pictures: a strip across the page, under the band ---- */
-.pic{
+.pic img{
   display:block;
   width:calc(100% + 2*var(--gut));
   max-width:none;
@@ -364,8 +364,8 @@ body.post article figure,body.post article p>img{
 @media (max-width:600px){
   .stations{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
-  .pic{aspect-ratio:2.1;object-fit:cover}
-  #about .pic{object-position:25% 50%}
+  .pic img{aspect-ratio:2.1;object-fit:cover}
+  #about .pic img{object-position:25% 50%}
   .pictured h2{margin:-1.15rem 0 .85rem -.35rem;padding:.28rem .85rem .32rem .42rem;font-size:1.85rem}
   .pictured .sec-icon{width:32px;height:32px}
   .pictured .sec-icon svg{width:19px;height:19px}

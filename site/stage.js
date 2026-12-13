@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { P, query, sorry } from "./common.js";
 import { MATS } from "./materials.js";
+import { DAY, NIGHT } from "./lamps.js";
 import { vert, frag, postFrag } from "./shaders.js";
 import { makeTextures } from "./textures.js";
 import { makeScreen } from "./screen.js";
@@ -21,16 +22,7 @@ try {
 }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
-// ---- light
-// Lamps: position, colour, reach. They are placed by hand and must follow the model
-const LIGHTS = [
-  [P(2.0, -0.3, 0.75), [1.35, 0.62, 0.2], 1.5],
-  [P(-1.35, -1.63, 2.35), [1.25, 0.85, 0.4], 1.5],
-  [P(-4.24, 0.95, 1.08), [1.4, 0.92, 0.42], 1.55],
-  [P(0.35, 2.3, 2.0), [0.75, 1.15, 0.95], 1.5],
-  [P(-2.1, 2.65, 1.15), [0.95, 0.92, 0.62], 1.05],
-];
-
+// ---- light (the lamps themselves are in lamps.js)
 const SHADOW = 2048;
 const sunDir = P(1.5, 12, 6.5).normalize();
 const sunCam = new THREE.OrthographicCamera(-5, 5, 5, -5, 1, 30);
@@ -41,7 +33,7 @@ const shadowRT = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new
 shadowRT.depthTexture.compareFunction = THREE.LessEqualCompare;
 shadowRT.depthTexture.minFilter = shadowRT.depthTexture.magFilter = THREE.LinearFilter;
 
-// The sun never moves: its shadows are drawn once. `without`: meshes that cast none
+// The sun never moves: its shadows are drawn once. At night the moon shines from the same place, so they serve for it too. `without`: meshes that cast none
 export function castSun(without) {
   without.forEach(o => (o.visible = false));
   scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -57,9 +49,13 @@ export const shared = {
   time: { value: 0 },
   px: { value: 1 },
   sunDir: { value: sunDir },
-  LP: { value: LIGHTS.map(l => l[0]) },
-  LC: { value: LIGHTS.map(l => new THREE.Vector3(...l[1])) },
-  LR: { value: LIGHTS.map(l => l[2]) },
+  night: { value: 0 }, // 0 is day, 1 is night
+  LP: { value: DAY.map(l => P(...l[0])) },
+  LC: { value: DAY.map(l => new THREE.Vector3(...l[1])) },
+  LR: { value: DAY.map(l => l[2]) },
+  NP: { value: NIGHT.map(l => P(...l[0])) },
+  NC: { value: NIGHT.map(l => new THREE.Vector3(...l[1])) },
+  NR: { value: NIGHT.map(l => l[2]) },
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
   sway: { value: 0 },
@@ -95,7 +91,8 @@ export function mat(name) {
       lineW: { value: o.lw ?? 1 },
       jit: { value: o.jit ?? 0.18 },
       outside: { value: o.out ? 1 : 0 },
-      sky: { value: o.sky ? 1 : 0 },
+      sky: { value: o.sky ?? 0 },
+      gleam: { value: o.gleam ?? 0 },
       seed: { value: ++made * 1.37 },
       tex: { value: textures[name] || null },
     },
@@ -117,6 +114,11 @@ const ink = {
   res: { value: new THREE.Vector2() },
   lw: { value: 1 },
   time: shared.time,
+  night: shared.night,
+  NP: shared.NP,
+  NC: shared.NC,
+  eye: { value: cam.position },
+  unproject: { value: new THREE.Matrix4() },
 };
 const inkPass = fullscreen(new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
@@ -171,6 +173,8 @@ export function coarser() {
 }
 
 export function paint() {
+  cam.updateProjectionMatrix();
+  ink.unproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   renderer.setRenderTarget(targets);
   renderer.render(scene, cam);
   renderer.setRenderTarget(inked);

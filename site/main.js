@@ -2,14 +2,15 @@
 // stage.js draws, view.js moves the camera, extras.js holds what isn't in the model, ui.js is everything in HTML.
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-import { query, STILL, calm, sorry } from "./common.js";
+import { query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, screen, mat, castSun, resize, coarser, paint } from "./stage.js";
-import { sky, steam, animate } from "./extras.js";
+import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
 const IDLE = 1000 / 30;   // ms between frames when only the steam, fire and orrery move
+const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a frame longer than this many ms is slow
 
 // ---- the pointer
@@ -50,15 +51,29 @@ canvas.addEventListener("pointerup", e => {
 });
 calm.addEventListener("change", () => { awake = true; });
 
+// ---- day and night
+let hour = +dark.matches; // 0 is day, 1 is night
+dark.addEventListener("change", () => { awake = true; });
+
+// Returns true while it is getting dark or light
+function turn(dt, snap) {
+  const to = +dark.matches;
+  if (snap || calm.matches) hour = to;
+  else hour += Math.max(-dt / DUSK, Math.min(dt / DUSK, to - hour));
+  shared.night.value = hour * hour * (3 - 2 * hour);
+  return hour !== to;
+}
+
 // ---- drawing
 let before = 0;
 function draw(t, snap) {
   const moment = calm.matches ? MOMENT : t;
   shared.time.value = moment;
-  animate(moment);
   const dt = Math.min(0.1, Math.max(0, t - before));
   before = t;
-  awake = view.step(dt, snap);
+  const turning = turn(dt, snap);
+  animate(moment);
+  awake = view.step(dt, snap) || turning;
   paint();
 }
 
@@ -99,7 +114,11 @@ async function start() {
   const draco = new DRACOLoader().setDecoderPath("./vendor/addons/libs/draco/gltf/");
   const { scene: room } = await new GLTFLoader().setDRACOLoader(draco).loadAsync("./assets/cabin.glb", progress);
   draco.dispose();
-  room.traverse(o => { if (o.isMesh) o.material = mat(o.material.name); });
+  room.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = mat(o.material.name);
+    if (o.material.name === "o_moon") hangMoon(o);
+  });
   scene.add(room);
   room.updateMatrixWorld(true);
 
@@ -130,6 +149,7 @@ window.CABIN = {
   now: view.now,
   get goal() { return view.goal; },
   get lit() { return view.lit; },
+  get night() { return shared.night.value; },
   get frames() { return renderer.info.render.frame; },
 };
 

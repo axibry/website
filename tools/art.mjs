@@ -1,8 +1,9 @@
 // node tools/art.mjs [name,name] : makes all the cabin art on the basic HTML pages, in site/assets/. Run it again when the room changes.
 //   cabin   cabin-<width>.webp, the wide picture at the top: the home view with the HUD hidden, trimmed above and below
 //   about projects writing lab links colophon   pic-<name>.webp, the picture above each section
+//   Each of those is made twice: by day, and as <name>-night for dark mode
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
-// With names it makes only those. Everything takes about four minutes without a GPU, trim a few seconds
+// With names it makes only those. Everything takes about ten minutes without a GPU, trim a few seconds
 import { chromium } from "playwright-core";
 import http from "http";
 import fs from "fs";
@@ -60,8 +61,8 @@ function save(name, base64) {
 }
 
 // a still of the room without the HUD, as PNG
-async function photograph([width, height], [x, y, w, h], query = "") {
-  const page = await browser.newPage({ viewport: { width, height } });
+async function photograph([width, height], [x, y, w, h], night, query = "") {
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme: night ? "dark" : "light" });
   page.on("pageerror", e => console.error("PAGEERROR", e.message));
   await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
     document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
@@ -121,12 +122,17 @@ const drawTrim = () => desk.evaluate(async () => {
 try {
   await desk.goto(`${url}blank`);
   if (wanted.includes("trim")) for (const [name, data] of Object.entries(await drawTrim())) save(`trim-${name}`, data);
-  if (wanted.includes("cabin")) {
-    const png = await photograph(CABIN.view, CABIN.crop);
-    for (const width of CABIN.widths) save(`cabin-${width}`, await shrink(png, width, 0.8));
-  }
-  for (const [name, { eye, at, top }] of Object.entries(PICTURES)) {
-    if (wanted.includes(name)) save(`pic-${name}`, await shrink(await photograph(VIEW, [0, top, VIEW[0], STRIP], `&eye=${eye}&at=${at}`), WIDTH, 0.76));
+  for (const night of [false, true]) {
+    const suffix = night ? "-night" : "";
+    if (wanted.includes("cabin")) {
+      const png = await photograph(CABIN.view, CABIN.crop, night);
+      for (const width of CABIN.widths) save(`cabin-${width}${suffix}`, await shrink(png, width, 0.8));
+    }
+    for (const [name, { eye, at, top }] of Object.entries(PICTURES)) {
+      if (!wanted.includes(name)) continue;
+      const png = await photograph(VIEW, [0, top, VIEW[0], STRIP], night, `&eye=${eye}&at=${at}`);
+      save(`pic-${name}${suffix}`, await shrink(png, WIDTH, 0.76));
+    }
   }
 } finally {
   await browser.close();
