@@ -246,10 +246,49 @@ const dialTex=()=>canvas(256,256,(g,w)=>{ // circular pressure gauge / brass com
   for(let i=0;i<16;i++){ const a=i*Math.PI/8, major=i%2===0; g.lineWidth=major?6:3;
     g.beginPath(); g.moveTo(cx+Math.cos(a)*(major?74:86),cy+Math.sin(a)*(major?74:86)); g.lineTo(cx+Math.cos(a)*112,cy+Math.sin(a)*112); g.stroke(); }
   for(const [dx,dy] of [[0,-52],[52,0],[0,52],[-52,0]]) glyph(g,cx+dx,cy+dy,10,INK,3); },false);
+const calicoTex=()=>canvas(512,256,(g,w,h)=>{ // mostly white calico torso with a large organic black spot cleanly centered on the visible (-y) flank
+  g.fillStyle="#fcf4e6"; g.fillRect(0,0,w,h);
+  const blob=(cx,cy,rx,ry,col)=>{ g.fillStyle=col; g.beginPath();
+    for(let i=0;i<=48;i++){ const a=i*Math.PI*2/48, r=1+.10*Math.sin(a*3+.4)+.06*Math.cos(a*5-1.2);
+      const x=cx+Math.cos(a)*rx*r, y=cy+Math.sin(a)*ry*r; i?g.lineTo(x,y):g.moveTo(x,y); }
+    g.closePath(); g.fill(); };
+  blob(w*.79,h*.36,64,58,"#241c32"); blob(w*.84,h*.44,34,30,"#241c32"); },true);
+const calicoHeadTex=()=>canvas(512,256,(g,w,h)=>{ // white head & muzzle with a mottled tortoiseshell cap across the crown/forehead & eye area
+  g.fillStyle="#fcf4e6"; g.fillRect(0,0,w,h);
+  // top-of-head tortoiseshell cap dipping organically around the forehead & eyes (leaving muzzle y>128 pure white)
+  const cx=w*.75;
+  g.save(); g.beginPath();
+  g.moveTo(cx-135,0); g.lineTo(cx+135,0);
+  g.bezierCurveTo(cx+130,68,cx+104,116,cx+66,120);
+  g.bezierCurveTo(cx+36,122,cx+18,92,cx-2,92);
+  g.bezierCurveTo(cx-26,92,cx-42,126,cx-78,122);
+  g.bezierCurveTo(cx-112,118,cx-132,74,cx-135,0);
+  g.closePath(); g.fillStyle="#261c34"; g.fill(); g.clip();
+  const fleck=(dx,dy,rx,ry,rot,col)=>{ g.save(); g.translate(cx+dx,dy); g.rotate(rot); g.fillStyle=col; g.beginPath(); g.ellipse(0,0,rx,ry,0,0,7); g.fill(); g.restore(); };
+  for(const f of [[-86,32,34,20,.3,"#e4762a"],[-34,22,30,18,-.4,"#f4ad3c"],[24,26,36,20,.2,"#e4762a"],[82,36,32,19,-.3,"#f4ad3c"],
+    [-64,74,28,17,-.2,"#f4ad3c"],[-14,56,26,16,.4,"#d96028"],[42,68,30,18,-.4,"#e4762a"],[88,82,24,15,.5,"#d96028"],
+    [-92,98,24,14,.3,"#e4762a"],[-48,104,22,14,-.3,"#d96028"],[54,102,24,14,.2,"#f4ad3c"],[14,76,18,12,-.5,"#261c34"],
+    [-58,48,18,12,.6,"#261c34"],[62,48,17,11,-.4,"#261c34"],[-22,36,13,8,.2,"#fae4b6"],[36,44,12,8,-.3,"#fae4b6"],[-72,88,11,7,.4,"#fae4b6"],[72,96,11,7,-.2,"#fae4b6"]]){ fleck(...f); }
+  g.restore(); },false);
+const tortieTex=()=>canvas(512,512,(g,w,h)=>{ // finely mottled tortoiseshell fur for the tail (charcoal, ginger, honey amber, cream flecks)
+  g.fillStyle="#241b32"; g.fillRect(0,0,w,h);
+  const dab=(cx,cy,rx,ry,rot,col)=>{ for(const ox of [-w,0,w]) for(const oy of [-h,0,h]){
+    g.save(); g.translate(cx+ox,cy+oy); g.rotate(rot); g.fillStyle=col; g.beginPath();
+    for(let i=0;i<=16;i++){ const a=i*Math.PI*2/16, r=1+.18*Math.sin(a*3+cx)+.12*Math.cos(a*5+cy);
+      const x=Math.cos(a)*rx*r, y=Math.sin(a)*ry*r; i?g.lineTo(x,y):g.moveTo(x,y); }
+    g.closePath(); g.fill(); g.restore(); } };
+  const C=["#e4762a","#f3ad3d","#d85e26","#e88632"];
+  for(let gy=0;gy<8;gy++) for(let gx=0;gx<8;gx++){
+    const cx=(gx+.5)*w/8+Math.sin(gx*3+gy*5)*14, cy=(gy+.5)*h/8+Math.cos(gx*7+gy*2)*14;
+    if((gx*5+gy*3)%3!==0) dab(cx,cy,22+(gx+gy)%3*6,14+(gx*2+gy)%3*4,(gx-gy)*.5,C[(gx+gy*2)%4]); }
+  for(let gy=0;gy<6;gy++) for(let gx=0;gx<6;gx++){
+    const cx=(gx+.3)*w/6+Math.cos(gx*4+gy*3)*16, cy=(gy+.7)*h/6+Math.sin(gx*2+gy*6)*16;
+    if((gx+gy)%2===0) dab(cx,cy,15,10,gx*.7,"#241b32");
+    else dab(cx,cy,9,6,-gy*.5,"#fae6bc"); } },true);
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
   blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
-  botBody:botBodyTex(), apron:apronTex(),
+  botBody:botBodyTex(), apron:apronTex(), calico:calicoTex(), calicoHead:calicoHeadTex(), tortie:tortieTex(),
   sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); g.fillStyle="#f4b840"; g.fillRect(0,6,w,5); g.fillRect(0,h-11,w,5); g.lineWidth=3; g.strokeRect(-4,6,w+8,5); g.strokeRect(-4,h-11,w+8,5); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
   cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),

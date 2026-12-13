@@ -580,17 +580,23 @@ def cat(c,rz,s=1):                             # sitting, facing -y
         cathead((0,-.05,.335),(.06,0,.22),'cat',k)
 def cathead(c,rot,m,k):
     with at(c,rot):
-        ball(m,(0,0,0),.08,24,(1.12,.95,.9),**k); ball('cat2',(0,-.062,-.022),.036,14,(1.25,.75,.8),pid=.6,tint=.5); ball('shroom',(0,-.092,-.008),.009,8)
+        if m=='calicoHead':                    # white head + seamless mottled tortoiseshell muzzle (same material & pid, no dark seam!)
+            sheet('calicoHead',lambda u,v:(.0896*sin(.01+v*(pi-.02))*cos(u*tau),.076*sin(.01+v*(pi-.02))*sin(u*tau),-.072*cos(.01+v*(pi-.02))),26,16,**k)
+            sheet('calicoHead',lambda u,v:(.044*sin(.01+v*(pi-.02))*cos(u*tau),-.060+.026*sin(.01+v*(pi-.02))*sin(u*tau),-.022-.028*cos(.01+v*(pi-.02))),18,12,uv=lambda u,v:(.69+.12*u,.31+.18*v),**k)
+        else:
+            ball(m,(0,0,0),.08,24,(1.12,.95,.9),**k); ball('cat2',(0,-.062,-.022),.036,14,(1.25,.75,.8),pid=.6,tint=.5)
+        ball('shroom',(0,-.090,-.008),.009,8)
         for a in(-1,1):
-            emit(m,[(a*.022,-.012,.062),(a*.084,-.004,.034),(a*.05,.03,.05),(a*.068,-.006,.128)],[(0,1,3),(1,2,3),(2,0,3),(0,2,1)] if a>0 else [(1,0,3),(2,1,3),(0,2,3),(0,1,2)],[[(0,0),(1,0),(0,1)]]*4,pid=.43,tint=.5)
+            emit(m,[(a*.022,-.012,.062),(a*.084,-.004,.034),(a*.05,.03,.05),(a*.068,-.006,.128)],[(0,1,3),(1,2,3),(2,0,3),(0,2,1)] if a>0 else [(1,0,3),(2,1,3),(0,2,3),(0,1,2)],[[(.1,.5),(.2,.5),(.1,.6)]]*4,pid=.43,tint=.5)
             ball('glowcyan' if m=='cat' else 'glowwarm',(a*.034,-.068,.016),.0165,12,(1,.55,1.15)); ball('dark',(a*.033,-.0775,.016),.0065,8,(.6,.5,1.9))
         if m=='cat': [box('cat2',(i*.02,-.045,.062),(.009,.05,.012),(.75,0,0)) for i in(-1,0,1)]
-def loaf(c,rz,s=1):                            # the other cat: lying down, paws tucked in
+def loaf(c,rz,s=1):                            # the calico cat: mostly white, large black side spot, tortoiseshell tail & muzzle
     k=dict(pid=.52,tint=.5)
     with at(c,(0,0,rz),s):
-        ball('cat3',(.03,.02,.075),.12,24,(1.3,.85,.68),**k); ball('cat3',(.12,.03,.07),.085,18,(1,1,.85),**k); ball('cat3',(-.09,-.02,.08),.075,18,(1,.95,1),**k); ball('cat2',(-.115,-.07,.07),.04,14,(1,.7,1.1),pid=.6,tint=.5)
-        tube('cat3',[(.19,.05,.05),(.235,-.02,.03),(.215,-.12,.028),(.165,-.205,.0),(.145,-.235,-.07),(.16,-.235,-.15)],lambda t:.026-.008*t,10,pid=.55,tint=.5)
-        cathead((-.115,-.055,.165),(.05,0,-.1),'cat3',k)
+        sheet('calico',lambda u,v:(.03+.156*sin(.01+v*(pi-.02))*cos(u*tau),.02+.102*sin(.01+v*(pi-.02))*sin(u*tau),.075-.0816*cos(.01+v*(pi-.02))),28,16,**k)
+        ball('calico',(.12,.03,.07),.085,18,(1,1,.85),**k); ball('calico',(-.09,-.02,.08),.075,18,(1,.95,1),**k); ball('calico',(-.115,-.07,.07),.04,14,(1,.7,1.1),**k)
+        tube('tortie',[(.19,.05,.05),(.235,-.02,.03),(.215,-.12,.028),(.165,-.205,.0),(.145,-.235,-.07),(.16,-.235,-.15)],lambda t:.026-.008*t,10,pid=.55,tint=.5)
+        cathead((-.115,-.055,.165),(.05,0,-.1),'calicoHead',k)
 def limbwood(P,r0,r1,n=20,k=8,flare=0,**kw):   # driftwood: ridged, twisting, never quite round
     q=R.random()*50; tube('drift',P,lambda t:r0+(r1-r0)*t+flare*math.exp(-t*9),n,k,af=lambda a,L:1+.13*sin(a*3+L*6+q)+.1*sin(a*5-L*9+q)+.2*noise.noise(V((cos(a)*1.3+q,sin(a)*1.3,L*6))),pid=.64,tint=.5,**kw)
 def slab(x,y,z,r,m=None):                      # a slice of trunk, and perhaps a cushion
