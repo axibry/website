@@ -1,11 +1,11 @@
 // The HUD, the label and the panel. The address is the state: #projects is the table, no hash is the whole room,
-// so links, Back and bookmarks need nothing extra. The panel's words come out of basic.html.
+// so links, Back and bookmarks need nothing extra. The panel's words come out of basic.html, without its pictures.
 const $=s=>document.querySelector(s);
 export function makeUI({go,hover}){
   const panel=$("#panel"), words=$("#words"), label=$("#label"), hud=$("#hud"), links=Object.assign(Object.create(null),Object.fromEntries([...document.querySelectorAll("#hud nav a")].map(a=>[a.hash.slice(1),a]))), title=document.title;
   let page=null, at="home";
   const ready=fetch("basic.html").then(r=>{ if(!r.ok) throw Error(r.status); return r.text(); }).then(t=>{ page=new DOMParser().parseFromString(t,"text/html"); fill(); }).catch(e=>{ console.error("basic.html",e); page=false; fill(); });
-  function fill(){ if(at==="home") return; const s=page&&page.getElementById(at); words.replaceChildren(...(s?[...s.cloneNode(true).childNodes]:[])); if(page===false||(page&&!s)) words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; }
+  function fill(){ if(at==="home") return; const s=page&&page.getElementById(at); words.replaceChildren(...(s?[...s.cloneNode(true).childNodes].filter(n=>!n.matches?.(".pic")):[])); if(page===false||(page&&!s)) words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; }
   function route(){ const k=location.hash.slice(1), name=links[k]?k:"home", was=at; at=name; go(name);
     for(const n in links) n===name?links[n].setAttribute("aria-current","true"):links[n].removeAttribute("aria-current");
     const open=name!=="home"; panel.classList.toggle("open",open); panel.inert=!open; document.title=open?`${links[name].textContent.trim()} · ${title}`:title;

@@ -22,7 +22,6 @@
   --weave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke-width='1.2'%3E%3Cpath d='M24 4L44 24 24 44 4 24z' stroke='%23ffb938' stroke-opacity='.11'/%3E%3Cpath d='M24 13L35 24 24 35 13 24z' stroke='%2336c6b8' stroke-opacity='.11'/%3E%3Ccircle cx='24' cy='24' r='2' fill='%23ffb938' fill-opacity='.12'/%3E%3C/g%3E%3C/svg%3E");
   --divider:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='22' viewBox='0 0 260 22'%3E%3Cg fill='none' stroke='%2321102b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11h72M186 11h72' stroke-opacity='.45'/%3E%3Ccircle cx='88' cy='11' r='4.2' fill='%23fdf0d8'/%3E%3Cpath d='M105 6.8a4.2 4.2 0 1 0 0 8.4 3.1 3.1 0 0 1 0-8.4z' fill='%2321102b'/%3E%3Cpath d='M130 2.5L139.5 11 130 19.5 120.5 11z' fill='%23ffb938'/%3E%3Cpath d='M130 6.5L134.5 11 130 15.5 125.5 11z' fill='%23c9304a' stroke='none'/%3E%3Cpath d='M155 6.8a4.2 4.2 0 1 1 0 8.4 3.1 3.1 0 0 0 0-8.4z' fill='%2321102b'/%3E%3Ccircle cx='172' cy='11' r='4.2' fill='%231f8f92'/%3E%3C/g%3E%3C/svg%3E");
   --bullet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 1L11 6 6 11 1 6z' fill='%23ffb938' stroke='%2321102b' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='6' cy='6' r='1.7' fill='%23c9304a'/%3E%3C/svg%3E");
-  --glyphs:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='132' viewBox='0 0 28 132'%3E%3Cg fill='none' stroke='%23ffb938' stroke-opacity='.34' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M14 8v16M9 13h10M18 19a4 4 0 0 1-8 0'/%3E%3Ccircle cx='20' cy='9' r='1.5' fill='%23ffb938' fill-opacity='.34' stroke='none'/%3E%3Cpath d='M14 38v16M9 48l10-8M18 46a4.5 4.5 0 1 1-5-4.5'/%3E%3Ccircle cx='8' cy='40' r='1.5' fill='%23ffb938' fill-opacity='.34' stroke='none'/%3E%3Cpath d='M14 70v16M9 75h10M10 86a4.5 4.5 0 0 1 8 0'/%3E%3Ccircle cx='20' cy='84' r='1.5' fill='%23ffb938' fill-opacity='.34' stroke='none'/%3E%3Cpath d='M14 102v16M9 110a5 5 0 1 1 10 0M9 107h10'/%3E%3Ccircle cx='8' cy='117' r='1.5' fill='%23ffb938' fill-opacity='.34' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -46,7 +45,7 @@ html{scroll-behavior:smooth}
 body{
   margin:0;
   min-height:100vh;
-  padding:clamp(1rem,3vw,2.5rem) clamp(.65rem,2.5vw,1.5rem) clamp(2rem,5vw,4rem);
+  padding-bottom:clamp(2rem,5vw,4rem);
   background:var(--weave) top left/48px 48px repeat,var(--outer);
   color:var(--ink);
   font:1.1875rem/1.6 "Alegreya Sans",system-ui,sans-serif;
@@ -54,52 +53,33 @@ body{
 
 /* ---- the illuminated broadsheet folio ---- */
 .folio{
+  --gut:clamp(1.15rem,4.5vw,3rem);
   position:relative;
   max-width:49rem;
   margin:0 auto;
   background:var(--paper);
-  border:3px solid var(--border);
+  border:solid var(--border);
+  border-width:0 3px 3px;
   box-shadow:8px 8px 0 var(--shadow);
 }
 .folio::after{
   content:"";
   display:block;
-  height:11px;
-  background:var(--kilim) left bottom/64px 11px repeat-x;
-  border-top:2px solid #21102b;
-}
-
-/* quiet vertical alien-script margins on wide desktop viewports */
-@media (min-width:1020px){
-  body{padding-left:3.5rem;padding-right:3.5rem}
-  .folio::before{
-    content:"";
-    position:absolute;
-    inset:2.5rem -3.1rem 2.5rem -3.1rem;
-    pointer-events:none;
-    background:
-      var(--glyphs) left top/28px 132px repeat-y,
-      var(--glyphs) right top/28px 132px repeat-y;
-  }
+  height:60px;
+  background:url(assets/trim-foot.webp) 0 0/auto 100% repeat-x;
+  border-top:3px solid #21102b;
 }
 
 /* ---- masthead ---- */
 .masthead{
-  position:relative;
-  background:#21102b;
-  color:var(--cream);
-  padding:1.35rem clamp(1.15rem,4vw,2.5rem) calc(1.35rem + 11px);
-  background-image:var(--kilim);
-  background-repeat:repeat-x;
-  background-position:left bottom;
-  background-size:64px 11px;
-}
-.masthead-top{
   display:flex;
   flex-wrap:wrap;
   align-items:center;
   justify-content:space-between;
-  gap:1rem 1.25rem;
+  gap:.8rem 2rem;
+  color:var(--cream);
+  padding:.9rem clamp(1.15rem,3vw,2rem) calc(.9rem + 11px);
+  background:var(--kilim) left bottom/64px 11px repeat-x,#21102b;
 }
 .masthead h1,.masthead .site-name{
   font:400 clamp(2.25rem,5vw,3rem)/1 "Londrina Solid","Alegreya Sans",sans-serif;
@@ -115,9 +95,6 @@ body{
   display:flex;
   flex-wrap:wrap;
   gap:.5rem;
-  margin-top:1.15rem;
-  padding-top:1rem;
-  border-top:1px solid rgba(253,235,210,.18);
 }
 .stations a{
   display:inline-flex;
@@ -151,34 +128,53 @@ body{
   display:block;
   line-height:0;
   background:#21102b;
-  overflow:hidden;
+  border-bottom:3px solid #21102b;
 }
 .banner img{
   display:block;
   width:100%;
-  height:auto;
+  height:clamp(150px,40vw,620px);
+  object-fit:cover;
+  object-position:50% 45%;
   transition:filter .15s;
 }
 .banner:hover img{filter:brightness(1.05)}
 .banner:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 
 /* ---- reading body ---- */
-main{
-  padding:clamp(1.25rem,3.5vw,2.25rem) clamp(1.15rem,4.5vw,3rem) 2rem;
-}
+main{padding:0 var(--gut) 2rem}
 a{color:var(--link);text-underline-offset:.16em;text-decoration-thickness:1.5px}
 a:hover{color:var(--link-hi)}
 a:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 
-/* ---- sections & illuminated dividers ---- */
-section{position:relative;scroll-margin-top:1.25rem}
-section+section{margin-top:4.5rem}
-section+section::before{
+/* ---- sections: each opens with a woven band of its own ---- */
+section{display:flow-root;position:relative;padding-top:24px}
+section+section{margin-top:2.75rem}
+section::before{
   content:"";
+  box-sizing:border-box;
   position:absolute;
-  top:-2.9rem;left:0;right:0;
-  height:22px;
-  background:var(--divider) center/260px 22px no-repeat;
+  top:0;left:calc(-1*var(--gut));right:calc(-1*var(--gut));
+  height:24px;
+  border:solid #21102b;
+  border-width:3px 0;
+  background:var(--trim,var(--kilim)) 0 0/auto 100% repeat-x;
+}
+#about{--trim:url(assets/trim-about.webp)}
+#projects{--trim:url(assets/trim-projects.webp)}
+#writing{--trim:url(assets/trim-writing.webp)}
+#lab{--trim:url(assets/trim-lab.webp)}
+#links{--trim:url(assets/trim-links.webp)}
+#colophon{--trim:url(assets/trim-colophon.webp)}
+
+/* ---- section pictures: a strip across the page, under the band ---- */
+.pic{
+  display:block;
+  width:calc(100% + 2*var(--gut));
+  max-width:none;
+  height:auto;
+  margin:0 calc(-1*var(--gut));
+  border-bottom:3px solid #21102b;
 }
 
 h1,h2{font-family:"Londrina Solid","Alegreya Sans",sans-serif;font-weight:400;line-height:1.08}
@@ -187,8 +183,19 @@ main h2{
   align-items:center;
   gap:.65rem;
   font-size:clamp(2rem,4vw,2.45rem);
-  margin:0 0 .85rem;
+  margin:1.75rem 0 .85rem;
 }
+.pictured h2{ /* a plaque over the picture's edge */
+  position:relative;
+  width:max-content;
+  max-width:100%;
+  margin:-1.9rem 0 1rem -.6rem;
+  padding:.35rem 1.1rem .4rem .5rem;
+  background:var(--paper);
+  border:3px solid var(--border);
+  box-shadow:5px 5px 0 #21102b;
+}
+.pictured .sec-icon{box-shadow:none}
 .sec-icon{
   display:inline-grid;
   place-items:center;
@@ -206,12 +213,12 @@ main h2{
   fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;
 }
 .sec-icon svg .f{fill:currentColor;stroke:none}
-#about .sec-icon{--accent:var(--teal);color:#fdebd2}
-#projects .sec-icon{--accent:var(--amber);color:#21102b}
-#writing .sec-icon{--accent:var(--red);color:#fdebd2}
-#lab .sec-icon{--accent:var(--copper);color:#fdebd2}
-#links .sec-icon{--accent:var(--plum);color:#fdebd2}
-#colophon .sec-icon{--accent:var(--gold);color:#21102b}
+#about{--accent:var(--teal)}
+#projects{--accent:var(--amber)}#projects .sec-icon{color:#21102b}
+#writing{--accent:var(--red)}
+#lab{--accent:var(--copper)}
+#links{--accent:var(--plum)}
+#colophon{--accent:var(--gold)}#colophon .sec-icon{color:#21102b}
 
 h3{
   font-size:1.25rem;
@@ -301,7 +308,12 @@ table{
 th,td{padding:.5rem .75rem;border:1px solid var(--rule);text-align:left}
 th{background:var(--paper2);font-family:"Londrina Solid","Alegreya Sans",sans-serif;font-weight:400;font-size:1.15rem}
 
-/* ---- standalone writing post article layout ---- */
+/* ---- standalone writing post article layout: a single sheet, with the masthead inside its frame ---- */
+body.post{padding:clamp(1rem,3vw,2.5rem) clamp(.65rem,2.5vw,1.5rem) clamp(2rem,5vw,4rem)}
+body.post .folio{border-top-width:3px}
+body.post .folio::after{height:11px;background:var(--kilim) left bottom/64px 11px repeat-x;border-top-width:2px}
+body.post .masthead{padding:1.35rem clamp(1.15rem,4vw,2.5rem) calc(1.35rem + 11px)}
+body.post main{padding-top:clamp(1.25rem,3.5vw,2.25rem)}
 body.post article>h1{
   font-size:clamp(2.25rem,5vw,3.1rem);
   margin:0 0 .5rem;
@@ -350,8 +362,9 @@ body.post article figure,body.post article p>img{
 .tailpiece nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.2rem}
 
 @media (max-width:600px){
-  .stations{display:grid;grid-template-columns:repeat(3,1fr)}
+  .stations{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
+  .pic{aspect-ratio:2.1;object-fit:cover}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -360,7 +373,7 @@ body.post article figure,body.post article p>img{
 @media print{
   body{background:#fff;color:#000;padding:0}
   .folio{border:0;box-shadow:none;max-width:none}
-  .folio::before,.folio::after,.stations,.tailpiece{display:none}
+  section::before,.folio::after,.pic,.stations,.tailpiece{display:none}
   .masthead{background:#fff;color:#000;border-bottom:2px solid #000;padding:0 0 .75rem}
   .masthead h1,.masthead .site-name{color:#000}
 }
