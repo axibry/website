@@ -42,8 +42,8 @@ def box(mat,c,s,rot=(0,0,0),j=0.0,taper=1.0,**k):
         a,b=(L,[i for i in ax if i!=L][0]) if L in ax else ax
         U.append([(vs[q][a]+ou,vs[q][b]+ov) for q in f])
     emit(mat,vs,F,U,m=T(c,rot),**k)
-def lathe(mat,prof,c=(0,0,0),rot=(0,0,0),n=28,s=1,sharp=32,wob=0,a0=0,a1=tau,uvn=None,**k):
-    """prof: [(r,z)...] bottom to top. Splits where the profile turns sharply, so ink lines land there"""
+def lathe(mat,prof,c=(0,0,0),rot=(0,0,0),n=28,s=1,sharp=32,wob=0,a0=0,a1=tau,uvn=None,rf=None,**k):
+    """prof: [(r,z)...] bottom to top. rf(angle,z): lobes and other departures from round. Splits where the profile turns sharply, so ink lines land there"""
     runs=[[prof[0]]]
     for i in range(1,len(prof)):
         runs[-1].append(prof[i])
@@ -57,6 +57,7 @@ def lathe(mat,prof,c=(0,0,0),rot=(0,0,0),n=28,s=1,sharp=32,wob=0,a0=0,a1=tau,uvn
         for r,z in ru:
             for i in range(n+1):
                 a=a0+(a1-a0)*i/n; w=1+(wob*noise.noise(V((cos(a)*2,sin(a)*2,z*4+pid*50))) if wob else 0)
+                if rf: w*=rf(a,z)
                 vs.append((cos(a)*r*w,sin(a)*r*w,z))
         for j in range(len(ru)-1):
             for i in range(n):
@@ -105,6 +106,20 @@ def tube(mat,P,r,n=8,k=6,closed=False,smooth=True,cap=True,**kw):
     if cap and not closed: 
         for f in (tuple(range(n))[::-1],tuple(range((N-1)*n,N*n))): fs.append(f);us.append([(0,0)]*n);sm.append(False)
     emit(mat,vs,fs,us,sm,**kw)
+def elbows(P,rads,k=7):
+    """a polyline with its corners rounded to the given radii (one, or one per corner), as pipes are bent. For tube(..., k=1)"""
+    P=[V(p) for p in P]; rads=rads if isinstance(rads,(list,tuple)) else [rads]*(len(P)-2); out=[P[0]]
+    for a,b,c,r in zip(P,P[1:],P[2:],rads):
+        d,e=(a-b).normalized(),(c-b).normalized(); h=d.angle(e)/2; t=r/math.tan(h); o=b+(d+e).normalized()*(r/sin(h)); p,q=b+d*t-o,b+e*t-o; w=p.angle(q)
+        out+=[o+(p*sin(w*(1-i/k))+q*sin(w*i/k))/sin(w) for i in range(k+1)]
+    return out+[P[-1]]
+def limb(mat,a,b,r0,r1,n=16,**k):
+    """a tapered rod with rounded ends from a to b"""
+    a,b=V(a),V(b); d=b-a; l=d.length; e=.35
+    lathe(mat,[(0,0),(r0*.7,r0*e*.3),(r0,r0*e),(r1,l-r1*e),(r1*.7,l-r1*e*.3),(0,l)],a,d.to_track_quat('Z','Y').to_euler(),n,sharp=80,**k)
+def ring(mat,R,r,c=(0,0,0),rot=(0,0,0),n=40,m=10,rf=None,tf=None,s=1,**k):
+    """a round torus; rf(a): radius factor, tf(t): thickness factor"""
+    X=T(c,rot,s); tube(mat,[X@V((cos(i*tau/n)*R*(rf(i*tau/n) if rf else 1),sin(i*tau/n)*R*(rf(i*tau/n) if rf else 1),0)) for i in range(n)],(lambda t:r*tf(t)) if tf else r,m,k=1,closed=True,**k)
 def band(mat,r0,r1,d,c=(0,0,0),rot=(0,0,0),a0=0,a1=tau,n=64,uvn=None,**k):
     """flat ring / arc with thickness d, axis z. uvn: texture repeats along the arc (v 0..1 across)"""
     vs=[];fs=[];us=[];sm=[]

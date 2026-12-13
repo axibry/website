@@ -5,7 +5,7 @@ import { makeTextures, makeScreen } from "./textures.js";
 import { vert, frag, postFrag, skyFrag } from "./shaders.js";
 import { STATIONS } from "./stations.js";
 import { makeUI } from "./ui.js";
-const Q=new URLSearchParams(location.search), STILL=Q.has("still");           // ?still: one fixed frame, for previews
+const Q=new URLSearchParams(location.search), STILL=Q.has("still");           // ?still: one fixed frame, for previews (&eye=x,y,z&at=x,y,z: from anywhere)
 THREE.ColorManagement.enabled=false;                                          // the palette is painted straight in screen colours
 const sorry=()=>{ document.getElementById("load").innerHTML='<p>The cabin couldn\u2019t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>'; };
 const canvas=document.getElementById("gl"); let renderer; try{ renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"high-performance"}); }catch(e){ sorry(); throw e; }
@@ -31,8 +31,8 @@ const holo=new THREE.Group(), white=g=>{ const c=new Float32Array(g.attributes.p
 { const a=-.12, x=-.12*Math.cos(a)-.12*Math.sin(a)+.75, y=-.12*Math.sin(a)+.12*Math.cos(a)-.75; holo.position.copy(P(x,y,.95));
   const add=(g,m,o)=>{ const q=new THREE.Mesh(white(g),mat(m)); holo.add(q); return Object.assign(q.userData,o),q; };
   add(new THREE.IcosahedronGeometry(.075,1),"glowwarm",{}); for(const [r,s,rx,m,pr] of [[.15,.9,.4,"glowcyan",.022],[.22,-.6,-.5,"glowpink",.03],[.29,.4,.9,"glowcyan",.026]]){ const g=new THREE.Group(); g.rotation.x=rx; const ring=new THREE.Mesh(white(new THREE.TorusGeometry(r,.0065,6,64)),mat(m)), p=new THREE.Mesh(white(new THREE.SphereGeometry(pr,14,10)),mat(m==="glowpink"?"glowwarm":"glowpink")); p.position.x=r; const spin=new THREE.Group(); spin.add(p); spin.userData.s=s; g.add(ring,spin); holo.add(g); } holo.traverse(o=>{ if(o.isMesh) o.material.uniforms.lineW.value=/Torus/.test(o.geometry.type)?0:.6; }); scene.add(holo); }
-// steam: a flat inked ribbon that curls
-const steams=[[P(1.5,-.75,.87),.75],[P(2.2,-.1,2.0),.9]].map(([o,h],k)=>{ const g=white(new THREE.PlaneGeometry(1,1,3,40)), m=new THREE.Mesh(g,new THREE.ShaderMaterial({...{glslVersion:THREE.GLSL3,side:THREE.DoubleSide,fragmentShader:frag},vertexShader:`in vec4 color; out vec3 vP,vN,vV; out vec2 vUv; out vec4 vC; uniform float time,ht; 
+// steam: a flat inked ribbon that curls up from the spout of the kettle on the table
+const steams=[[P(1.528,-.476,.695),.75]].map(([o,h],k)=>{ const g=white(new THREE.PlaneGeometry(1,1,3,40)), m=new THREE.Mesh(g,new THREE.ShaderMaterial({...{glslVersion:THREE.GLSL3,side:THREE.DoubleSide,fragmentShader:frag},vertexShader:`in vec4 color; out vec3 vP,vN,vV; out vec2 vUv; out vec4 vC; uniform float time,ht; 
   void main(){ float t=uv.y; float x=sin(t*7.-time*1.3)*.10*t+sin(t*13.-time*2.)*.03*t; float w=(.006+.045*sin(min(1.,t*1.05)*3.1416)*(.6+.4*sin(t*9.-time*1.6))); vec4 c=modelMatrix*vec4(0.,t*ht,0.,1.); vec4 v=viewMatrix*c; v.x+=x+position.x*w*2.; vP=vec3(0.); vN=vec3(0.,0.,1.); vUv=uv; vC=color; vV=v.xyz; gl_Position=projectionMatrix*v; }`,
   uniforms:{...shared,base:{value:new THREE.Vector3(1,.95,.88)},kind:{value:6},jit:{value:0},outside:{value:0},sky:{value:0},lineW:{value:.6},seed:{value:700+k},tex:{value:null},ht:{value:h}}})); m.uniforms; m.position.copy(o); m.frustumCulled=false; scene.add(m); return m; });
 for(const s of steams) s.material.uniforms.base.value.set(.98,.95,.88);
@@ -44,7 +44,7 @@ function size(){ const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,
   rt?.dispose(); rt=new THREE.WebGLRenderTarget(W,H,{count:3,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter}); rt.textures[1].type=rt.textures[2].type=THREE.HalfFloatType; rt.textures[0].minFilter=rt.textures[0].magFilter=THREE.LinearFilter;
   outRT.setSize(W,H); const u=post.material.uniforms; [u.tC.value,u.tN.value,u.tI.value]=rt.textures; u.res.value.set(W,H); const s=Math.max(.75,H/k/1000)*k; u.lw.value=1.5*s; shared.px.value=.62*s; cam.aspect=w/h; }
 // ---- the camera: home, or standing at a station
-const HOME={eye:P(-.1,-5.0,1.75),at:P(.12,0,1.62)}, PLACES={home:HOME}; for(const k in STATIONS){ const s=STATIONS[k], a=P(...s.box[0]), b=P(...s.box[1]); PLACES[k]={eye:P(...s.eye),at:P(...s.at),box:new THREE.Box3().setFromPoints([a,b])}; }
+const V3=(k,d)=>P(...(Q.get(k)?.split(",").map(Number)||d)), HOME={eye:V3("eye",[-.1,-5.0,1.75]),at:V3("at",[.12,0,1.62])}, PLACES={home:HOME}; for(const k in STATIONS){ const s=STATIONS[k], a=P(...s.box[0]), b=P(...s.box[1]); PLACES[k]={eye:P(...s.eye),at:P(...s.at),box:new THREE.Box3().setFromPoints([a,b])}; }
 const calm=matchMedia("(prefers-reduced-motion:reduce)");
 // the part of the window left for the room once the HUD and a station's panel have taken theirs
 function frame(){ const w=innerWidth,h=innerHeight,top=ui.hudHeight(); if(goal==="home") return {fov:w/h>1.5?50:w/h>1?56:68,x:0,y:-top*.35};

@@ -44,7 +44,7 @@ void main(){
  else if(kind==9.){ gloss=2.; }
  else if(kind==10.){ vec2 q=vec2(vP.x*.7+vP.z*.7,vP.y)*9.; float f=fbm(vec2(q.x*1.2,q.y*.8-time*2.2)+id)+.22-(q.y-5.6)*.12; c=f>.8?vec3(1.,.96,.7):f>.6?vec3(1.,.75,.2):f>.42?vec3(1.,.42,.12):vec3(.8,.16,.2); glow=1.; }
  vec3 lit=c;
- if(sky>.5){ float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); } lit=mix(c,vec3(1.,.83,.6),.28); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,0.); return; }
+ if(sky>.5){ float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); } lit=mix(c,vec3(1.,.83,.6),.12); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,0.); return; }
  float sun=0.; vec3 tint=vec3(0.); float I=0.;
  if(glow<.5){
   if(outside>.5){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float b=fbm(p*1.1+3.); I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
@@ -64,8 +64,8 @@ void main(){
   } }
  else lit=c;
  float dist=-vV.z; float lw=lineW;
- if(outside>.5){ // stepped aerial perspective, out to a pale gold sky
-   float f=clamp((dist-8.)/23.,0.,1.); f=floor(f*6.+.5)/6.; vec3 air=mix(vec3(.28,.76,.72),vec3(1.,.83,.6),smoothstep(.2,1.,f)); if(kind!=6.) lit=mix(lit,air,f*.86); ink*=1.-f; lw=1.-f*.85; }
+ if(outside>.5){ // stepped aerial perspective, teal, then rose, against the gold sky
+   float f=clamp((dist-8.)/23.,0.,1.); f=floor(f*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,f)); if(kind!=6.) lit=mix(lit,air,f*.66); ink*=1.-f; lw=1.-f*.85; }
  vec3 inkc=outside>.5?vec3(.1,.16,.34):vec3(.13,.055,.17);
  float hot=all(greaterThan(vP,hotA))&&all(lessThan(vP,hotB))?hotK:0.; lit=mix(lit,lit*1.1+vec3(.09,.07,.03),hot); // a station being pointed at
  lit=mix(lit,inkc,clamp(ink,0.,1.)*(glow>.5?0.:1.));

@@ -39,7 +39,7 @@ function stripes(P,rows,w=1024,h=1024){ return canvas(w,h,g=>{ let y=0,i=0; whil
 export const frames={};
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:rug(SEA,2), rugC:rug(DUSK,1), bannerA:emblem(DUSK,1), bannerB:emblem(["#1c7f8c","#f2b03d","#f9cf5a","#f08a2c","#a32a4a","#57c2a8"],0),
-  blanket:stripes(HOT), curtain:stripes(["#c22a4e","#f08a2c","#8a2a78","#f9cf5a","#1f8f92","#f2668a"],0), tapestry:rug(SUN,1),
+  blanket:stripes(HOT,0,1408,1024), curtain:stripes(["#c22a4e","#f08a2c","#8a2a78","#f9cf5a","#1f8f92","#f2668a"],0), tapestry:rug(SUN,1),
   cushA:rug(SEA,1), cushB:rug(SUN,1), cushC:rug(DUSK,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),
   glyph:canvas(1024,192,(g,w,h)=>{ g.fillStyle="#2f6fa0"; g.fillRect(0,0,w,h); for(let i=0;i<9;i++) glyph(g,(i+.5)*w/9,h/2,44,"#ffd27a",13); },true),
