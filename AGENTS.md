@@ -31,7 +31,7 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
-| `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `check.mjs` tests navigation |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `banner.mjs` takes the picture on `basic.html`, `check.mjs` tests navigation |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `check.mjs` and, if it passes, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -47,6 +47,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
+node tools/banner.mjs                                    # retake the picture on basic.html, ~1 min
 node tools/check.mjs                                     # navigation test, 1-2 min
 ```
 
@@ -117,7 +118,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `stage.js`. They are not read from the model.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
-- **Changing the home look or `.glb` size:** when refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/banner.mjs` for `basic.html`'s picture (`site/assets/cabin-*.webp`, not retaken by the deploy). When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
 
 ## Writing a post
 

@@ -135,6 +135,8 @@ const basicHtml = `<!DOCTYPE html>
     ${nav}
   </nav>
 </header>
+<!-- the picture is taken by \`node tools/banner.mjs\` -->
+<a class="banner" href="./"><img src="assets/cabin-1600.webp" srcset="assets/cabin-800.webp 800w, assets/cabin-1600.webp 1600w" sizes="(min-width: 72rem) 70rem, 100vw" width="1600" height="640" alt="Inside the cabin: a bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></a>
 <main>
 
 ${sections.map(s => s.html).join("\n\n")}
