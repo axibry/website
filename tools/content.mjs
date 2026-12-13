@@ -1,4 +1,4 @@
-// node tools/content.mjs : compiles content/<station>.md into site/basic.html (and optional content/writing/*.md into site/writing/*.html)
+// node tools/content.mjs : compiles content/<station>.md into site/basic.html and content/writing/*.md into site/writing/*.html, listed under Writing, newest first
 import { Marked } from "marked";
 import fs from "fs";
 import path from "path";
@@ -38,6 +38,9 @@ function renderMarkdown(md, shift = 0) {
   return parser.parse(md).trim();
 }
 
+const postList = () => `<ul>\n${posts.map(p =>
+  `<li><a href="writing/${encodeURIComponent(p.slug)}.html">${esc(p.title)}</a>${p.date ? ` <small>${esc(p.date)}</small>` : ""}</li>`).join("\n")}\n</ul>`;
+
 function compileSection(id) {
   const file = path.join(CONTENT, `${id}.md`);
   if (!fs.existsSync(file)) throw new Error(`Missing section markdown: ${path.relative(ROOT, file)}`);
@@ -49,8 +52,63 @@ function compileSection(id) {
   const label = meta.title || (headings[0]?.text) || cap(id);
   let html = renderMarkdown(body, shift);
   if (!headings.length) html = `<h2>${esc(label)}</h2>\n${html}`;
+  if (id === "writing" && posts.length) html += `\n${postList()}`;
   const indented = html.split("\n").map(l => l ? `  ${l}` : "").join("\n");
   return { id, label, html: `<section id="${esc(id)}">\n${indented}\n</section>` };
+}
+
+// Compile posts, content/writing/*.md -> site/writing/<slug>.html
+const writingDir = path.join(CONTENT, "writing");
+const outDir = path.join(SITE, "writing");
+const posts = [];
+if (fs.existsSync(writingDir)) {
+  const files = fs.readdirSync(writingDir).filter(f => f.endsWith(".md")).sort();
+  if (files.length) fs.mkdirSync(outDir, { recursive: true });
+  for (const f of files) {
+    const slug = f.slice(0, -3);
+    const { meta, body } = splitFrontmatter(fs.readFileSync(path.join(writingDir, f), "utf8"));
+    const tokens = new Marked({ gfm: true }).lexer(body);
+    const firstH1 = tokens.find(t => t.type === "heading" && t.depth === 1);
+    const title = meta.title || firstH1?.text || cap(slug.replace(/[-_]+/g, " "));
+    const rendered = renderMarkdown(body, 0);
+    const date = meta.date ? `\n<p><small>${esc(meta.date)}</small></p>` : "";
+    // the date goes under the post's own heading, or under one made from its title
+    const article = firstH1 ? rendered.replace("</h1>", () => `</h1>${date}`) : `<h1>${esc(title)}</h1>${date}\n${rendered}`;
+    const postHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · ${esc(SITE_TITLE)}</title>
+${meta.description ? `<meta name="description" content="${esc(meta.description)}">\n` : ""}<meta name="theme-color" content="#20102a">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../basic.css">
+</head>
+<body>
+<!-- Generated from content/writing/${esc(f)} by \`node tools/content.mjs\` -->
+<header>
+  <nav aria-label="Back"><a href="../#writing">Back to the cabin</a> <a href="../basic.html#writing">All writing</a></nav>
+</header>
+<main>
+<article>
+${article}
+</article>
+</main>
+</body>
+</html>
+`;
+    fs.writeFileSync(path.join(outDir, `${slug}.html`), postHtml);
+    posts.push({ slug, title, date: meta.date || "" });
+  }
+}
+posts.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)); // newest first
+
+// a post whose Markdown is gone shouldn't stay on the site
+if (fs.existsSync(outDir)) {
+  for (const f of fs.readdirSync(outDir)) {
+    const file = path.join(outDir, f);
+    if (f.endsWith(".html") && !posts.some(p => `${p.slug}.html` === f) && fs.readFileSync(file, "utf8").includes("<!-- Generated from content/writing/")) fs.rmSync(file);
+  }
 }
 
 // Compile main sections (in the order declared by site/stations.js) into site/basic.html
@@ -88,49 +146,4 @@ ${sections.map(s => s.html).join("\n\n")}
 
 fs.writeFileSync(path.join(SITE, "basic.html"), basicHtml);
 
-// Optional: compile standalone posts in content/writing/*.md -> site/writing/<slug>.html
-const writingDir = path.join(CONTENT, "writing");
-let posts = 0;
-if (fs.existsSync(writingDir)) {
-  const outDir = path.join(SITE, "writing");
-  const files = fs.readdirSync(writingDir).filter(f => f.endsWith(".md")).sort();
-  if (files.length) fs.mkdirSync(outDir, { recursive: true });
-  for (const f of files) {
-    const slug = f.slice(0, -3);
-    const { meta, body } = splitFrontmatter(fs.readFileSync(path.join(writingDir, f), "utf8"));
-    const tokens = new Marked({ gfm: true }).lexer(body);
-    const firstH1 = tokens.find(t => t.type === "heading" && t.depth === 1);
-    const title = meta.title || firstH1?.text || cap(slug.replace(/[-_]+/g, " "));
-    const rendered = renderMarkdown(body, 0);
-    const hasH1 = Boolean(firstH1);
-    const dateLine = meta.date ? `\n  <p><small>${esc(meta.date)}</small></p>` : "";
-    const lead = hasH1 ? "" : `\n  <h1>${esc(title)}</h1>${dateLine}`;
-    const postHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · ${esc(SITE_TITLE)}</title>
-${meta.description ? `<meta name="description" content="${esc(meta.description)}">\n` : ""}<meta name="theme-color" content="#20102a">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../basic.css">
-</head>
-<body>
-<!-- Generated from content/writing/${esc(f)} by \`node tools/content.mjs\` -->
-<header>
-  <nav aria-label="Back"><a href="../#writing">Back to the cabin</a> <a href="../basic.html#writing">All writing</a></nav>
-</header>
-<main>
-<article>${lead}
-${rendered}
-</article>
-</main>
-</body>
-</html>
-`;
-    fs.writeFileSync(path.join(outDir, `${slug}.html`), postHtml);
-    posts++;
-  }
-}
-
-console.log(`CONTENT ${sections.length} sections -> site/basic.html` + (posts ? `, ${posts} posts -> site/writing/` : ""));
+console.log(`CONTENT ${sections.length} sections -> site/basic.html` + (posts.length ? `, ${posts.length} posts -> site/writing/` : ""));

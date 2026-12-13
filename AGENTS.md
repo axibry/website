@@ -18,16 +18,20 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `scene/build.py` | The room, top to bottom: shell, arches, window, bed, stove, table, desk, shelves, hangings, cat tree, forest |
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
-| `site/main.js` | Renderer, camera, stations, pointer picking, the hologram and the steam |
+| `site/main.js` | Starts everything: loading, pointer events, and when to draw |
+| `site/stage.js` | Renderer, lamps (`LIGHTS`), the sun's shadow, materials from `materials.js`, the passes that make a frame |
+| `site/view.js` | The camera's spring, leaning after the pointer, picking and highlighting stations |
+| `site/extras.js` | What isn't in the model: sky, the projector's orrery, steam |
+| `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
 | `site/materials.js` | Material name → base colour, pattern number, options |
 | `site/shaders.js` | `frag`: patterns, the four flat tones, hatching. `postFrag`: ink lines and paper grain |
 | `site/textures.js` | Textiles, banners, script and the terminal screen, drawn on canvases |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
-| `content/*.md` | **All the words** (one Markdown file per station, plus optional `content/writing/*.md` posts) |
+| `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `check.mjs` tests navigation |
-| `.github/workflows/pages.yml` | Compiles `content/*.md` and deploys `site/` to GitHub Pages on push to `master` |
+| `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `check.mjs` and, if it passes, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
 
@@ -42,14 +46,14 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
-node tools/check.mjs                                     # navigation test, ~1 min
+node tools/check.mjs                                     # navigation test, 1-2 min
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
 - Compression is a separate Node step because the PyPI `bpy` wheel omits native Draco/Meshopt `.so` bridges. `compress.mjs` uses 12-bit vertex color quantization so `pid` ink seams stay crisp and out-of-`[0,1]` metre UVs survive without `KHR_texture_transform`.
 - A full build + compress is repeatable: the same source gives a byte-identical `.glb`.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
-- Commit `cabin.glb` and `cabin.blend` with the source that made them. The `.blend` is output: edits made in it are lost at the next build.
+- Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
 
 Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`; then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
@@ -67,7 +71,8 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
 - Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. Don't run two large `shot.mjs` renders in parallel — CPU contention can trigger the screenshot timeout; if a single large shot times out, lower the supersampling.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
-- Put scratch renders outside the repo. `previews/` is committed: refresh the affected images when the look changes.
+- Put scratch renders outside the repo. In `previews/` only `home.png` is committed: refresh it when the look changes.
+- `shot.mjs` is repeatable, byte for byte. After a refactor, compare renders from before and after with `cmp`.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Ask for a test on a real graphics card.
 
@@ -75,14 +80,14 @@ URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets su
 
 ## Coordinates
 
-Blender's, in metres, everywhere you write numbers: **x right, y into the room toward the window, z up**. `P(x,y,z)` in `main.js` converts to Three.js, which is `(x, z, -y)`; the shaders see that version.
+Blender's, in metres, everywhere you write numbers: **x right, y into the room toward the window, z up**. `P(x,y,z)` in `common.js` converts to Three.js, which is `(x, z, -y)`; the shaders see that version.
 
 Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The window is centred on (0.35, 3.2, 2.0), radius 1.5. The home camera is at (-0.1, -5, 1.75), so things right beside it are out of frame. The underside of the roof is `z = 4.5 - |x|/2`.
 
 ## Modelling notes
 
 - **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` where `seed` is per-material, so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
-- **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `main.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
+- **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
 - **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
 - **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too.
@@ -104,11 +109,19 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 ## Values that must change together
 
 - **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
-- **Moving the table:** the hologram, the steam (at the kettle's spout) and one lamp light are placed by hand in `main.js`.
-- **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `main.js`. They are not read from the model.
+- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and one lamp light in `stage.js`.
+- **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `stage.js`. They are not read from the model.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
 - **Changing the home look or `.glb` size:** when refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
+
+## Writing a post
+
+Add `content/writing/<slug>.md` and run `node tools/content.mjs`. It makes `site/writing/<slug>.html` and lists the post under Writing, newest first, after whatever `content/writing.md` says. Optional front matter: `title`, `date` (write `2026-12-13`, so posts sort), `description`. Deleting the Markdown removes the page at the next run.
+
+## When frames are drawn
+
+Drawing is costly, so `main.js` does it only as needed. At full speed while `awake`: the camera, the pointer's lean or a highlight is moving. At 30 a second while only the steam, fire and orrery move. Not at all under `prefers-reduced-motion` once the view has settled; time is frozen there too. **Anything new that changes the picture must set `awake = true`.**
 
 ## Rules
 
@@ -119,6 +132,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 ## Not done yet
 
-- Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when frames average over 24 ms.
+- Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when most frames take over 24 ms.
+- **Large screens:** the room is drawn at twice the window's width and height with no upper limit, about 930 MB of render targets at 3840×2160. `resize()` in `stage.js` needs a cap.
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.

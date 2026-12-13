@@ -1,0 +1,17 @@
+// Small things every module needs.
+import * as THREE from "three";
+
+// ?still: one fixed frame, for previews (&eye=x,y,z&at=x,y,z: from anywhere). ?ss=: supersampling. ?lit=: a station to highlight
+export const query = new URLSearchParams(location.search);
+export const STILL = query.has("still");
+
+// Blender is z-up: (x,y,z) there is (x,z,-y) here
+export const P = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// .matches is true when the visitor has asked for less motion
+export const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+export function sorry() {
+  document.getElementById("load").innerHTML =
+    '<p>The cabin couldn’t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>';
+}

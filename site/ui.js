@@ -2,7 +2,7 @@
 // so links, Back and bookmarks need nothing extra. The panel's words come out of basic.html.
 const $=s=>document.querySelector(s);
 export function makeUI({go,hover}){
-  const panel=$("#panel"), words=$("#words"), label=$("#label"), hud=$("#hud"), links=Object.fromEntries([...document.querySelectorAll("#hud nav a")].map(a=>[a.hash.slice(1),a])), title=document.title;
+  const panel=$("#panel"), words=$("#words"), label=$("#label"), hud=$("#hud"), links=Object.assign(Object.create(null),Object.fromEntries([...document.querySelectorAll("#hud nav a")].map(a=>[a.hash.slice(1),a]))), title=document.title;
   let page=null, at="home";
   const ready=fetch("basic.html").then(r=>{ if(!r.ok) throw Error(r.status); return r.text(); }).then(t=>{ page=new DOMParser().parseFromString(t,"text/html"); fill(); }).catch(e=>{ console.error("basic.html",e); page=false; fill(); });
   function fill(){ if(at==="home") return; const s=page&&page.getElementById(at); words.replaceChildren(...(s?[...s.cloneNode(true).childNodes]:[])); if(page===false||(page&&!s)) words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; }
