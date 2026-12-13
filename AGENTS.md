@@ -1,0 +1,116 @@
+# AGENTS.md
+
+A personal website whose front page is a live 3D room: a cabin in an alien forest, cel shaded with ink lines. Six things in the room are the site's sections. There is also a plain HTML page with the same words.
+
+**Art direction:** Moebius, *Kill Six Billion Demons*, *Sable*. Maximalist, futuristic, alien, warm; wood, textiles, stone, metal; saturated colours. Reference images live in `refs/`, which is on the owner's machine only. `refs/inspo.png` is the closest to the target, so look there first for how something should be built or hung.
+
+## How it fits together
+
+```
+scene/*.py  --Blender, headless-->  site/assets/cabin.glb  --Three.js-->  the page
+(geometry, baked shadow)            (one mesh per material)      (all colour, pattern, light and ink)
+```
+
+The `.glb` carries only shapes, UVs and material *names*. Every colour, texture and line is made in the browser, so a palette or pattern change needs no Blender run.
+
+| File | What it holds |
+| --- | --- |
+| `scene/build.py` | The room, top to bottom: shell, arches, window, bed, stove, table, desk, shelves, hangings, cat tree, forest |
+| `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
+| `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
+| `site/main.js` | Renderer, camera, stations, pointer picking, the hologram and the steam |
+| `site/stations.js` | For each section: where the camera stands and looks, and its click box |
+| `site/materials.js` | Material name → base colour, pattern number, options |
+| `site/shaders.js` | `frag`: patterns, the four flat tones, hatching. `postFrag`: ink lines and paper grain |
+| `site/textures.js` | Textiles, banners, script and the terminal screen, drawn on canvases |
+| `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
+| `site/basic.html` | **All the words.** The panels fetch their text from its `<section id>`s |
+| `tools/` | `shot.mjs` renders previews, `check.mjs` tests navigation |
+
+`site/` is static and has no build step. Three.js and the fonts are vendored in it.
+
+## Commands
+
+Run from the repo root.
+
+```sh
+python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
+.venv-blender/bin/python scene/build.py                  # rebuild the room, ~25 s
+.venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
+node tools/shot.mjs previews home 1600 900 2             # render a preview
+node tools/check.mjs                                     # navigation test, ~1 min
+```
+
+- `--no-ao` overwrites the same `cabin.glb`. Do a full build before committing.
+- A full build is repeatable: the same source gives a byte-identical `.glb`.
+- Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
+- Commit `cabin.glb` and `cabin.blend` with the source that made them. The `.blend` is output: edits made in it are lost at the next build.
+
+Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`; then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
+
+## Rendering previews
+
+`node tools/shot.mjs <out-dir> <view,view,…> [width] [height] [supersampling]`. It runs its own server and creates the folder if needed.
+
+| View | Shows |
+| --- | --- |
+| `home` | The whole room |
+| `about` `projects` `writing` `lab` `links` `colophon` | A station with its panel open |
+| `lit-projects` | The home view with that station highlighted |
+| `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
+
+- **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
+- Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. If a large shot times out, lower the supersampling.
+- Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
+- Put scratch renders outside the repo. `previews/` is committed: refresh the affected images when the look changes.
+- For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
+- Frame rate can't be judged in a software renderer. Ask for a test on a real graphics card.
+
+URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated). `window.CABIN` exposes the camera and state in the console.
+
+## Coordinates
+
+Blender's, in metres, everywhere you write numbers: **x right, y into the room toward the window, z up**. `P(x,y,z)` in `main.js` converts to Three.js, which is `(x, z, -y)`; the shaders see that version.
+
+Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The window is centred on (0.35, 3.2, 2.0), radius 1.5. The home camera is at (-0.1, -5, 1.75), so things right beside it are out of frame. The underside of the roof is `z = 4.5 - |x|/2`.
+
+## Modelling notes
+
+- **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint`. Lines also appear at creases and depth steps.
+- **Winding matters.** Faces are single sided unless the material has `two:1`. `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
+- **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
+- **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do.
+- **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too.
+- **New material:** add the name to `materials.js`. Pattern 4 also needs a texture of the same name in `makeTextures()`. A missing name shows as magenta, with a console warning.
+- `build.py` is dense and runs top to bottom. Find things by the `# ----` headings.
+
+### Things the owner looks for
+
+Earlier reviews were mostly about physical plausibility. Before showing work, check close up that:
+
+- nothing intersects: neighbours on a shelf, cushions and table legs, pipes and stonework;
+- everything is held up by something visible: hooks, ropes, brackets, a foot against a wall;
+- pipes and cables start and end somewhere;
+- cloth falls the way cloth does, and patterns keep their proportions;
+- textiles next to each other differ in kind, not just in colour.
+
+## Values that must change together
+
+- **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
+- **Moving the table:** the hologram, the steam (at the kettle's spout) and one lamp light are placed by hand in `main.js`.
+- **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `main.js`. They are not read from the model.
+- **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
+- **Adding a section:** a `<section id>` in `basic.html`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id. Also add it to the nav in `basic.html`.
+
+## Rules
+
+- Never commit `refs/` (other people's art) or `node_modules/`. Both were deliberately removed from the git history.
+- Text in `[square brackets]` in `basic.html` is a placeholder for the owner to fill in. Don't invent biography, projects or posts.
+- Keep `basic.html` working without JavaScript. In the cabin, keep keyboard navigation, focus handling and `prefers-reduced-motion` support.
+- `master` is the live direction. The `organic` branch is an archived alternative room and isn't kept up to date.
+
+## Not done yet
+
+- `cabin.glb` is about 15 MB and uncompressed. It should be compressed before launch (meshopt or Draco, which also needs a decoder vendored into `site/`).
+- Performance on real graphics cards is untested. `main.js` lowers the supersampling when frames average over 24 ms.
+- Most of the text in `basic.html`.

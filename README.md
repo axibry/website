@@ -10,4 +10,4 @@ A personal website set in a cel-shaded cabin in an alien forest.
 - `scene/geo.py` is the modelling kit; `scene/props.py` has the small things: books, bottles, plants, the robot, the forest outside.
 - `tools/shot.mjs` renders previews in a headless browser: `node tools/shot.mjs previews home,projects 1280 760 1.5`. `name@x_y_z@x_y_z` looks from one point to another. Needs `npm install` in `tools/` and `npx playwright-core install chromium-headless-shell`.
 
-The `organic` branch keeps a second, grown version of the room.
+See `AGENTS.md` for how it works, how to render previews, and what to watch for. The `organic` branch keeps a second, grown version of the room.
