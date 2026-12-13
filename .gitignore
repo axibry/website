@@ -4,6 +4,12 @@ node_modules/
 __pycache__/
 # copyrighted reference images: other people's art, kept on this machine only
 /refs/copyrighted/
-# Blender's automatic backups
+# rebuilt by scene/build.py
+*.blend
 *.blend1
+# rebuilt by tools/shot.mjs; only the home view is kept
+/previews/*
+!/previews/home.png
 .claude/
+# editor swap files
+*.swp
