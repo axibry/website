@@ -7,7 +7,7 @@ import { STATIONS } from "../site/stations.js";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT = path.join(ROOT, "content");
 const SITE = path.join(ROOT, "site");
-const SITE_TITLE = "Alyosha";
+const SITE_TITLE = "Alexei Bendebury";
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
