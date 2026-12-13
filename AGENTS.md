@@ -24,8 +24,9 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `site/shaders.js` | `frag`: patterns, the four flat tones, hatching. `postFrag`: ink lines and paper grain |
 | `site/textures.js` | Textiles, banners, script and the terminal screen, drawn on canvases |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
-| `site/basic.html` | **All the words.** The panels fetch their text from its `<section id>`s |
-| `tools/` | `shot.mjs` renders previews, `compress.mjs` Draco-compresses `cabin.glb`, `check.mjs` tests navigation |
+| `content/*.md` | **All the words** (one Markdown file per station, plus optional `content/writing/*.md` posts) |
+| `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `check.mjs` tests navigation |
 
 `site/` is static and has no build step. Three.js and the fonts are vendored in it.
 
@@ -35,6 +36,7 @@ Run from the repo root.
 
 ```sh
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
+node tools/content.mjs                                   # compile content/*.md -> site/basic.html
 .venv-blender/bin/python scene/build.py                  # rebuild the room, ~25 s
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
@@ -101,17 +103,17 @@ Earlier reviews were mostly about physical plausibility. Before showing work, ch
 - **Moving the table:** the hologram, the steam (at the kettle's spout) and one lamp light are placed by hand in `main.js`.
 - **Moving lamps, stove or window:** the five lights are the `LIGHTS` array in `main.js`. They are not read from the model.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
-- **Adding a section:** a `<section id>` in `basic.html`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id. Also add it to the nav in `basic.html`.
+- **Adding a section:** add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
 
 ## Rules
 
 - Never commit `refs/` (other people's art) or `node_modules/`. Both were deliberately removed from the git history.
-- Text in `[square brackets]` in `basic.html` is a placeholder for the owner to fill in. Don't invent biography, projects or posts.
+- Text in `[square brackets]` in `content/*.md` is a placeholder for the owner to fill in. Don't invent biography, projects or posts.
 - Keep `basic.html` working without JavaScript. In the cabin, keep keyboard navigation, focus handling and `prefers-reduced-motion` support.
 - `master` is the live direction. The `organic` branch is an archived alternative room and isn't kept up to date.
 
 ## Not done yet
 
 - Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when frames average over 24 ms.
-- Most of the text in `basic.html`.
+- Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.

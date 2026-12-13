@@ -24,7 +24,11 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #panel a{color:#a3243f;text-underline-offset:.15em}#panel a:focus-visible{outline-color:var(--red);outline-offset:2px}
 #panel .close{display:inline-block;margin-bottom:1.25rem;padding:.15rem 0}
 #panel h2{font:2.75rem/1 "Londrina Solid",sans-serif;margin:0 0 .75rem}#panel h3{font-size:1.1875rem;margin:1.25rem 0 0}#panel h3+p{margin-top:.1rem}
-#panel ul{padding-left:1.1rem}#panel li{margin:.35rem 0}#panel small{font-size:1rem}
+#panel ul,#panel ol{padding-left:1.15rem}#panel li{margin:.35rem 0}#panel small{font-size:1rem}
+#panel blockquote{margin:.85rem 0;padding:.05rem 0 .05rem .85rem;border-left:3px solid var(--plum);opacity:.9}
+#panel code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:rgba(33,16,43,.09);padding:.06em .28em;border-radius:3px}
+#panel pre{overflow-x:auto;padding:.7rem .85rem;background:rgba(33,16,43,.08);border-radius:4px}#panel pre code{background:none;padding:0}
+#panel hr{border:0;border-top:1px solid rgba(33,16,43,.22);margin:1.25rem 0}#panel img{max-width:100%;height:auto}
 #load{position:fixed;z-index:1;inset:0;display:grid;place-items:center;font:1.75rem "Londrina Solid",sans-serif;color:var(--amber);transition:opacity .8s;pointer-events:none;text-align:center;padding:1rem}#load a{pointer-events:auto;color:inherit}
 #nojs{position:fixed;inset:40% 1rem auto;text-align:center}#nojs a{color:var(--amber)}
 @media (max-width:1020px){#hud svg{display:none}#hud a{padding:0 .65rem}}
