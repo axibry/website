@@ -31,10 +31,18 @@ def spike(m,x,y,z,r,l,rot):
     for f in fs: emit(m,[vs[q] for q in f],[tuple(range(len(f)))],[[(vs[q][0],vs[q][2]) for q in f]],m=T((x,y,z),rot),tint=U(0,1))
 def scroll(c,l,rot,m='paper'): cyl(m,c,.028,l,rot,10); cyl('cloth1',c,.031,.03,rot,10)
 def puff(u,v,w=8): return (max(0,1-abs(2*u-1)**w)*max(0,1-abs(2*v-1)**w))**.35
-def cushion(m,c,rot,s=.5,h=.2):
-    for g in(1,-1): sheet(m,lambda u,v:((u-.5)*s*(1-.12*(1-abs(2*v-1))*abs(2*u-1)**2*0),((v-.5)*s),g*h*.5*puff(u,v,3)),12,12,m=T(c,rot),pid=.2+(g+1)*.0+c[1]*.1%.7,tint=.5) if g>0 else sheet(m,lambda u,v:((.5-u)*s,(v-.5)*s,-h*.5*puff(u,v,3)),12,12,m=T(c,rot),pid=.2+c[1]*.1%.7,tint=.5)
-    for a in(-1,1):
-        for b in(-1,1): tube('gold',[T(c,rot)@V((a*s*.5,b*s*.5,0)),T(c,rot)@V((a*s*.57,b*s*.57,-.02))],.014,5,k=1)
+def cushion(m,c,rot,s=.5,h=.2,tassels=True):
+    sx,sy=s if isinstance(s,(tuple,list)) else (s,s)
+    X=T(c,rot); pid=.2+(c[1]*.13+c[0]*.07)%.7
+    for g in(1,-1): sheet(m,lambda u,v:((u-.5)*sx,(v-.5)*sy,g*h*.5*puff(u,v,3)) if g>0 else ((.5-u)*sx,(v-.5)*sy,-h*.5*puff(u,v,3)),12,12,m=X,pid=pid,tint=.5)
+    if tassels:
+        R3=X.to_3x3()
+        for a in(-1,1):
+            for b in(-1,1):
+                p0=X@V((a*sx*.49,b*sy*.49,0)); d=(R3@V((a,b,0))).normalized()
+                p1=p0+V((d.x*.026,d.y*.026,min(d.z*.01,-.016))); p2=p1+V((d.x*.01,d.y*.01,-.032))
+                p1.z=max(.014,p1.z); p2.z=max(.014,p2.z)
+                tube('gold',[p0,p1,p2],lambda t:.008+.007*t,6,k=3)
 def kettle(c,s=1,rz=0,m='brass'):
     with at(c,(0,0,rz),s):
         lathe(m,[(0,0),(.11,0),(.145,.04),(.14,.1),(.08,.16),(.07,.165),(.075,.18),(.03,.2),(0,.2)],n=28); ball('cork',(0,0,.215),.022,10)

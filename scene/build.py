@@ -33,13 +33,13 @@ def back(u,v):
 sheet('plaster',back,len(angs),12,pid=.11,tint=.5)
 band('stone',WR,WR+.02,.5,(WC[0],Y1+.25,WC[1]),(H90,0,0),pid=.13)
 for s in(-1,1):                                # side walls; the left one opens into the bed nook
-    NY,NZ=(-1.55,1.15),(.0,1.95)
-    ys=sorted(set([Y0+(Y1-Y0)*i/36 for i in range(37)]+(list(NY) if s<0 else []))); zs=sorted(set([H*i/14 for i in range(15)]+([1.95] if s<0 else [])))
+    NY,NZ=(-1.55,1.15),(.0,1.56)
+    ys=sorted(set([Y0+(Y1-Y0)*i/36 for i in range(37)]+(list(NY) if s<0 else []))); zs=sorted(set([H*i/14 for i in range(15)]+([NZ[1]] if s<0 else [])))
     for j in range(len(zs)-1):
         for i in range(len(ys)-1):
             if s<0 and ys[i]>=NY[0]-1e-6 and ys[i+1]<=NY[1]+1e-6 and zs[j+1]<=NZ[1]+1e-6: continue
             q=[(ys[i],zs[j]),(ys[i+1],zs[j]),(ys[i+1],zs[j+1]),(ys[i],zs[j+1])]; q=q if s<0 else q[::-1]
-            emit('plaster',[(s*(W-bump((s*W,a,b))*(0 if (s<0 and NY[0]-.1<a<NY[1]+.1 and b<2.1) else 1)),a,b) for a,b in q],[(0,1,2,3)],[q],True,pid=.12+s*.01,tint=.5)
+            emit('plaster',[(s*(W-bump((s*W,a,b))*(0 if (s<0 and NY[0]-.1<a<NY[1]+.1 and b<NZ[1]+.18) else 1)),a,b) for a,b in q],[(0,1,2,3)],[q],True,pid=.12+s*.01,tint=.5)
     # wainscot of fitted stones
     x=Y0
     while x<Y1-.05:
@@ -104,7 +104,7 @@ def arch(yy,s,zf,xw):
         prism('metal',[(xw+.2,zf-.1),(xw+.2,zf+.2),(xw-.215,zf+.2),(xw-.215,zf+.04),(xw-.08,zf-.1)],.24,(0,yy,0),(H90,0,0))
         for dy in(-.075,.075): ball('brass',(xw-.213,yy+dy,zf+.12),.02,8); [ball('brass',(xw-.058,yy+dy,z),.015,8) for z in(2.35,2.6)]
         for dx,dz in((-.16,.14),(-.16,.07),(-.04,.14),(-.04,-.03)): ball('brass',(xw+dx,yy-.12,zf+dz),.018,8)
-arch(1.6,1,1.5,3.47); arch(1.6,-1,1.5,3.47); arch(FY,1,1.5,3.47); arch(FY,-1,1.74,3.395)        # the front left one is bolted to the nook's corner post
+arch(1.6,1,1.5,3.47); arch(1.6,-1,1.5,3.47); arch(FY,1,1.5,3.47); arch(FY,-1,1.84,3.47)        # front left bolts to the wall above the nook's lintel
 for s in(-1,1):
     box('beam',(s*(W-.06),Y1-.06,H/2+.1),(.2,.2,H+.1),j=.006)
     sheet('dark',lambda u,v:(s*u*(W+.3),Y0-1+(Y1-Y0+1.2)*v,RIDGE-u*(W+.3)*math.tan(slope)+.04),1,1,smooth=False)
@@ -148,42 +148,111 @@ def fill(wall,a,b,z,d=.15):
         else: continue
         x+=w+.018
 # ---- bed nook (left)
-NX=-W-1.35
-for q in((NY[0],1),(NY[1],-1)): sheet('plaster',lambda u,v:(NX+(-W-NX)*u,q[0],2.0*v),8,10,uv=lambda u,v:(u*1.3,v*2),pid=U(0,1),tint=.35)
-sheet('tapestry',lambda u,v:(NX+.03*sin(u*19),NY[0]+(NY[1]-NY[0])*(1-u),.5+1.5*v),40,10,pid=.71,tint=.5)
-sheet('roof',lambda u,v:(NX+(-W-NX)*v,NY[0]+(NY[1]-NY[0])*u,1.95),8,6,uv=lambda u,v:(u*2.7,v*1.3),pid=.3,tint=.2)
+R.seed(31)
+NX=-W-1.35; NH=NZ[1]; ym=(NY[0]+NY[1])/2; ly=NY[1]-NY[0]
+# inner shell: back wall, left wall, and right wall with a recessed arched bedside niche
+sheet('plaster',lambda u,v:(NX,NY[0]+ly*u,NH*v),12,8,uv=lambda u,v:(u*ly,v*NH),pid=.31,tint=.35)
+sheet('plaster',lambda u,v:(-W+(NX+W)*u,NY[0],NH*v),8,8,uv=lambda u,v:(u*1.35,v*NH),pid=.32,tint=.35)
+NCX,NR,NZ0,NZ1,ND=-4.24,.25,.85,1.14,.26       # arched cubby on right inner wall (y=NY[1])
+sheet('plaster',lambda u,v:(NX+(-W-NX)*u,NY[1],NZ0*v),8,4,uv=lambda u,v:(u*1.35,v*NZ0),pid=.33,tint=.35)
+sheet('plaster',lambda u,v:(NX+(NCX-NR-NX)*u,NY[1],NZ0+(NH-NZ0)*v),4,5,uv=lambda u,v:(u*(NCX-NR-NX),NZ0+v*(NH-NZ0)),pid=.33,tint=.35)
+sheet('plaster',lambda u,v:(NCX+NR+(-W-NCX-NR)*u,NY[1],NZ0+(NH-NZ0)*v),4,5,uv=lambda u,v:(u*(-W-NCX-NR),NZ0+v*(NH-NZ0)),pid=.33,tint=.35)
+sheet('plaster',lambda u,v:((NCX-NR*cos(u*pi))*(1-v)+(NCX-NR+2*NR*u)*v,NY[1],(NZ1+NR*sin(u*pi))*(1-v)+NH*v),18,4,uv=lambda u,v:(u*2*NR,NZ1+v*(NH-NZ1)),pid=.33,tint=.35)
+sheet('plaster',lambda u,v:(NCX-NR+2*NR*u,NY[1]+ND,NZ0+(NZ1-NZ0)*v),6,3,uv=lambda u,v:(u*2*NR,v*(NZ1-NZ0)),pid=.34,tint=.18)
+sheet('plaster',lambda u,v:(NCX-NR*v*cos(u*pi),NY[1]+ND,NZ1+NR*v*sin(u*pi)),18,3,uv=lambda u,v:(.5-.5*v*cos(u*pi),.5+.5*v*sin(u*pi)),pid=.34,tint=.18)
+NP=[(NCX-NR,NZ0)]+[(NCX-NR*cos(i*pi/18),NZ1+NR*sin(i*pi/18)) for i in range(19)]+[(NCX+NR,NZ0)]
+sheet('plaster',lambda u,v:(NP[round(u*(len(NP)-1))][0],NY[1]+ND*(1-v),NP[round(u*(len(NP)-1))][1]),len(NP)-1,4,uv=lambda u,v:(u*1.4,v*ND),pid=.35,tint=.16)
+box('stone',(NCX,NY[1]+ND/2-.01,NZ0-.018),(2*NR+.14,ND+.06,.042),j=.004)
+for s in(-1,1):                                # tight stone jambs & radial voussoir arch framing the bedside niche
+    for z in(NZ0+.072,NZ0+.215): box('stone',(NCX+s*(NR+.031),NY[1]-.008,z),(.062,.048,.134),j=.004)
+for i in range(9):
+    a=(i+.5)*pi/9; box('stone',(NCX-cos(a)*(NR+.031),NY[1]-.008,NZ1+sin(a)*(NR+.031)),(.092,.048,.062),(0,a-H90,0),j=.003)
+# inside the bedside niche: warm pillar candles on brass saucer, small bottles, ceramic cup
+CZ=NZ0+.005
+with at((NCX+.01,NY[1]+.13,CZ)):               # main bedside candle
+    lathe('brass',[(0,0),(.052,0),(.06,.014),(.054,.018),(.044,.008),(0,.008)],n=20); ring('brass',.014,.004,(.062,0,.014),(H90,0,0),n=12,m=5)
+    lathe('paper',[(0,.008),(.029,.008),(.031,.06),(.028,.125),(.02,.132),(0,.122)],n=16,wob=.07); cyl('dark',(0,0,.132),.003,.016,n=6)
+    lathe('glowwarm',[(0,.135),(.015,.152),(.011,.175),(0,.196)],n=14)
+with at((NCX+.11,NY[1]+.17,CZ)):               # shorter second candle
+    lathe('paper',[(0,0),(.023,0),(.024,.04),(.021,.078),(0,.072)],n=14,wob=.08); cyl('dark',(0,0,.08),.0025,.012,n=6)
+    lathe('glowwarm',[(0,.082),(.012,.096),(.009,.114),(0,.13)],n=12)
+bottle(NCX-.15,NY[1]+.14,CZ,'a',.72); bottle(NCX-.08,NY[1]+.19,CZ,'e',.6); pot(NCX+.17,NY[1]+.11,CZ,.34,'potB')
+# small woven pouch hanging on the right inner wall behind the niche
+with at((-4.72,NY[1]-.022,1.16)):
+    cyl('brass',(0,.015,.11),.01,.04,(H90,0,0),10); tube('cord2',[(-.058,0,.02),(0,0,.11),(.058,0,.02)],.004,5,k=1)
+    tube('wood2',[(-.07,0,.02),(.07,0,.02)],.008,8,k=1)
+    sheet('cushB',lambda u,v:((u-.5)*(.12-.02*(1-v)),-.012*sin(u*pi)*sin(v*pi),-.15+v*.17),10,8,pid=.44,tint=.5)
+    tube('gold',[(0,0,-.15),(0,0,-.20)],lambda t:.007+.006*t,6,k=1)
+# alcove ceiling + small exposed ceiling rafters
+sheet('roof',lambda u,v:(NX+(-W-NX)*v,NY[0]+ly*u,NH+.005),8,6,uv=lambda u,v:(u*ly,v*1.35),pid=.3,tint=.2)
+for yy in(-1.02,-.2,.62): box('beam',((NX-W)/2,yy,NH-.024),(1.34,.08,.055),j=.004)
+# back wall tapestry: hung on a wooden rod with brackets and loops, cleanly inside the wall and below the ceiling
+TY0,TY1,TZ0,TZ1=NY[0]+.24,NY[1]-.24,.55,1.42
+tube('wood2',[(NX+.048,TY0-.09,TZ1+.028),(NX+.048,TY1+.09,TZ1+.028)],.015,10,k=1)
+for q in(TY0-.095,TY1+.095): ball('brass',(NX+.048,q,TZ1+.028),.024,10)
+for q in(TY0+.1,ym,TY1-.1): box('iron',(NX+.025,q,TZ1+.028),(.055,.022,.028))
+for i in range(7):
+    q=TY0+.08+(TY1-TY0-.16)*i/6; tube('cloth1',[(NX+.048,q,TZ1+.042),(NX+.064,q,TZ1+.028),(NX+.048,q,TZ1-.005),(NX+.032,q,TZ1+.028)],.007,6,k=3,closed=True)
+sheet('tapestry',lambda u,v:(NX+.044+.012*sin(u*23),TY0+(TY1-TY0)*u,TZ0+(TZ1-TZ0)*v),44,14,pid=.71,tint=.5)
+# stone bed base + wooden rail + thick quilted mattress
 yy=NY[0]
-while yy<NY[1]-.01:                            # stone bed front
+while yy<NY[1]-.01:
     e=min(yy+U(.3,.55),NY[1]); e=NY[1] if NY[1]-e<.15 else e; z=0
     for hh in(.2,.17): box('stone',(-W+.02,(yy+e)/2,z+hh/2),(.24,e-yy-.012,hh-.012),j=.01); z+=hh
     yy=e
-box('wood',(-W+.04,(NY[0]+NY[1])/2,.4),(.28,NY[1]-NY[0]+.1,.07),j=.006)
-ym=(NY[0]+NY[1])/2; ly=NY[1]-NY[0]
-sheet('linen',lambda u,v:(NX+.03+(-W+.05-NX)*u,NY[0]+.03+(ly-.06)*v,.42+.17*puff(u,v)),16,24,uv=lambda u,v:(u*1.3,v*2.7),pid=.5)
+box('wood',(-W+.04,ym,.4),(.26,ly+.08,.065),j=.006)
 def along(P,n=200):                            # a smooth path measured by length: f(0..1) -> point
     Q=smoothpath(P,16); L=[0]
     for p,q in zip(Q,Q[1:]): L.append(L[-1]+(q-p).length)
     def f(t):
         d=t*L[-1]; i=next((i for i in range(1,len(L)) if L[i]>=d),len(L)-1); return Q[i-1].lerp(Q[i],(d-L[i-1])/max(1e-9,L[i]-L[i-1]))
     return f,L[-1]
-fall,BL=along([(NX+.35,0,.625),(NX+.8,0,.625),(-W-.1,0,.615),(-W+.1,0,.57),(-W+.235,0,.47),(-W+.27,0,.33),(-W+.28,0,.08)]); BW=1.2
-def blanket(u,v):                              # lies on the bed and falls over the edge, to just above the floor
-    p=fall(u); h=min(1,max(0,(.6-p.z)/.3)); w=sin(v*23+u*2)*.6+sin(v*41)*.4; return (p.x+.022*w*h+.012*h,-1.17+BW*v+.03*sin(u*5),p.z+.012*(w+1)*(1-h))
-sheet('blanket',blanket,56,48,pid=.61,tint=.5)
-for i in range(30): q=blanket(1,(i+.5)/30); tube('fringe',[V(q)+V((0,0,.005)),V(q)+V((.004,0,-.055))],.007,4,k=1)
-cushion('cushA',(NX+.35,.82,.82),(.0,1.15,.1),.58); cushion('cushB',(NX+.62,.6,.78),(.35,.95,.5),.5); cushion('cushC',(NX+.85,.88,.76),(-.5,.8,1.1),.46); cushion('cushD',(NX+.3,.2,.8),(.1,1.2,-.1),.5)
-# carved frame around the nook
+m_path,ML=along([(NX+.02,0,.565),(NX+.45,0,.576),(-4.15,0,.578),(-3.62,0,.574),(-3.55,0,.564),(-3.515,0,.525),(-3.51,0,.47),(-3.52,0,.432)])
+sheet('linen',lambda u,v:(m_path(u).x,NY[0]+.025+(ly-.05)*v,m_path(u).z+.008*sin(v*11)*sin(u*pi)),28,30,uv=lambda u,v:(v*ly*.8,u*ML*.8),pid=.5,tint=.5)
+tube('cord2',[(-3.56,NY[0]+.03+(ly-.06)*i/20,.571+.006*sin(i/20*11)) for i in range(21)],.007,6,k=2)
+# layered bedding: warm ochre under-throw (center-right) + patterned kilim throw (center-left), both cleanly outside the wooden rail
+fall2,BL2=along([(NX+.42,0,.588),(NX+.92,0,.591),(-3.64,0,.589),(-3.505,0,.572),(-3.445,0,.515),(-3.408,0,.38),(-3.40,0,.22)])
+def throw2(u,v):
+    p=fall2(u); h=min(1,max(0,(.58-p.z)/.26)); w=sin(v*19+u*2.4)*.6+sin(v*35)*.4
+    return (p.x+.014*w*h+.006*h,-.46+.84*v+.025*sin(u*4),p.z+.01*(w+1)*(1-h))
+sheet('throwB',throw2,44,36,uv=lambda u,v:(v,1-u),pid=.59,tint=.5)
+for i in range(22): q=throw2(1,(i+.5)/22); tube('fringe',[V(q)+V((0,0,.004)),V(q)+V((.004,0,-.045))],.006,4,k=1)
+fall,BL=along([(NX+.28,0,.602),(NX+.84,0,.606),(-3.62,0,.604),(-3.485,0,.588),(-3.415,0,.52),(-3.372,0,.36),(-3.362,0,.10)])
+def blanket(u,v):
+    p=fall(u); h=min(1,max(0,(.59-p.z)/.28)); w=sin(v*21+u*2)*.6+sin(v*39)*.4
+    return (p.x+.016*w*h+.01*h,-1.22+1.10*v+.045*u+.022*sin(u*5),p.z+.011*(w+1)*(1-h))
+sheet('blanket',blanket,52,44,uv=lambda u,v:(v,1-u),pid=.61,tint=.5)
+for i in range(20):
+    q=V(blanket(1,(i+.5)/20)); ball('gold',q+V((.003,0,-.004)),.01,6)
+    tube('fringe',[q+V((.002,0,-.005)),q+V((.005,0,-.065))],lambda t:.006+.005*t,5,k=1)
+# cushions: four distinct pillows, relaxed and clear of both the bedside niche and the tapestry centre
+cushion('cushD',(-3.98,.89,.71),(.76,.22,-.16),(.50,.42),.20,tassels=False)
+cushion('cushA',(-4.58,.20,.75),(.10,.90,.12),(.48,.48),.20)
+cushion('cushB',(-4.30,.58,.71),(.48,.64,-.34),(.40,.50),.18)
+cushion('cushC',(-4.30,-1.24,.74),(-.82,.25,.15),(.48,.44),.20,tassels=False)
+# open travel journal + brass pocket compass resting on the blanket
+with at((-4.02,-.76,.615),(0,0,-.28)):
+    box('bookA',(0,0,.008),(.35,.25,.014))
+    for s in(-1,1): sheet('map',lambda u,v:(s*u*.165,(v-.5)*.225,.018+.026*sin(u*pi)**.7) if s>0 else (-(1-u)*.165,(v-.5)*.225,.018+.026*sin((1-u)*pi)**.7),6,1,tint=.9)
+    tube('cloth1',[(0,-.02,.018),(.015,-.12,.017),(.04,-.19,.004)],.006,5)
+with at((-3.86,-.52,.618),(0,0,.35)):
+    band('brass',.038,.05,.016,n=22); lathe('dial',[(.038,.006),(0,.008)],n=18); ring('brass',.012,.0035,(.056,0,.002),(0,0,0),n=12,m=5)
+    tube('gold',[(.066,0,0),(.10,.03,-.004),(.12,-.03,-.005),(.085,-.07,-.005),(.045,-.055,-.004)],.0045,5)
+# carved timber alcove frame (no duplicate frieze) + two-tier carved corner corbels
 for q,s in((NY[0],-1),(NY[1],1)):
-    box('wood2',(-W+.05,q+s*.08,.98),(.24,.2,1.98),j=.008); box('metal',(-W+.07,q+s*.08,.5),(.26,.23,.1)); box('metal',(-W+.07,q+s*.08,1.55),(.26,.23,.1)); ball('glowcyan',(-W+.2,q+s*.08,1.55),.035,10)
-    P=[(0,0),(.62,0),(.5,-.06),(.34,-.1),(.2,-.2),(.1,-.36),(.06,-.6),(0,-.62)]; P=[(-s*a,b) for a,b in P]; P=P if s>0 else P[::-1]
-    prism('wood',P[::-1] if s<0 else P[::-1],.16,(-W+.05,q,1.95),(H90,0,H90))
-box('wood2',(-W+.05,ym,2.05),(.28,ly+.42,.22),j=.008)
-sheet('frieze',lambda u,v:(-W+.195,NY[0]-.15+(ly+.3)*u,1.97+.16*v),10,1,uv=lambda u,v:(u*3,v),smooth=False,tint=.5)
-for i in range(3): lathe('brass',[(.0,0),(.05,.005),(.055,.02),(0,.03)],(-W+.19,ym+(i-1)*.9,2.05),(0,H90,0),n=14) if 0 else None
-# The curtain is wider than the space it covers, so it falls in folds. Drawn aside, it bellies out and down, then sweeps in to a sash on the post
-CX,RZ,PO=-W-.17,1.885,NY[0]+.02; TZ=1.06; NF=8; CW=1.6            # its plane, the rod, the post's face; the sash; folds; the cloth's true width
-tube('brass',[(CX,NY[0]-.02,RZ),(CX,NY[1]+.02,RZ)],.015,10,k=1)
-WID=[(RZ-.03,.04,.98),(1.7,.04,.97),(1.5,.04,.9),(1.34,.04,.76),(1.21,.045,.55),(1.12,.05,.34),(TZ,.055,.215),(1.0,.05,.23),(.9,.04,.29),(.75,.035,.34),(.5,.03,.37)]
+    box('wood2',(-W+.04,q+s*.09,NH/2+.01),(.24,.2,NH+.02),j=.008); box('metal',(-W+.05,q+s*.09,.40),(.26,.22,.085))
+    P=[(0,0),(.42,0),(.36,-.05),(.24,-.09),(.14,-.18),(.08,-.30),(0,-.36)]; P=[(-s*a,b) for a,b in P]; P=P if s>0 else P[::-1]
+    prism('wood',P[::-1],.17,(-W+.04,q,NH),(H90,0,H90))
+    P2=[(.05,-.04),(.24,-.04),(.20,-.08),(.12,-.13),(.05,-.22)]; P2=[(-s*a,b) for a,b in P2]; P2=P2 if s>0 else P2[::-1]
+    prism('wood2',P2[::-1],.195,(-W+.04,q,NH),(H90,0,H90))
+    ball('brass',(-W+.145,q-s*.10,NH-.09),.016,8)
+box('wood2',(-W+.04,ym,NH+.065),(.26,ly+.44,.13),j=.006); box('wood',(-W+.055,ym,NH+.142),(.29,ly+.48,.034),j=.004)
+for i in range(9): ball('brass',(-W+.175,NY[0]-.08+(ly+.16)*i/8,NH+.065),.016,8)
+# sweeping fringed curtain: wider diagonal swag from top center-left down to sash and brushing the mattress
+CX,RZ,PO=-W-.14,NH-.06,NY[0]+.02; TZ=.86; NF=9; CW=2.0
+tube('brass',[(CX,NY[0],RZ),(CX,NY[1],RZ)],.014,10,k=1)
+for q in(NY[0]+.01,NY[1]-.01): cyl('brass',(CX,q,RZ),.032,.024,(H90,0,0),14)
+WID=[(RZ-.025,.03,1.32),(1.38,.03,1.22),(1.24,.035,1.02),(1.10,.04,.78),(.98,.045,.50),(TZ,.05,.25),(.78,.045,.29),(.68,.038,.36),(.565,.03,.42)]
 WP=smoothpath([V(w) for w in WID],10)
 def thread(u):
     P=[V((0,PO+p.y+(p.z-p.y)*u,p.x)) for p in WP]; L=[0]
@@ -191,20 +260,99 @@ def thread(u):
     return P,L
 TH={i:thread(i/192) for i in range(193)}
 def curtain(u,v):
-    P,L=TH[round(u*192)]; d=(1-v)*(1.235+.22*u*u); i=next((i for i in range(1,len(L)) if L[i]>=d),len(L)-1); k=min(1.,(d-L[i-1])/(L[i]-L[i-1])); p=P[i-1].lerp(P[i],k)
-    w=min(WP,key=lambda q:abs(q.x-p.z)); lam=(w.z-w.y)/NF; A=.25*math.sqrt(max(0,(CW/NF)**2-lam**2)); pull=math.exp(-((p.z-TZ)/.05)**2); bag=math.exp(-((p.z-TZ-.13)/.09)**2)
-    return (CX+A*(1-.35*pull)*sin(u*NF*tau+.9*sin(u*8)+.5*sin(p.z*4))+.03*bag*u,p.y,p.z)
+    P,L=TH[round(u*192)]; d=(1-v)*(L[-1]*.99); i=next((i for i in range(1,len(L)) if L[i]>=d),len(L)-1); k=min(1.,(d-L[i-1])/max(1e-6,L[i]-L[i-1])); p=P[i-1].lerp(P[i],k)
+    w=min(WP,key=lambda q:abs(q.x-p.z)); lam=(w.z-w.y)/NF; A=.22*math.sqrt(max(0,(CW/NF)**2-lam**2)); pull=math.exp(-((p.z-TZ)/.05)**2); bag=math.exp(-((p.z-TZ-.12)/.09)**2)
+    return (CX+A*(1-.38*pull)*sin(u*NF*tau+.8*sin(u*7)+.4*sin(p.z*4))+.028*bag*u,p.y,p.z)
 sheet('curtain',curtain,192,64,pid=.77,tint=.5)
-for i in range(NF+1): ring('brass',.027,.006,(CX,PO+.05+.92*i/NF,RZ-.01),(H90,0,.15),n=16,m=6)
-# the sash: one strip of cloth round the folds, both ends looped on a peg in the post
-SP=smoothpath([(CX+.0,PO+.018,TZ+.085),(CX+.05,PO+.07,TZ+.055),(CX+.083,PO+.15,TZ+.005),(CX+.06,PO+.225,TZ-.03),(CX,PO+.25,TZ-.04),(CX-.06,PO+.225,TZ-.03),(CX-.083,PO+.15,TZ+.005),(CX-.05,PO+.07,TZ+.055),(CX-.0,PO+.018,TZ+.085)],8)
-def sash(u,v): q=SP[round(u*(len(SP)-1))]; h=.018+.042*sin(u*pi)**.6; return (q.x,q.y+.012*sin(v*pi),q.z+(v-.5)*2*h)
+for i in range(NF+1): ring('brass',.025,.0055,(CX,PO+.04+1.26*i/NF,RZ-.008),(H90,0,.15),n=16,m=6)
+for i in range(18):                            # tassels along the sweeping inner curve of the curtain
+    q=V(curtain(1,.30+.60*i/17)); tube('fringe',[q,q+V((.004,0,-.062))],lambda t:.0055+.0045*t,5,k=1)
+for i in range(10):                            # fringe along the bottom hem
+    q=V(curtain(.06+.88*i/9,0)); tube('fringe',[q,q+V((.004,0,-.045))],.0055,4,k=1)
+SP=smoothpath([(CX,PO+.015,TZ+.075),(CX+.042,PO+.07,TZ+.048),(CX+.068,PO+.16,TZ+.004),(CX+.05,PO+.245,TZ-.028),(CX,PO+.27,TZ-.038),(CX-.05,PO+.245,TZ-.028),(CX-.068,PO+.16,TZ+.004),(CX-.042,PO+.07,TZ+.048),(CX,PO+.015,TZ+.075)],8)
+def sash(u,v): q=SP[round(u*(len(SP)-1))]; h=.018+.04*sin(u*pi)**.6; return (q.x,q.y+.012*sin(v*pi),q.z+(v-.5)*2*h)
 sheet('sash',sash,len(SP)-1,6,uv=lambda u,v:(u*5,v),pid=.3,tint=.5)
-for v in(0,1): tube('gold',[sash(i/(len(SP)-1),v) for i in range(len(SP))],.0065,6,k=1)
-lathe('brass',[(.03,0),(.026,.008),(.01,.014),(.01,.045),(.022,.052),(.018,.066),(0,.07)],(CX,PO-.02,TZ+.085),(-H90,0,0),n=16)
-tube('cord',[(-W-.02,NY[0]+.1,1.85),(-W-.02,ym,1.68),(-W-.02,NY[1]-.1,1.85)],.008,5)
-for i in range(9):
-    t=(i+.5)/9; y=NY[0]+.1+(ly-.2)*t; z=1.85-.68*(t*(1-t)); R.choice([lambda:ball(R.choice(['glowwarm','glowpink']),(-W-.02,y,z-.07),.04,10),lambda:spike(R.choice(['crystal','crystal2']),-W-.02,y,z-.02,.022,.12,(pi,0,0))])()
+for v in(0,1): tube('gold',[sash(i/(len(SP)-1),v) for i in range(len(SP))],.006,6,k=1)
+lathe('brass',[(.028,0),(.024,.008),(.01,.014),(.01,.042),(.02,.05),(.016,.062),(0,.066)],(CX,PO-.02,TZ+.075),(-H90,0,0),n=16)
+# anchored charm & feather garland across the open right half, clear of both curtain and bedside niche
+GX=-W-.26
+g_pt=lambda t:V((GX,-.18+1.31*t,1.52*(1-t)+1.50*t-.13*4*t*(1-t)))
+g2_pt=lambda t:V((GX-.03,.12+1.01*t,1.52*(1-t)+1.44*t-.17*4*t*(1-t)))
+for p in(g_pt(0),g_pt(1),g2_pt(0),g2_pt(1)): ring('brass',.014,.004,p,(H90,0,0),n=10,m=5)
+tube('cord2',[g_pt(i/16) for i in range(17)],.007,6,k=2); tube('cord',[g2_pt(i/14) for i in range(15)],.0055,5,k=2)
+for i in range(6):
+    t=(i+.5)/6; p=g_pt(t); drop=.065+.035*(i%3); pe=p-V((0,0,drop))
+    ball('cord2',p,.01,7); tube('cord2',[p,pe],.0035,4,k=1); ball('brass',pe,.01,8)
+    if i%3==0:                                 # hanging feather charm
+        fm=['paper','flagB','gold'][i//3%3]; ang=.25 if i%2 else -.22
+        sheet(fm,lambda u,v:pe+V((.014*sin(v*pi)+sin(ang)*(u-.5)*.052*sin(v**.75*pi),cos(ang)*(u-.5)*.052*sin(v**.75*pi),-v*.115)),3,6,pid=.4+i*.07,tint=.5)
+        tube('wood2',[pe,pe+V((.01,0,-.12))],.0025,4,k=1)
+    elif i%3==1:                               # faceted crystal pendant attached to brass cap
+        spike(R.choice(['crystal','crystal2']),pe.x,pe.y,pe.z-.004,.019,.095,(pi,0,0))
+    else:                                      # warm glowing bead + tiny gold tassel
+        ball('glowwarm',pe-V((0,0,.026)),.026,10); tube('gold',[pe-V((0,0,.05)),pe-V((0,0,.088))],lambda t:.004+.004*t,5,k=1)
+# above-alcove wall centerpiece: horned alien skull flanked by brass armillary sphere and compass astrolabe
+with at((-W+.025,ym,1.93),(0,.12,0)):          # local +x into room, y along wall, z up
+    cyl('wood2',(.018,0,.04),.058,.035,(0,H90,0),14)
+    sk=dict(pid=.81,tint=.5)
+    ball('paper',(.065,0,.072),.098,24,(.92,1.16,.92),**sk)
+    limb('paper',(.08,0,.075),(.142,0,-.098),.074,.034,20,**sk)
+    ball('paper',(.14,0,-.108),.042,16,(1.0,1.22,.82),**sk)
+    for s in(-1,1):                            # flared angular brow ridges, zygomatic arches, jaw & sockets
+        limb('paper',(.075,s*.022,.092),(.118,s*.096,.052),.034,.022,14,**sk)
+        tube('paper',[(.048,s*.102,.042),(.096,s*.105,-.012),(.12,s*.06,-.062)],.022,10,**sk)
+        tube('paper',[(.052,s*.068,-.025),(.09,s*.056,-.115),(.126,s*.026,-.156)],lambda t:.022-.007*t,10,**sk)
+        ball('dark',(.112,s*.070,.018),.038,14,(.58,.96,1.18),(s*.22,.18,s*.42))
+        ring('wood2',.038,.01,(.052,s*.092,.104),(H90-.25,0,s*.22),n=14,m=6)
+        hp=[(.05,s*.086,.102),(.076,s*.195,.138),(.11,s*.295,.202),(.138,s*.345,.282),(.13,s*.35,.34)]
+        tube('cutwood',hp,lambda t:.037*(1-.84*t**1.15),14,k=8,pid=.83+s*.01,tint=.5)
+        hq=smoothpath(hp,8)
+        for k in(.09,.16,.23):
+            idx=int(k*(len(hq)-1)); d=(hq[idx+1]-hq[idx-1]).normalized(); ring('wood2',.037*(1-.84*k**1.15)+.003,.005,hq[idx],d.to_track_quat('Z','Y').to_euler(),n=12,m=5)
+    ball('paper',(.128,0,-.156),.026,12,(.88,1.22,.82),**sk)
+    prism('dark',[(-.024,-.035),(.024,-.035),(0,.042)],.036,(.156,0,-.065),(H90-.25,0,H90))
+    box('paper',(.170,0,-.064),(.014,.009,.065),(0,-.25,0),**sk)
+    ball('dark',(.108,0,-.124),.036,12,(.7,1.25,.82))
+    for s in(-1,1): spike('paper',.140,s*.032,-.116,.01,.042,(pi,0,0)); [spike('paper',.122-j*.016,s*(.046+j*.004),-.112+j*.008,.008,.026,(pi,0,0)) for j in range(3)]
+with at((-W+.06,-1.02,1.95),(H90,0,H90)):      # brass armillary sphere (left of skull)
+    cyl('brass',(0,0,-.04),.024,.06,n=12); band('brass',.165,.19,.032,n=40); band('brass',.135,.152,.024,(0,0,.01),(0,.55,.25),n=36)
+    band('gold',.12,.135,.022,(0,0,.01),(.75,-.2,.4),n=36); tube('brass',[(-.19,-.19,.01),(.19,.19,.01)],.008,8,k=1); ball('gold',(0,0,.01),.03,14)
+    for s in(-1,1): ball('brass',(0,s*.215,0),.016,10); cyl('brass',(0,s*.198,0),.007,.03,(H90,0,0),8)
+with at((-W+.05,.62,1.94),(H90,0,H90)):        # brass compass-rose astrolabe (right of skull)
+    cyl('brass',(0,0,-.03),.02,.05,n=12); band('brass',.112,.14,.028,n=36); band('copper',.056,.072,.034,n=28); ball('gold',(0,0,.015),.024,12)
+    for i in range(4):
+        a=i*H90; prism('gold',[(-.016,0),(.016,0),(0,.22)],.02,(cos(a)*.04,sin(a)*.04,.005),(0,0,a-H90))
+        a2=a+pi/4; box('brass',(cos(a2)*.095,sin(a2)*.095,0),(.08,.012,.016),(0,0,a2))
+# flanking wall props: hanging patterned shawl (left) & dreamcatcher crystal pendant (right)
+with at((-W,-2.02,1.48)):
+    cyl('brass',(.01,0,0),.026,.024,(0,H90,0),12); tube('iron',[(0,0,0),(.065,0,-.01),(.105,0,.032)],.011,8)
+    def shw(u,v):
+        w=.028+.115*(1-v)**.42; ang=(u-.5)*pi; y=(u-.5)*2*w; pleat=.032*sin(u*17)*(1-v*.55)
+        return (.088+pleat+.024*cos(ang)*(1-v*.45),y,-.74*(1-v)+.018*abs(u-.5)*sin(u*11))
+    sheet('shawl',shw,28,18,pid=.74,tint=.5)
+    for i in range(11): q=V(shw(.06+.88*i/10,0)); tube('fringe',[q,q+V((0,0,-.065))],.0055,4,k=1)
+with at((-W,1.48,1.38)):
+    cyl('brass',(.025,0,0),.012,.055,(0,H90,0),10); tube('cord2',[(.045,0,0),(.045,0,-.10)],.004,5,k=1)
+    ring('brass',.078,.0085,(.048,0,-.18),(0,H90,0),n=24,m=6)
+    for i in range(6): a=i*pi/3; tube('gold',[(.048,0,-.18),(.048,cos(a)*.076,-.18+sin(a)*.076)],.003,4,k=1)
+    ball('copper',(.048,0,-.18),.015,8); tube('cord2',[(.048,0,-.26),(.048,0,-.34)],.004,5,k=1)
+    ring('brass',.030,.007,(.048,0,-.37),(0,H90,0),n=16,m=5); tube('cord2',[(.048,0,-.405),(.048,0,-.46)],.004,5,k=1)
+    spike('crystal',.048,0,-.52,.034,.065,(0,0,0)); spike('crystal',.048,0,-.52,.034,.085,(pi,0,0)); ring('brass',.036,.005,(.048,0,-.52),(0,0,0),n=14,m=5)
+# pair of worn slippers kicked off on the floorboards in front of the bed
+for c,rz in(((-3.12,.34,0),-.28),((-3.10,.57,0),.18)):
+    with at(c,(0,0,rz)):
+        lathe('wood2',[(0,0),(.07,0),(.074,.018),(0,.018)],(0,0,0),n=20,s=(1.8,1,1))
+        lathe('potA',[(0,.016),(.068,.016),(.07,.045),(.048,.072),(0,.076)],(.02,0,0),n=20,s=(1.65,.94,1))
+        ball('dark',(-.045,0,.052),.044,14,(1.35,.82,.72))
+# hanging pierced brass incense censer above the alcove
+with at((-2.55,ym,2.42)):
+    tube('iron',[(0,0,.38),(0,0,.82)],.007,6,k=1); ring('brass',.024,.006,(0,0,.36),(H90,0,0),n=14,m=5)
+    for i in range(3): a=i*tau/3; tube('iron',[(cos(a)*.125,sin(a)*.125,.02),(0,0,.35)],.0055,5,k=1)
+    lathe('brass',[(0,-.14),(.02,-.11),(.03,-.09),(.105,-.055),(.135,0),(.13,.025)],n=28)
+    band('copper',.125,.142,.028,(0,0,.015),n=28); lathe('glowwarm',[(.11,.025),(.115,.042),(.105,.055)],n=20)
+    lathe('brass',[(.125,.05),(.095,.11),(.05,.155),(.02,.19),(0,.21)],n=28)
+    for i in range(8): a=i*tau/8; ball('gold',(cos(a)*.142,sin(a)*.142,.015),.011,7)
+R.seed(11)
 # ---- stove (right): a little reactor
 SX,SY=2.55,.15
 box('slate',(SX,SY,.03),(1.5,1.4,.07),(0,0,.04),j=.02)
@@ -256,7 +404,7 @@ with at((-.55,-1.5,0),(0,0,.25)):               # stool with an open book
     box('bookA',(0,0,.368),(.37,.25,.015))
 cushion('cushE',(1.98,-1.85,.145),(0,0,.5),.75,.26); cushion('cushC',(-.37,-.35,.13),(0,0,-.3),.66,.24); cushion('cushB',(1.95,-.94,.14),(0.1,0,1.0),.55,.26)
 # rugs, with fringe
-rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-1.55,-.75),1.5,2.5,.12,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugD',(1.7,-3.9),1.6,2.2,1.2,.014)
+rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-2.05,-.45),1.55,2.35,.05,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugD',(1.7,-3.9),1.6,2.2,1.2,.014)
 # ---- desk with terminal, under the wall left of the window
 DX=-2.6
 box('wood',(DX,2.8,.76),(1.75,.68,.06),j=.006); [box('wood2',(DX+a,2.82,.37),(.1,.56,.74),j=.006) for a in(-.8,.8)]; box('wood2',(DX+.55,2.82,.55),(.5,.55,.36)); 
@@ -323,12 +471,12 @@ def sun(x,z,r,wall='B',y=0):
     with at(c,rot):
         band('brass',r*.82,r,.04,n=40); band('copper',r*.5,r*.58,.05,n=32); lathe('glowcyan' if r<.2 else 'dial',[(r*.3,0),(r*.2,.04),(0,.06)],n=20); band('brass',r*.28,r*.36,.07,n=24)
         for i in range(12): a=i*tau/12; box('brass',(cos(a)*r*.7,sin(a)*r*.7,0),(r*.26,.014,.02),(0,0,a)); prism('gold',[(-.03*r*4,0),(0,-.1*r),(.22*r,0),(0,.1*r)],.025,(cos(a)*r*1.06,sin(a)*r*1.06,0),(0,0,a))
-sun(-2.5,2.52,.2) ; sun(0,2.42,.24,'L',-2.1) ; sun(0,1.55,.3,'L',-3.0); sun(0,2.42,.2,'R',-.6) ; sun(0,2.45,.16,'L',2.4)
+sun(-2.5,2.52,.2) ; sun(0,1.92,.22,'L',-2.28) ; sun(0,1.55,.3,'L',-3.0); sun(0,2.42,.2,'R',-.6) ; sun(0,2.45,.16,'L',2.4)
 # ---- more of everything: pennants, vines, pipes, hanging gardens, charts
 pennants((-3.3,-.6,2.85),(0,.1,4.0),.3,13); pennants((3.3,-.9,2.85),(0,.1,4.0),.3,13); pennants((-1.9,1.48,3.12),(1.9,1.48,3.12),.17,17); pennants((-3.4,2.9,2.75),(-1.2,3.0,3.45),.12,9); pennants((3.4,2.9,2.75),(1.2,3.0,3.45),.12,9)
 vine([(-2.1,FY-.13,3.04),(-1.6,FY-.13,3.28),(-.9,FY-.13,3.04),(-.2,FY-.14,3.28),(.7,FY-.13,3.06),(1.5,FY-.14,3.28),(2.1,FY-.13,3.04)],80); vine([(0,FY-.1,3.4),(.1,FY-.1,3.8),(-.1,FY-.08,4.2)],18)
-vine([(3.35,3.05,2.6),(2.2,3.05,3.1),(1.2,3.05,3.62),(.35,3.02,3.72),(-.6,3.05,3.55),(-1.5,3.05,3.1),(-1.75,3.05,2.6)],80,'leafA'); vine([(-3.4,1.2,2.2),(-3.4,.4,2.3),(-3.4,-.5,2.22),(-3.42,-1.2,2.22)],34); vine([(3.4,1.7,2.62),(3.4,.7,2.7),(3.42,-.5,2.62),(3.4,-1.8,2.7),(3.42,-3,2.6)],60)
-for x,y,z,k in((-.55,.2,2.75,0),(2.15,-2.2,2.55,1),(-2.75,-.2,2.42,2),(.95,.5,3.0,1)):     # hanging gardens
+vine([(3.35,3.05,2.6),(2.2,3.05,3.1),(1.2,3.05,3.62),(.35,3.02,3.72),(-.6,3.05,3.55),(-1.5,3.05,3.1),(-1.75,3.05,2.6)],80,'leafA'); vine([(-3.45,1.2,2.58),(-3.45,.4,2.62),(-3.45,-.5,2.58),(-3.45,-1.2,2.6)],34); vine([(3.4,1.7,2.62),(3.4,.7,2.7),(3.42,-.5,2.62),(3.4,-1.8,2.7),(3.42,-3,2.6)],60)
+for x,y,z,k in((-.55,.2,2.75,0),(2.15,-2.2,2.55,1),(-2.55,-1.95,2.52,2),(.95,.5,3.0,1)):     # hanging gardens
     tube('cord',[(x,y,z+.3),(x,y,4.3)],.007,4,k=1); lathe(['glassB','potC','glassC'][k],[(0,-.14),(.09,-.12),(.15,-.03),(.15,.04),(.12,.09),(.1,.09)],(x,y,z),n=20); band('brass',.14,.165,.025,(x,y,z+.02),n=20)
     for i in range(3): a=i*tau/3; tube('cord',[(x+cos(a)*.15,y+sin(a)*.15,z+.02),(x,y,z+.3)],.005,4,k=1)
     frond(x,y,z+.06,8,.34,'leafB' if k else 'leafA',1.2)

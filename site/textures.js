@@ -50,26 +50,121 @@ const wheel=()=>canvas(640,960,(g,w,h)=>{ // the year: eight spokes, a ring of m
   for(const [k,l] of [[INK,50],[G,38]]){ g.strokeStyle=k; g.lineWidth=l; g.beginPath(); g.arc(cx,cy,172,0,7); g.stroke(); } g.strokeStyle=INK; for(let i=0;i<16;i++){ const a=(i+.5)*Math.PI/8; disc(g,cx+Math.cos(a)*172,cy+Math.sin(a)*172,9,"#d8344a",3); } disc(g,cx,cy,62,G,6); disc(g,cx,cy,36,"#d8344a",5); disc(g,cx,cy,13,"#fff0c8",4);
   for(let i=-2;i<=2;i++){ const x=cx+i*94, y=672+Math.abs(i)*-14; disc(g,x,y,34,i?"#0d4f58":"#fff0c8",5); if(i){ g.save(); g.beginPath(); g.arc(x,y,31,0,7); g.clip(); disc(g,x-Math.sign(i)*(Math.abs(i)===1?18:38),y,34,"#fff0c8",4); g.restore(); disc(g,x,y,34,null,5); } }
   for(const [x,y,r] of [[110,110,20],[530,110,20],[110,570,16],[530,570,16],[200,790,18],[440,790,18],[105,860,14],[535,860,14]]) star(g,x,y,r,4,"#fff0c8",3,.35); weave(g,w,h); });
-// ---- the nook's wall: a woven landscape by night
-const nightfall=()=>canvas(1536,854,(g,w,h)=>{ ["#2b2a7c","#45329a","#7a3ba6","#c2478f","#f2767a"].forEach((c,i)=>{ g.fillStyle=c; g.beginPath(); g.moveTo(0,h); g.lineTo(0,i*96-20); for(let x=0;x<=w;x+=24) g.lineTo(x,i*96-20+Math.sin(x*.006+i*1.7)*26); g.lineTo(w,h); g.fill(); if(i){ g.lineWidth=4; g.stroke(); } });
-  for(let i=0;i<26;i++) star(g,U(60,w-60),U(40,250),U(6,15),4,"#fff0c8",2.5,.3);
-  disc(g,850,245,135,"#ffe9b0",6); disc(g,890,210,26,"#f7cf86",4); disc(g,800,290,34,"#f7cf86",4); disc(g,900,300,15,"#f7cf86",4); g.save(); g.translate(850,245); g.rotate(-.25); for(const [c,l] of [[INK,24],["#4fd0c4",14]]){ g.strokeStyle=c; g.lineWidth=l; g.beginPath(); g.ellipse(0,0,212,46,0,-.5,Math.PI+.5); g.stroke(); } g.restore(); g.strokeStyle=INK;
-  const hill=(c,y,a,f,p)=>{ g.fillStyle=c; g.beginPath(); g.moveTo(-9,h+9); for(let x=-9;x<=w+9;x+=12) g.lineTo(x,y+Math.sin(x*f+p)*a+Math.sin(x*f*2.7+p*2)*a*.3); g.lineTo(w+9,h+9); g.closePath(); g.fill(); g.lineWidth=5; g.stroke(); };
-  for(const [x,y,s,c,d] of [[170,600,270,"#5b2f8f","#fbe6c8"],[450,620,370,"#3c2a80","#fbe6c8"],[1330,620,330,"#4a2c88","#fbe6c8"]]){ poly(g,[[x-s*.75,y+90],[x,y-s],[x+s*.75,y+90]],c,6); poly(g,[[x,y-s],[x+s*.2,y-s*.7],[x+s*.08,y-s*.74],[x,y-s*.62],[x-s*.09,y-s*.74],[x-s*.2,y-s*.7]],d,5); }
-  hill("#1f8f92",600,34,.005,1); hill("#157070",690,28,.007,3.5); hill("#f08a2c",775,20,.006,.4);
-  const t=(x,y,s,c)=>{ ropeLine(g,[[x,y],[x-s*.1,y-s*.5],[x+s*.04,y-s]],"#7a2f4a",s*.09); for(const [a,b,r] of [[0,-1.12,.3],[-.28,-.86,.24],[.3,-.84,.25]]){ disc(g,x+a*s,y+b*s,r*s,c,5); g.lineWidth=3; g.beginPath(); g.arc(x+a*s,y+b*s,r*s*.6,2.6,5); g.stroke(); } }; t(170,740,210,"#f2668a"); t(730,720,150,"#ffb43c"); t(1400,750,240,"#e8486a"); t(350,790,130,"#ffb43c"); t(1180,790,120,"#f2668a");
-  g.lineWidth=46; g.strokeStyle=INK; g.strokeRect(14,14,w-28,h-28); g.lineWidth=34; g.strokeStyle="#ffc24a"; g.strokeRect(14,14,w-28,h-28); g.strokeStyle=INK; weave(g,w,h,.1); },false);
-// ---- plainer cloth
-const sprigs=()=>canvas(1024,1024,(g,w,h)=>{ g.fillStyle="#f2a52e"; g.fillRect(0,0,w,h); for(let j=0;j<9;j++) for(let i=0;i<8;i++){ const x=(i+(j%2?.75:.25))*w/8, y=50+j*92; for(let k=0;k<5;k++){ const a=k*1.2566-1.57; disc(g,x+Math.cos(a)*13,y+Math.sin(a)*13,9,"#d8344a",2.5); } disc(g,x,y,7,"#fff0c8",2.5); }
-  g.fillStyle="#b8283f"; g.fillRect(0,h-150,w,150); g.fillStyle="#fff0c8"; g.fillRect(0,h-128,w,14); g.fillRect(0,h-36,w,14); g.lineWidth=5; for(const y of [h-150,h-128,h-114,h-36,h-22]){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); } },false);
-const plaid=()=>canvas(1408,1024,(g,w,h)=>{ g.fillStyle="#c92f55"; g.fillRect(0,0,w,h); const S=352, B=[[20,96,"#5b2a78",.62],[150,26,"#ffc24a",.85],[206,70,"#f2767a",.6],[306,12,"#fff0c8",.9]]; // bars crossing bars
-  for(const v of [0,1]) for(let o=0;o<(v?w:h);o+=S) for(const [p,t,c,a] of B){ g.globalAlpha=a; g.fillStyle=c; v?g.fillRect(o+p,0,t,h):g.fillRect(0,o+p*.97,w,t); g.globalAlpha=.55; g.lineWidth=2.5; v?g.strokeRect(o+p,-9,t,h+18):g.strokeRect(-9,o+p*.97,w+18,t); } g.globalAlpha=.1; g.lineWidth=2; for(let i=-h;i<w;i+=9){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+h,h); g.stroke(); } g.globalAlpha=1; });
+// ---- the nook's back wall: hand-loomed celestial & geometric tapestry
+const nightfall=()=>canvas(1536,640,(g,w,h)=>{
+  g.fillStyle="#b83446"; g.fillRect(0,0,w,h); g.lineWidth=10; g.strokeRect(5,5,w-10,h-10);
+  g.fillStyle="#f2b23c"; g.fillRect(18,18,w-36,h-36); g.lineWidth=5; g.strokeRect(18,18,w-36,h-36);
+  g.fillStyle="#3a2468"; g.fillRect(30,30,w-60,h-60); g.strokeRect(30,30,w-60,h-60);
+  for(let x=56;x<w-56;x+=48) for(const y of [48,h-48]) diamond(g,x,y,28,24,["#f4b840","#c83848"],2,2.5);
+  for(let y=88;y<h-80;y+=50) for(const x of [48,w-48]) glyph(g,x,y,13,"#f7d27c",4);
+  const bx=74, by=70, bw=w-bx*2, bh=h-by*2;
+  g.save(); g.beginPath(); g.rect(bx,by,bw,bh); g.clip();
+  ["#202464","#362c7e","#5e358c","#993e74","#c85a56"].forEach((c,i)=>{ g.fillStyle=c; g.beginPath(); g.moveTo(bx,h); g.lineTo(bx,by+i*78-10); for(let x=bx;x<=w-bx;x+=24) g.lineTo(x,by+i*78-10+Math.sin(x*.008+i*1.7)*14); g.lineTo(w-bx,h); g.fill(); if(i){ g.lineWidth=3.5; g.stroke(); } });
+  // subtle dashed astronomical arc & stars
+  g.save(); g.strokeStyle="#f7d27c"; g.lineWidth=2.5; g.setLineDash([10,10]); g.beginPath(); g.arc(w/2,by+bh*.42,270,Math.PI*1.08,Math.PI*1.92); g.stroke(); g.setLineDash([]); g.restore(); g.strokeStyle=INK;
+  for(let i=0;i<28;i++) star(g,U(bx+40,w-bx-40),U(by+22,by+210),U(6,13),4,"#ffe8a6",2.5,.32);
+  // central ringed moon medallion
+  const mx=w/2, my=by+155;
+  star(g,mx,my,124,16,"#f2b23c",3,.82);
+  disc(g,mx,my,88,"#fbe3a2",5); disc(g,mx+26,my-18,18,"#e8be74",3.5); disc(g,mx-30,my+24,22,"#e8be74",3.5); disc(g,mx+28,my+32,10,"#e8be74",3);
+  g.save(); g.translate(mx,my); g.rotate(-.22);
+  for(const [c,l] of [[INK,20],["#3ec2b8",12]]){ g.strokeStyle=c; g.lineWidth=l; g.beginPath(); g.ellipse(0,0,156,34,0,-.45,Math.PI+.45); g.stroke(); }
+  g.restore(); g.strokeStyle=INK;
+  // stepped geometric peaks & woven hills
+  const peak=(x,y,s,c,c2)=>{ poly(g,[[x-s*.85,y+90],[x,y-s],[x+s*.85,y+90]],c,5); poly(g,[[x,y-s],[x+s*.24,y-s*.64],[x+s*.08,y-s*.70],[x,y-s*.54],[x-s*.10,y-s*.70],[x-s*.24,y-s*.64]],c2,4); };
+  peak(bx+260,by+395,215,"#392978","#f2d29c"); peak(w-bx-260,by+395,225,"#392978","#f2d29c"); peak(mx+265,by+410,165,"#4f2d84","#f2d29c"); peak(mx-255,by+415,155,"#4f2d84","#f2d29c");
+  const hill=(c,y,a,f,p)=>{ g.fillStyle=c; g.beginPath(); g.moveTo(bx-8,h); for(let x=bx-8;x<=w-bx+8;x+=12) g.lineTo(x,y+Math.sin(x*f+p)*a+Math.sin(x*f*2.6+p*2)*a*.3); g.lineTo(w-bx+8,h); g.closePath(); g.fill(); g.lineWidth=4.5; g.stroke(); };
+  hill("#1d7b80",by+365,20,.007,1.2); hill("#165f68",by+425,16,.009,3.1); hill("#d46e38",by+468,12,.008,.5);
+  // flanking woven kilim medallions in the side corners (anchored framing)
+  for(const fx of [bx+128,w-bx-128]){ diamond(g,fx,by+185,175,210,["#c83c48","#f2b23c","#1f8286","#362870","#fbe3a2"],5,4); disc(g,fx,by+185,18,"#c83c48",3.5); }
+  // woven stylised cypress/alien trees along the foreground ridge
+  for(const [tx,ty,ts,tc] of [[mx-170,by+445,86,"#e85a68"],[mx+175,by+440,94,"#f09c38"],[mx-390,by+450,76,"#f09c38"],[mx+385,by+448,80,"#e85a68"]]){
+    poly(g,[[tx-ts*.24,ty],[tx,ty-ts],[tx+ts*.24,ty]],tc,4); disc(g,tx,ty-ts*.45,ts*.11,"#fbe3a2",3); }
+  g.restore(); g.lineWidth=6; g.strokeRect(bx,by,bw,bh);
+  // dense loom weft + subtle warp stitches so it unmistakably reads as woven cloth
+  weave(g,w,h,.18); g.globalAlpha=.09; g.lineWidth=1.5; for(let x=0;x<w;x+=14){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); } g.globalAlpha=1; },false);
+// ---- alcove textiles: banded nomadic curtain, geometric kilim throw, ochre slub throw, quilted linen, brocade shawl
+const drape=()=>canvas(1024,1024,(g,w,h)=>{ // sweeping horizontal embroidered bands
+  const bands=[[0,115,"#b83446","dia"],[115,85,"#1f7d85","zig"],[200,120,"#4a286c","med"],[320,80,"#e29834","dot"],[400,125,"#b83446","dia"],[525,85,"#217b82","zig"],[610,120,"#50286e","med"],[730,90,"#df9232","dot"],[820,204,"#432262","hem"]];
+  for(const [y,bh,col,k] of bands){
+    g.fillStyle=col; g.fillRect(0,y,w,bh); g.fillStyle="#f6dfae"; g.fillRect(0,y,w,12); g.lineWidth=3.5; g.strokeRect(-4,y,w+8,12); g.strokeRect(-4,y,w+8,bh);
+    if(k==="dia"){ for(let i=0;i<8;i++) diamond(g,(i+.5)*w/8,y+bh/2+5,96,bh*.72,["#f2b23c","#1f8286","#f6dfae"],3,3); }
+    else if(k==="zig"){ zig(g,0,y+14,w,bh-18,16,col,"#f2b23c",3); }
+    else if(k==="med"){ for(let i=0;i<6;i++){ const cx=(i+.5)*w/6, cy=y+bh/2+5; disc(g,cx,cy,34,"#d84452",3); star(g,cx,cy,24,6,"#f6c448",2.5,.5); disc(g,cx,cy,8,"#3ec2b8",2.5); } }
+    else if(k==="dot"){ for(let i=0;i<16;i++){ const cx=(i+.5)*w/16, cy=y+bh/2+6; poly(g,[[cx-16,cy],[cx,cy-18],[cx+16,cy],[cx,cy+18]],i%2?"#b83446":"#1f7d85",3); } }
+    else if(k==="hem"){ g.fillStyle="#a82c42"; g.fillRect(0,y+24,w,bh-52); g.strokeRect(-4,y+24,w+8,bh-52);
+      for(let i=0;i<10;i++) diamond(g,(i+.5)*w/10,y+bh/2,84,82,["#f2b23c","#217b82","#f6dfae"],3,3);
+      g.fillStyle="#f2b23c"; g.fillRect(0,h-28,w,16); g.strokeRect(-4,h-28,w+8,16); } }
+  weave(g,w,h,.16); },false);
+const kilim=()=>canvas(1024,1408,(g,w,h)=>{ // bold stepped-diamond kilim throw (v=0 at bottom hem)
+  g.fillStyle="#c43846"; g.fillRect(0,0,w,h);
+  // side borders
+  for(const x of [0,w-108]){ g.fillStyle="#e89e34"; g.fillRect(x,0,108,h); g.lineWidth=4; g.strokeRect(x,-4,108,h+8);
+    g.fillStyle="#283276"; g.fillRect(x+22,0,64,h); g.strokeRect(x+22,-4,64,h+8);
+    for(let y=28;y<h-220;y+=56) diamond(g,x+54,y,46,44,["#f6dfae","#c43846"],2,3); }
+  // inner crimson field with two grand stepped medallions
+  const fx=108, fw=w-216, fh=h-230; g.fillStyle="#ba3444"; g.fillRect(fx,0,fw,fh); g.lineWidth=5; g.strokeRect(fx,-4,fw,fh+4);
+  g.save(); g.beginPath(); g.rect(fx,0,fw,fh); g.clip();
+  for(let y=55;y<fh;y+=115) for(let x=fx+60;x<fx+fw;x+=120) diamond(g,x,y,56,56,["#9a243a","#e89e34"],2,2.5);
+  for(const cy of [fh*.28,fh*.72]){ diamond(g,w/2,cy,fw*.86,fh*.40,["#f6dfae","#1e7f84","#2c2c76","#e89e34","#c43846","#f6dfae"],6,4); disc(g,w/2,cy,24,"#1e7f84",3.5); }
+  for(const x of [fx,fx+fw]) for(const y of [fh*.5]) diamond(g,x,y,160,190,["#1e7f84","#f2b23c","#2c2c76"],3,3.5);
+  g.restore();
+  // ornate bottom hanging hem border
+  const hy=fh; g.fillStyle="#f6dfae"; g.fillRect(0,hy,w,26); g.strokeRect(-4,hy,w+8,26);
+  zig(g,0,hy+26,w,74,14,"#247b82","#f2b23c",3.5);
+  g.fillStyle="#2e2a70"; g.fillRect(0,hy+100,w,82); g.strokeRect(-4,hy+100,w+8,82);
+  for(let i=0;i<10;i++) diamond(g,(i+.5)*w/10,hy+141,76,62,["#e89e34","#c43846","#f6dfae"],3,3);
+  g.fillStyle="#c43846"; g.fillRect(0,hy+182,w,h-hy-182); g.strokeRect(-4,hy+182,w+8,h-hy-182);
+  weave(g,w,h,.18); },false);
+const ochreThrow=()=>canvas(768,1280,(g,w,h)=>{ // warm raw-woven saffron/ochre under-throw with woven stripe hem
+  g.fillStyle="#e29834"; g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=16){ g.fillStyle=y%32?"rgba(255,222,135,0.22)":"rgba(155,72,22,0.12)"; g.fillRect(0,y,w,7); }
+  g.strokeStyle=INK; g.globalAlpha=.14; g.lineWidth=1.5;
+  for(let x=0;x<w;x+=12){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); }
+  g.globalAlpha=1;
+  // understated woven hem bands near the hanging bottom edge
+  const b=[[h-195,22,"#b63844"],[h-166,12,"#f7e2b6"],[h-146,38,"#4b2868"],[h-100,12,"#f7e2b6"],[h-80,22,"#b63844"]];
+  for(const [y,t,c] of b){ g.fillStyle=c; g.fillRect(0,y,w,t); g.lineWidth=3.5; g.strokeRect(-4,y,w+8,t); }
+  for(let i=0;i<12;i++) poly(g,[[(i+.5)*w/12-16,h-127],[(i+.5)*w/12,h-142],[(i+.5)*w/12+16,h-127],[(i+.5)*w/12,h-112]],"#f2b23c",2.5);
+  g.lineWidth=8; g.strokeRect(4,4,w-8,h-8); weave(g,w,h,.16); },false);
+const ticking=()=>canvas(768,1024,(g,w,h)=>{ // warm oatmeal-sand quilted linen mattress ticking
+  g.fillStyle="#ead7b3"; g.fillRect(0,0,w,h);
+  g.fillStyle="#dfd0aa"; for(let x=0;x<w;x+=96) g.fillRect(x,0,14,h);
+  g.strokeStyle="#8a6c58"; g.globalAlpha=.26; g.lineWidth=2;
+  for(let x=0;x<w;x+=96){ g.beginPath(); g.moveTo(x+7,0); g.lineTo(x+7,h); g.stroke(); }
+  g.strokeStyle=INK; g.globalAlpha=.14; g.lineWidth=2; g.setLineDash([8,10]);
+  for(let y=64;y<h;y+=128){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+  for(let x=48;x<w;x+=96){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); }
+  g.setLineDash([]); g.globalAlpha=.38; g.lineWidth=2.5;
+  for(let y=64;y<h;y+=128) for(let x=48;x<w;x+=96){ g.beginPath(); g.moveTo(x-7,y-7); g.lineTo(x+7,y+7); g.moveTo(x+7,y-7); g.lineTo(x-7,y+7); g.stroke(); }
+  g.globalAlpha=1; weave(g,w,h,.10); },true);
+const shawlTex=()=>canvas(512,960,(g,w,h)=>{ // ornate botanical/scroll brocade shawl
+  g.fillStyle="#cc4248"; g.fillRect(0,0,w,h);
+  for(const x of [0,w-46]){ g.fillStyle="#227f86"; g.fillRect(x,0,46,h); g.lineWidth=3.5; g.strokeRect(x,-4,46,h+8);
+    for(let y=28;y<h-140;y+=48) disc(g,x+23,y,10,"#f4b840",2.5); }
+  for(let j=0;j<7;j++) for(let i=0;i<3;i++){
+    const cx=106+i*150, cy=72+j*112;
+    g.save(); g.translate(cx,cy); g.rotate((i+j)%2?.28:-.28);
+    g.beginPath(); g.moveTo(0,-42); g.bezierCurveTo(36,-22,34,26,0,44); g.bezierCurveTo(-34,26,-36,-22,0,-42);
+    g.fillStyle=(i+j)%2?"#24888e":"#f2a838"; g.fill(); g.lineWidth=3.5; g.stroke();
+    disc(g,0,6,14,(i+j)%2?"#f4b840":"#522a74",2.5); disc(g,0,-16,7,"#f6e0b0",2); g.restore(); }
+  g.fillStyle="#482468"; g.fillRect(0,h-150,w,150); g.lineWidth=4; g.strokeRect(-4,h-150,w+8,154);
+  zig(g,0,h-142,w,48,8,"#482468","#f2b23c",3);
+  for(let i=0;i<5;i++) diamond(g,(i+.5)*w/5,h-50,76,66,["#24888e","#f4b840","#f6e0b0"],3,3);
+  weave(g,w,h,.16); },false);
 const sq=f=>canvas(512,512,(g,w)=>{ f(g,w); g.lineWidth=16; g.strokeStyle=INK; g.strokeRect(0,0,w,w); });
-const CUSH={ // one sun, one broad stripe, one leaf print, one plain with a button
-  sun:()=>sq((g,w)=>{ g.fillStyle="#167a8c"; g.fillRect(0,0,w,w); star(g,w/2,w/2,215,16,"#ffc24a",5,.72); disc(g,w/2,w/2,128,"#f08a2c",5); disc(g,w/2,w/2,88,"#fff0c8",5); disc(g,w/2,w/2,46,"#d8344a",5); }),
-  stripe:()=>sq((g,w)=>{ ["#fff0c8","#e8486a","#fff0c8","#e8486a","#fff0c8","#e8486a","#fff0c8"].forEach((c,i)=>{ g.fillStyle=c; g.fillRect(i*w/7,0,w/7+1,w); g.lineWidth=4; g.strokeRect(i*w/7,-9,w/7,w+18); }); }),
-  leaf:()=>sq((g,w)=>{ g.fillStyle="#4a2c88"; g.fillRect(0,0,w,w); for(let j=0;j<4;j++) for(let i=0;i<4;i++){ g.save(); g.translate(64+i*128,64+j*128); g.rotate((i+j)%2?.8:-.8); g.beginPath(); g.moveTo(0,-56); g.quadraticCurveTo(40,0,0,56); g.quadraticCurveTo(-40,0,0,-56); g.fillStyle=(i+j)%2?"#4fd0a4":"#ff9ab8"; g.fill(); g.lineWidth=4; g.stroke(); g.beginPath(); g.moveTo(0,-44); g.lineTo(0,56); for(const y of [-18,6,30]){ g.moveTo(-14,y-12); g.lineTo(0,y); g.lineTo(14,y-12); } g.lineWidth=3; g.stroke(); g.restore(); } }),
-  plain:()=>sq((g,w)=>{ g.fillStyle="#ffb43c"; g.fillRect(0,0,w,w); g.lineWidth=5; for(let i=0;i<8;i++){ const a=i*Math.PI/4+.2; g.beginPath(); g.moveTo(w/2+Math.cos(a)*34,w/2+Math.sin(a)*34); g.quadraticCurveTo(w/2+Math.cos(a+.15)*80,w/2+Math.sin(a+.15)*80,w/2+Math.cos(a)*(120+i%3*22),w/2+Math.sin(a)*(120+i%3*22)); g.stroke(); } disc(g,w/2,w/2,24,"#d8344a",5); }) };
+const CUSH={ // sunburst, terracotta geometric band, warmed alien-leaf brocade, calm sage raw linen
+  sun:()=>sq((g,w)=>{ g.fillStyle="#187888"; g.fillRect(0,0,w,w); star(g,w/2,w/2,212,16,"#f6ba3c",5,.72); disc(g,w/2,w/2,126,"#e67e2c",5); disc(g,w/2,w/2,84,"#fae4b6",5); disc(g,w/2,w/2,44,"#c83448",5); weave(g,w,w,.12); }),
+  ikat:()=>sq((g,w)=>{ g.fillStyle="#b8384a"; g.fillRect(0,0,w,w);
+    g.fillStyle="#227c84"; g.fillRect(0,152,w,208); g.lineWidth=5; g.strokeRect(-6,152,w+12,208);
+    for(const y of [68,w-68]) zig(g,0,y-28,w,56,8,"#b8384a","#f2b03a",4);
+    for(let i=0;i<3;i++) diamond(g,(i+.5)*w/3,w/2,150,156,["#f4b63c","#c8384a","#fae4b6"],3,4);
+    g.fillStyle="#fae4b6"; g.fillRect(0,140,w,12); g.fillRect(0,360,w,12); g.strokeRect(-6,140,w+12,12); g.strokeRect(-6,360,w+12,12); weave(g,w,w,.14); }),
+  leaf:()=>sq((g,w)=>{ g.fillStyle="#52328a"; g.fillRect(0,0,w,w); for(let j=0;j<4;j++) for(let i=0;i<4;i++){ g.save(); g.translate(64+i*128,64+j*128); g.rotate((i+j)%2?.8:-.8); g.beginPath(); g.moveTo(0,-54); g.quadraticCurveTo(38,0,0,54); g.quadraticCurveTo(-38,0,0,-54); g.fillStyle=(i+j)%2?"#4cc89e":"#f29852"; g.fill(); g.lineWidth=4; g.stroke(); g.beginPath(); g.moveTo(0,-42); g.lineTo(0,54); for(const y of [-18,6,30]){ g.moveTo(-14,y-12); g.lineTo(0,y); g.lineTo(14,y-12); } g.lineWidth=3; g.stroke(); g.restore(); } weave(g,w,w,.12); }),
+  slub:()=>sq((g,w)=>{ g.fillStyle="#97aa82"; g.fillRect(0,0,w,w);
+    for(let y=0;y<w;y+=12){ g.fillStyle=y%24?"rgba(255,244,210,0.16)":"rgba(50,62,48,0.10)"; g.fillRect(0,y,w,5); }
+    g.strokeStyle="#4d5c45"; g.lineWidth=4; g.setLineDash([12,10]); g.strokeRect(32,32,w-64,w-64); g.setLineDash([]);
+    g.strokeStyle=INK; g.lineWidth=3.5; g.strokeRect(20,20,w-40,w-40); weave(g,w,w,.15); }) };
 // ---- rugs that aren't kilims
 const medallion=()=>canvas(960,1600,(g,w,h)=>{ // all curves: a great flower, quarter flowers in the corners, vines between
   g.fillStyle="#f2a52e"; g.fillRect(0,0,w,h); g.lineWidth=8; g.strokeRect(0,0,w,h); for(let i=0;i<9;i++) for(const y of [40,h-40]) disc(g,(i+.5)*w/9,y,20,i%2?"#d8344a":"#fff0c8",5); for(let i=0;i<15;i++) for(const x of [40,w-40]) disc(g,x,(i+.5)*h/15,20,i%2?"#d8344a":"#fff0c8",5);
@@ -84,8 +179,9 @@ const shepherd=()=>canvas(1280,864,(g,w,h)=>{ // undyed wool, a loose hand-drawn
 const flame=()=>canvas(880,1210,(g,w,h)=>{ const C=["#d8344a","#f2767a","#f9cf5a","#1f8f92","#2b2a7c","#8a3aa0"]; for(let i=-3;i<26;i++){ g.beginPath(); for(let k=0;k<=8;k++){ const x=k*w/8,y=i*52+(k%2?95:0); k?g.lineTo(x,y):g.moveTo(x,y); } g.lineTo(w,h+200); g.lineTo(0,h+200); g.closePath(); g.fillStyle=C[(i+6)%6]; g.fill(); g.lineWidth=5; g.stroke(); } weave(g,w,h); });
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
-  blanket:plaid(), curtain:sprigs(), tapestry:nightfall(), sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
-  cushA:CUSH.sun(), cushB:CUSH.stripe(), cushC:CUSH.leaf(), cushD:CUSH.plain(), cushE:rug(SEA,1),
+  blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
+  sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); g.fillStyle="#f4b840"; g.fillRect(0,6,w,5); g.fillRect(0,h-11,w,5); g.lineWidth=3; g.strokeRect(-4,6,w+8,5); g.strokeRect(-4,h-11,w+8,5); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
+  cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),
   glyph:canvas(1024,192,(g,w,h)=>{ g.fillStyle="#2f6fa0"; g.fillRect(0,0,w,h); for(let i=0;i<9;i++) glyph(g,(i+.5)*w/9,h/2,44,"#ffd27a",13); },true),
   map:canvas(512,384,(g,w,h)=>{ g.fillStyle="#f7e3b4"; g.fillRect(0,0,w,h); g.lineWidth=3; for(let i=0;i<4;i++){ g.beginPath(); g.ellipse(w*.4,h*.5,40+i*42,26+i*32,.3,0,7); g.stroke(); disc(g,w*.4+Math.cos(i*2)*(40+i*42),h*.5+Math.sin(i*2)*(26+i*32),9,["#d8344a","#1f8f92","#f08a2c","#5b2a78"][i],3); } disc(g,w*.4,h*.5,18,"#f9b03a",3); for(let j=0;j<8;j++) glyph(g,w*.9-(j%2)*40,36+j*42,11,INK,3); }),
