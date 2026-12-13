@@ -42,7 +42,7 @@ Run from the repo root.
 ```sh
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/content.mjs                                   # compile content/*.md -> site/basic.html
-.venv-blender/bin/python scene/build.py                  # rebuild the room, ~55 s
+.venv-blender/bin/python scene/build.py                  # rebuild the room, ~30 s
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
@@ -52,8 +52,10 @@ node tools/check.mjs                                     # navigation test, 1-2 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
 - Compression is a separate Node step because the PyPI `bpy` wheel omits native Draco/Meshopt `.so` bridges. `compress.mjs` uses 12-bit vertex color quantization so `pid` ink seams stay crisp and out-of-`[0,1]` metre UVs survive without `KHR_texture_transform`.
 - A full build + compress is repeatable: the same source gives a byte-identical `.glb`.
+- The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
+- Every committed version of a binary stays in the history for good: about 1.9 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
 
 Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`; then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
@@ -75,6 +77,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 - `shot.mjs` is repeatable, byte for byte. After a refactor, compare renders from before and after with `cmp`.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Ask for a test on a real graphics card.
+- To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
 URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated). `window.CABIN` exposes the camera and state in the console.
 
