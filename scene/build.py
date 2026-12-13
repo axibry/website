@@ -141,7 +141,7 @@ def fill(wall,a,b,z,d=.15):
     x=a+.05
     while x<b-.16:                             # each thing takes its own width, so neighbours never touch
         k=R.random(); P=(lambda q:(q,Y1-.16,z+.022)) if wall=='B' else (lambda q:((W-.16)*(1 if wall=='R' else -1),q,z+.022))
-        if k<.5: m=R.choice('abcde'); s=U(.8,1.2); w=2*s*dict(a=.055,b=.075,c=.04,d=.07,e=.06)[m]; bottle(*P(x+w/2),k=m,s=s)
+        if k<.5: m=R.choice('abcde'); s=U(.8,1.2); w=2*s*dict(a=.055,b=.075,c=.04,d=.07,e=.06)[m]; bottle(*P(x+w/2),k=m,s=s,rz=-H90 if wall=='R' else H90 if wall=='L' else 0)
         elif k<.68: s=U(.45,.65); w=.32*s; pot(*P(x+w/2),s=s)
         elif k<.82: w=.18; crystal(*P(x+w/2),s=.8,m=R.choice(['crystal','crystal2']))
         elif b-x>.3: w=.26; books(x,(Y1-.17) if wall=='B' else (W-.17)*(1 if wall=='R' else -1),z+.022,.24,'x' if wall=='B' else 'y',face=-1 if wall!='L' else 1)
@@ -233,10 +233,10 @@ cushion('cushC',(-4.30,-1.24,.74),(-.82,.25,.15),(.48,.44),.20,tassels=False)
 # open travel journal + brass pocket compass resting on the blanket
 with at((-4.02,-.76,.615),(0,0,-.28)):
     box('bookA',(0,0,.008),(.35,.25,.014))
-    for s in(-1,1): sheet('map',lambda u,v:(s*u*.165,(v-.5)*.225,.018+.026*sin(u*pi)**.7) if s>0 else (-(1-u)*.165,(v-.5)*.225,.018+.026*sin((1-u)*pi)**.7),6,1,tint=.9)
+    for s in(-1,1): sheet('map' if s>0 else 'map3',lambda u,v:(s*u*.165,(v-.5)*.225,.018+.026*sin(u*pi)**.7) if s>0 else (-(1-u)*.165,(v-.5)*.225,.018+.026*sin((1-u)*pi)**.7),6,1,tint=.9)
     tube('cloth1',[(0,-.02,.018),(.015,-.12,.017),(.04,-.19,.004)],.006,5)
 with at((-3.86,-.52,.618),(0,0,.35)):
-    band('brass',.038,.05,.016,n=22); lathe('dial',[(.038,.006),(0,.008)],n=18); ring('brass',.012,.0035,(.056,0,.002),(0,0,0),n=12,m=5)
+    band('brass',.038,.05,.016,n=22); disc_face('dial',.039,.008,20); ring('brass',.012,.0035,(.056,0,.002),(0,0,0),n=12,m=5)
     tube('gold',[(.066,0,0),(.10,.03,-.004),(.12,-.03,-.005),(.085,-.07,-.005),(.045,-.055,-.004)],.0045,5)
 # carved timber alcove frame (no duplicate frieze) + two-tier carved corner corbels
 for q,s in((NY[0],-1),(NY[1],1)):
@@ -362,59 +362,120 @@ with at((SX,SY,.06),(0,0,-2.15)):               # local +x = front
         a=tau/8+i*tau/4; tube('iron',[(cos(a)*.36,sin(a)*.36,.3),(cos(a)*.5,sin(a)*.5,.2),(cos(a)*.46,sin(a)*.46,.07),(cos(a)*.55,sin(a)*.55,.02)],lambda t:.055-.015*t,8); ball('iron',(cos(a)*.55,sin(a)*.55,.035),.05,10)
     lathe('stove',[(0,.24),(.4,.24),(.5,.3),(.5,.36),(.46,.38),(.46,.42)],n=40); lathe('stove',[(.45,.4),(.47,.6),(.48,.85),(.45,1.06)],n=40)
     lathe('copper',[(.46,1.02),(.53,1.04),(.53,1.11),(.46,1.13)],n=40); lathe('stove',[(.45,1.1),(.46,1.3),(.4,1.55),(.36,1.6)],n=40); lathe('copper',[(.36,1.58),(.43,1.6),(.43,1.66),(.3,1.74),(.2,1.8),(.17,1.9)],n=40)
-    for z,r in((.38,.49),(.78,.485)): band('copper',r-.02,r+.03,.05,(0,0,z),n=40)
+    band('copper',.47,.52,.05,(0,0,.38),n=40); band('copper',.465,.515,.05,(0,0,.78),a0=.62,a1=tau-.62,n=34)
     for i in range(22): a=i*tau/22; ball('brass',(cos(a)*.535,sin(a)*.535,1.075),.018,7)
     # fire door: round, like an eye
-    with at((.44,0,.68),(0,H90,0)): # local z = outward
-        band('copper',.17,.25,.12,n=36); band('brass',.245,.27,.08,n=36); lathe('fire',[(.17,0),(0,.0)],(0,0,.02),n=30); 
+    with at((.44,0,.68),(0,H90,0)):             # local z = outward
+        band('copper',.17,.25,.12,n=36); band('brass',.245,.27,.08,n=36); lathe('fire',[(.17,0),(0,.0)],(0,0,.02),n=30)
         for i in range(5): box('iron',(0,(i-2)*.065,.05),(.34*math.sqrt(max(.1,1-((i-2)*.4)**2)),.018,.02))
         for i in range(8): a=i*tau/8+.2; ball('brass',(cos(a)*.21,sin(a)*.21,.06),.018,8)
         box('iron',(0,.3,.02),(.12,.05,.05)); tube('brass',[(-.03,-.27,.03),(-.03,-.33,.08),(.03,-.33,.08),(.03,-.27,.03)],.012,6)
     # upper gauge cluster
     for a,z,r in((0,1.33,.1),(.5,1.3,.065),(-.5,1.3,.065),(.95,.7,.07),(-.95,.7,.07)):
-        with at((cos(a)*(.45 if z>1 else .475),sin(a)*(.45 if z>1 else .475),z),(0,H90,a),): band('brass',r*.8,r,.08,n=24); lathe('dial' if r>.08 else 'glowcyan',[(r*.8,.02),(0,.025)],n=20); box('iron',(r*.1,-r*.2,.035),(.012,r*1.0,.008),(0,0,.5))
+        with at((cos(a)*(.45 if z>1 else .475),sin(a)*(.45 if z>1 else .475),z),(0,H90,a)): band('brass',r*.8,r,.08,n=24); lathe('paper' if r>.08 else 'glowcyan',[(r*.8,.02),(0,.025)],n=20); box('iron',(r*.1,-r*.2,.035),(.012,r*1.0,.008),(0,0,.5))
     for s in(-1,1): tube('copper',[(cos(s*1.5)*.46,sin(s*1.5)*.46,.5),(cos(s*1.5)*.66,sin(s*1.5)*.66,.55),(cos(s*1.5)*.68,sin(s*1.5)*.68,1.0),(cos(s*1.5)*.6,sin(s*1.5)*.6,1.35),(cos(s*1.5)*.4,sin(s*1.5)*.4,1.45)],.035,10); tube('metal2',[(cos(s*1.8)*.46,sin(s*1.8)*.46,.5),(cos(s*1.8)*.6,sin(s*1.8)*.6,.6),(cos(s*1.8)*.6,sin(s*1.8)*.6,1.25),(cos(s*1.8)*.4,sin(s*1.8)*.4,1.5)],.02,8)
 PIPE=[(SX,SY,1.9),(SX,SY,2.35),(SX+.04,SY,2.55),(SX+.32,SY+.02,2.8),(SX+.36,SY+.02,3.0),(SX+.36,SY+.02,3.6)]
 tube('copper',PIPE,.15,18,k=7)
 for z,x in((1.98,SX),(2.3,SX)): band('brass',.145,.19,.06,(x,SY,z),n=24)
 band('iron',.14,.2,.08,(SX+.36,SY+.02,3.02),n=24); band('iron',.14,.22,.08,(SX+.2,SY+.01,2.69),(0,.72,0),n=24)
 with at((SX-.17,SY-.02,2.13),(0,-H90,.3)): band('brass',.08,.1,.02,n=20); [box('brass',(0,0,0),(.18,.015,.015),(0,0,i*pi/3)) for i in range(3)]; cyl('brass',(0,0,-.03),.015,.08)
-# firewood + poker
+# hearth fireplace tool stand (poker + ash shovel) & firewood beside the stove
+with at((2.98,-.36,.065),(0,0,1.05)):
+    lathe('iron',[(0,0),(.088,0),(.085,.022),(.04,.045),(.02,.05)],n=20); cyl('iron',(0,0,.38),.012,.72,n=10); ring('brass',.045,.008,(0,0,.74),(0,0,0),n=16,m=6); ball('brass',(0,0,.76),.02,10)
+    tube('iron',[(-.042,0,.71),(-.042,0,.14),(-.042,.038,.08)],.008,7,k=2); cyl('brass',(-.042,0,.67),.016,.09,n=10)
+    tube('iron',[(.042,0,.71),(.042,0,.16)],.008,7,k=1); cyl('brass',(.042,0,.67),.016,.09,n=10); box('iron',(.042,0,.10),(.09,.016,.13),(.08,0,0))
 for i,(dx,z) in enumerate(((0,.1),(.17,.1),(.34,.1),(.09,.24),(.26,.24),(.17,.37))):
     with at((3.0+dx-.1,1.2,z),(H90,0,0)): lathe('wood2',[(.078,-.25),(.082,.25)],n=10,wob=.1); lathe('cutwood',[(0,.251),(.08,.251)],n=10); lathe('cutwood',[(.08,-.251),(0,-.251)],n=10)
+# ceremonial brass-hilted dagger mounted on the right wall between bookcase and stove
+with at((W-.055,1.48,1.76),(0,0,0)):
+    for dz in(.06,-.08): cyl('iron',(.025,0,dz),.007,.05,(0,H90,0),8)
+    prism('metal2',[(-.022,0),(.022,0),(0,-.26)],.014,(-.012,0,-.02),(H90,0,H90))
+    box('brass',(-.012,0,.0),(.026,.13,.022)); cyl('wood2',(-.012,0,.065),.016,.11,n=12); ball('gold',(-.012,0,.13),.024,10)
 # ---- low table with a star-map projector
 TX,TY=.75,-.75
 with at((TX,TY,0),(0,0,-.12)):
     for i in range(4): box('wood',(0,-.36+.24*i,.44),(1.6,.232,.06),j=.007)
-    box('wood2',(0,0,.375),(1.4,.8,.08)); sheet('frieze',lambda u,v:(-.7+1.4*u,-.405,.34+.07*v),1,1,uv=lambda u,v:(u*4,v),smooth=False,tint=.5)
+    box('wood2',(0,0,.375),(1.4,.8,.08)); sheet('apron',lambda u,v:(-.7+1.4*u,-.405,.34+.07*v),1,1,uv=lambda u,v:(u*3,v),smooth=False,tint=.5)
     for a in(-1,1):
-        for b in(-1,1): 
-            box('wood2',(a*.66,b*.36,.2),(.12,.12,.4),taper=1.1,j=.006); box('brass',(a*.66,b*.36,.04),(.14,.14,.06))
+        for b in(-1,1):
+            box('wood2',(a*.66,b*.36,.2),(.12,.12,.4),taper=1.1,j=.006); box('brass',(a*.66,b*.36,.04),(.14,.14,.06)); box('brass',(a*.66,b*.36,.37),(.135,.135,.045))
     Z=.472
-    for c,r in(((-.5,-.15),.2),((-.22,-.22),-.3),((-.35,.1),.6),((.1,-.3),.1)): box('paper',(c[0],c[1],Z+R.random()*.004),(.3,.22,.003),(0,0,r)) if 0 else sheet('map',lambda u,v:((u-.5)*.34,(v-.5)*.24,.004+.02*(abs(2*u-1)**3)*(u>.5)),8,1,m=T((c[0],c[1],Z+R.random()*.004),(0,0,r)))
-    lathe('iron',[(0,0),(.17,0),(.17,.015),(0,.015)],(.52,.18,Z),n=24); kettle((.52,.18,Z+.015),1.05,.7)
-    for x,y in((.25,.24),(.12,-.02),(.55,-.17),(-.62,.24)): lathe(R.choice(['enamel','potA','potB']),[(0,0),(.03,0),(.052,.035),(.056,.06),(.048,.06),(.04,.03)],(x,y,Z),n=18); lathe('tea',[(.047,.048),(0,.048)],(x,y,Z),n=14)
+    for (c,r),mp in zip((((-0.5,-.15),.2),((-.22,-.22),-.3),((-.35,.1),.6),((.1,-.3),.1)),('map','map2','map3','map2')):
+        sheet(mp,lambda u,v:((u-.5)*.34,(v-.5)*.24,.004+.02*(abs(2*u-1)**3)*(u>.5)),8,1,m=T((c[0],c[1],Z+R.random()*.004),(0,0,r)))
+    # beaten brass tea tray under kettle and tea service, plus saucers cleanly on or off the tray
+    lathe('brass',[(0,0),(.23,0),(.26,.018),(.245,.022),(.215,.008),(0,.008)],(.42,.12,Z),n=32,s=(1.45,1.05,1))
+    lathe('iron',[(0,0),(.16,0),(.16,.014),(0,.014)],(.52,.18,Z+.008),n=24); kettle((.52,.18,Z+.022),1.05,.7)
+    for x,y,z0 in((.24,.22,Z+.008),(.21,.02,Z+.008),(.44,-.04,Z+.008),(.58,-.21,Z)):
+        lathe('brass',[(0,0),(.055,0),(.068,.012),(.06,.014),(.045,.006),(0,.006)],(x,y,z0),n=20)
+        lathe(R.choice(['enamel','potA','potB']),[(0,0),(.03,0),(.052,.035),(.056,.06),(.048,.06),(.04,.03)],(x,y,z0+.006),n=18); lathe('tea',[(.047,.048),(0,.048)],(x,y,z0+.006),n=14)
     # projector dish (rings float above it; they are made in the browser)
     lathe('metal',[(0,0),(.13,0),(.15,.03),(.11,.06),(.13,.09),(.16,.12),(.14,.12),(.06,.07),(0,.07)],(-.12,.12,Z),n=32); lathe('glowcyan',[(.06,.075),(0,.085)],(-.12,.12,Z),n=20); band('brass',.145,.165,.025,(-.12,.12,Z+.03),n=32)
-    bottle(.7,-.28,Z,'b',.9); bottle(.6,-.33,Z,'c',.6); crystal(-.7,-.28,Z,.6,4,'crystal2'); tube('metal2',[(-.15,-.33,Z+.01),(.05,-.37,Z+.012)],.008,6,k=1)
-    for i,m in enumerate(('bookB','bookD','bookA')): box(m,(-.66,.02,Z+.02+i*.042),(.2,.27,.038),(0,0,.2+i*.2)); box('paper',(-.655,.017,Z+.02+i*.042),(.205,.25,.026),(0,0,.2+i*.2))
-with at((-.55,-1.5,0),(0,0,.25)):               # stool with an open book
+    bottle(.7,-.28,Z,'b',.9); bottle(.6,-.33,Z,'c',.6); crystal(-.7,-.28,Z,.6,4,'crystal2')
+    # brass drafting dividers & magnifying glass beside the blueprints
+    with at((-.04,-.34,Z+.012),(0,0,.35)):
+        ring('brass',.015,.005,(0,0,0),(0,0,0),n=14,m=5)
+        tube('brass',[(0,0,0),(.15,.035,-.005)],lambda t:.008-.005*t,6,k=1); tube('brass',[(0,0,0),(.15,-.038,-.005)],lambda t:.008-.005*t,6,k=1)
+    with at((-.42,-.32,Z+.014),(0,0,-.55)):
+        ring('brass',.045,.007,(0,0,0),(0,0,0),n=20,m=6); lathe('glassB',[(0,-.004),(.042,-.004),(.042,.004),(0,.004)],n=18); tube('wood2',[(.048,0,0),(.15,0,-.003)],lambda t:.011+.003*t,8,k=1); cyl('brass',(.054,0,0),.013,.016,(0,H90,0),10)
+    for i,m in enumerate(('bookB','bookD','bookA')):
+        rz=.2+i*.2; box(m,(-.66,.02,Z+.02+i*.042),(.2,.27,.038),(0,0,rz)); box('paper',(-.655,.017,Z+.02+i*.042),(.205,.25,.026),(0,0,rz))
+        if i==2: box('brass',(-.66,.02,Z+.04+i*.042),(.11,.15,.006),(0,0,rz))
+with at((-.55,-1.5,0),(0,0,.25)):               # stool with an open field-notes book
     box('wood',(0,0,.33),(.55,.38,.05),j=.005); [box('wood2',(a*.2,b*.13,.16),(.07,.07,.32),(b*-.06,a*.06,0)) for a in(-1,1) for b in(-1,1)]; box('wood2',(0,0,.14),(.42,.04,.04))
-    for s in(-1,1): sheet('map',lambda u,v:(s*u*.17,(v-.5)*.23,.385+.03*sin(u*pi)**.7) if s>0 else (-(1-u)*.17,(v-.5)*.23,.385+.03*sin((1-u)*pi)**.7),6,1,tint=.9)
+    for s in(-1,1): sheet('map3' if s<0 else 'map',lambda u,v:(s*u*.17,(v-.5)*.23,.385+.03*sin(u*pi)**.7) if s>0 else (-(1-u)*.17,(v-.5)*.23,.385+.03*sin((1-u)*pi)**.7),6,1,tint=.9)
     box('bookA',(0,0,.368),(.37,.25,.015))
 cushion('cushE',(1.98,-1.85,.145),(0,0,.5),.75,.26); cushion('cushC',(-.37,-.35,.13),(0,0,-.3),.66,.24); cushion('cushB',(1.95,-.94,.14),(0.1,0,1.0),.55,.26)
 # rugs, with fringe
-rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-2.05,-.45),1.55,2.35,.05,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugD',(1.7,-3.9),1.6,2.2,1.2,.014)
+rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-2.05,-.72),1.50,2.05,.03,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugD',(1.7,-3.9),1.6,2.2,1.2,.014)
 # ---- desk with terminal, under the wall left of the window
 DX=-2.6
 box('wood',(DX,2.8,.76),(1.75,.68,.06),j=.006); [box('wood2',(DX+a,2.82,.37),(.1,.56,.74),j=.006) for a in(-.8,.8)]; box('wood2',(DX+.55,2.82,.55),(.5,.55,.36)); 
 for z in(.64,.47): box('wood',(DX+.55,2.53,z),(.42,.03,.14)); ball('brass',(DX+.55,2.505,z),.022,10)
-with at((DX-.1,2.88,.79),(0,0,.14)):            # terminal: porthole screen in a shell
+with at((DX-.1,2.88,.79),(0,0,.14)):            # terminal: porthole screen in a shell (antennae cleanly below shelf!)
     lathe('enamel2',[(0,0),(.2,0),(.22,.03),(.1,.07),(.08,.12)],n=28); 
-    with at((0,0,.36),(H90-.1,0,0)): lathe('enamel2',[(0,-.2),(.12,-.19),(.24,-.08),(.29,.04),(.3,.1),(.25,.12)],n=36); band('brass',.22,.26,.06,(0,0,.12),n=36); sheet('screen',lambda u,v:(cos(u*tau)*.225*v,-sin(u*tau)*.225*v,.145-.035*v*v),36,4,uv=lambda u,v:(.5+.5*v*cos(u*tau),.5-.5*v*sin(u*tau))); [cyl('metal2',(a*.3,0,.02),.05,.08,(0,H90,0),12) for a in(-1,1)]; tube('metal2',[(.1,.26,0),(.16,.42,-.02),(.14,.55,0)],.01,6); ball('glowpink',(.14,.56,0),.03,10); tube('metal2',[(-.08,.27,0),(-.1,.4,-.02)],.01,6); ball('glowcyan',(-.1,.41,0),.022,10)
+    with at((0,0,.36),(H90-.1,0,0)): lathe('enamel2',[(0,-.2),(.12,-.19),(.24,-.08),(.29,.04),(.3,.1),(.25,.12)],n=36); band('brass',.22,.26,.06,(0,0,.12),n=36); sheet('screen',lambda u,v:(cos(u*tau)*.225*v,-sin(u*tau)*.225*v,.145-.035*v*v),36,4,uv=lambda u,v:(.5+.5*v*cos(u*tau),.5-.5*v*sin(u*tau))); [cyl('metal2',(a*.3,0,.02),.05,.08,(0,H90,0),12) for a in(-1,1)]; tube('metal2',[(.1,.26,0),(.15,.34,-.01),(.17,.40,0)],.01,6); ball('glowpink',(.17,.41,0),.026,10); tube('metal2',[(-.08,.27,0),(-.10,.34,-.01)],.01,6); ball('glowcyan',(-.10,.35,0),.02,10)
     box('enamel2',(0,-.28,.025),(.46,.17,.04),(.1,0,0)); [cyl(R.choice(['enamel','glowpink','paper','gold','paper']),(-.18+.052*i,-.335+.05*j,.045+.005*j),.018,.022,n=8) for i in range(8) for j in range(3)]
-bottle(DX+.45,2.95,.79,'a'); bottle(DX+.6,2.9,.79,'d'); pot(DX+.72,3.0,.79,.5); scroll((DX+.5,2.62,.822),.34,(H90,0,.95)); scroll((DX+.535,2.688,.822),.3,(H90,0,.98)); 
-for i,m in enumerate(('bookC','bookE','bookA','bookB')): box(m,(DX-.68,2.8,.81+i*.045),(.22,.3,.042),(0,0,U(-.25,.25)))
+# writing workspace: manuscript sheet, inkwell + feather quill, warm brass desk lantern, scrolls & stacked books
+sheet('map3',lambda u,v:((u-.5)*.26,(v-.5)*.20,.004+.012*(abs(2*u-1)**2)*(u>.5)),8,1,m=T((DX+.35,2.64,.792),(0,0,-.12)))
+with at((DX+.53,2.58,.79)):                    # faceted glass inkwell + feather quill facing the room
+    lathe('glassC',[(0,0),(.032,0),(.034,.035),(.016,.05),(.018,.06),(0,.06)],n=8); band('brass',.016,.022,.014,(0,0,.055),n=12)
+    tube('paper',[(0,0,.045),(.035,-.012,.135),(.078,-.025,.225)],lambda t:.004-.0015*t,5,k=3)
+    sheet('paper',lambda u,v:V((.025+.06*v,-.01-.016*v,.105+.13*v))+V((-.038*(u-.5)*sin(v**.75*pi),-.008*(u-.5),.024*(u-.5)*sin(v**.75*pi))),3,6,pid=.55,tint=.5)
+with at((DX+.72,2.71,.79)):                    # warm brass & glass desk lantern
+    lathe('brass',[(0,0),(.068,0),(.072,.02),(.058,.032)],n=20); lathe('glowwarm',[(.05,.032),(.055,.11),(.05,.175)],n=18)
+    lathe('brass',[(.068,.175),(.055,.21),(.025,.245),(0,.255)],n=20); ring('brass',.024,.005,(0,0,.275),(H90,0,0),n=14,m=5)
+    for i in range(4): a=i*H90+.4; tube('brass',[(cos(a)*.058,sin(a)*.058,.025),(cos(a)*.062,sin(a)*.062,.18)],.005,5,k=1)
+bottle(DX+.60,2.99,.79,'a',.9); pot(DX+.77,2.99,.79,.44); scroll((DX+.41,2.92,.822),.32,(H90,0,.85)); scroll((DX+.46,2.98,.822),.28,(H90,0,.92))
+for i,m in enumerate(('bookC','bookE','bookA','bookB')):
+    rz=U(-.22,.22); box(m,(DX-.68,2.8,.81+i*.045),(.22,.3,.042),(0,0,rz)); box('paper',(DX-.675,2.796,.81+i*.045),(.224,.282,.028),(0,0,rz))
+    box('brass',(DX-.68,2.655,.81+i*.045),(.16,.01,.01),(0,0,rz))
+# wall items around the desk: hanging key/tool rack (clear of shelf bracket!), small brass astrolabe, and carved ritual mask
+with at((-2.16,Y1-.035,1.48)):                 # wooden key & amulet peg rail left of right shelf bracket (-1.87)
+    box('wood2',(0,0,0),(.34,.035,.045))
+    for i,dx in enumerate((-.125,-.042,.042,.125)):
+        cyl('brass',(dx,-.025,0),.007,.04,(H90,0,0),8)
+        if i<2:                                # ornate brass keys
+            ring('brass',.018,.0045,(dx,-.035,-.025),(H90,0,0),n=12,m=5); tube('brass',[(dx,-.035,-.042),(dx,-.035,-.125)],.0045,6,k=1); box('brass',(dx+.012,-.035,-.108),(.022,.007,.026))
+        elif i==2:                             # hanging crystal fob
+            tube('cord2',[(dx,-.035,0),(dx,-.035,-.06)],.0035,4,k=1); spike('crystal',dx,-.035,-.062,.016,.075,(pi,0,0))
+        else:                                  # brass plumb-bob
+            tube('cord2',[(dx,-.035,0),(dx,-.035,-.09)],.0035,4,k=1); lathe('brass',[(0,-.14),(.02,-.105),(.006,-.09),(0,-.09)],(dx,-.035,0),n=12)
+with at((-1.86,Y1-.055,1.18),(H90,0,0)):       # small brass wall astrolabe right of terminal
+    cyl('brass',(0,0,-.025),.016,.04,n=10); band('brass',.105,.13,.024,n=32); band('copper',.058,.072,.028,n=24); ball('gold',(0,0,.012),.02,10)
+    for i in range(4): a=i*H90+pi/4; box('brass',(cos(a)*.08,sin(a)*.08,0),(.1,.01,.014),(0,0,a))
+with at((-W+.035,2.52,1.48),(0,0,0),1.18):     # carved horned ritual wall mask on bare left wall beside desk
+    mk=dict(pid=.86,tint=.5)
+    ball('wood2',(.035,0,0),.13,20,(.48,.92,1.35),**mk); box('wood',(.088,0,.01),(.035,.034,.11),**mk)
+    for s in(-1,1):
+        ball('brass',(.076,s*.048,.045),.024,12,(.55,1.2,.85)); ball('glowwarm',(.086,s*.048,.045),.013,10)
+        tube('wood',[(.062,s*.018,.085),(.080,s*.075,.075),(.068,s*.095,.02)],.016,8,**mk)
+        tube('wood2',[(.03,s*.075,.14),(.05,s*.115,.22),(.065,s*.105,.29)],lambda t:.022-.014*t,8)
+        tube('flagB',[(.064,s*.060,-.032),(.068,s*.088,-.072)],.014,6)
+        tube('gold',[(.066,s*.048,-.055),(.070,s*.078,-.092)],.011,6)
+    prism('cloth1',[(-.032,0),(.032,0),(0,.07)],.02,(.076,0,.10),(H90,0,H90)); box('dark',(.08,0,-.075),(.02,.075,.022))
+    for i in range(5):
+        dy=(i-2)*.030; zc=-.172*math.sqrt(max(.1,1-(dy/.118)**2))+.014
+        ball('brass',(.042,dy,zc),.0085,7); tube('fringe',[(.042,dy,zc),(.046,dy,zc-.078)],.0055,5,k=1)
 lathe('wood2',[(.02,.0),(.03,.3),(.05,.42)],(DX+.15,2.1,0),n=10) if 0 else None
 with at((DX+.05,2.12,0)):
     for i in range(3): a=i*tau/3+.4; tube('wood2',[(cos(a)*.22,sin(a)*.22,0),(cos(a)*.1,sin(a)*.1,.42)],.026,8,k=1)
@@ -423,13 +484,24 @@ with at((DX+.05,2.12,0)):
 shelf('B',-3.35,-1.75,1.62); fill('B',-3.3,-1.8,1.62); shelf('B',-3.2,-1.75,2.1); fill('B',-3.2,-1.8,2.1)
 for z in(.12,.52,.92,1.32): box('wood',(2.85,2.98,z),(1.3,.36,.045),j=.004)
 for x in(2.2,3.5): box('wood2',(x,2.98,.72),(.06,.38,1.44),j=.005)
-for z in(.12,.52,.92): books(2.28,2.97,z+.022,.5+U(0,.2),'x'); 
-for z in(.12,.52,.92): [bottle(3.07+i*.145,2.93,z+.022,k=R.choice('ace'),s=U(.9,1.15)) for i in range(3)]
+for z in(.12,.52,.92): books(2.28,2.97,z+.022,.5+U(0,.2),'x')
+# bookcase curiosities: brass mortar & pestle (bottom), carved curiosity box + scrolls (middle), labeled bottles (top)
+with at((3.16,2.92,.142)):
+    lathe('brass',[(0,0),(.055,0),(.078,.04),(.085,.095),(.072,.095),(.055,.04),(0,.03)],n=20); tube('wood2',[(-.01,0,.04),(.055,-.02,.155)],lambda t:.016-.004*t,8,k=1)
+bottle(3.36,2.93,.142,k='a',s=1.0)
+with at((3.22,2.94,.542),(0,0,.08)):
+    box('wood2',(0,0,.055),(.26,.18,.11),j=.004); box('brass',(0,-.094,.065),(.055,.014,.045)); scroll((-.02,0,.135),.22,(H90,0,H90+.1)); scroll((.03,.04,.135),.2,(H90,0,H90-.08))
+for i in range(3): bottle(3.07+i*.145,2.93,.942,k=R.choice('ace'),s=U(.9,1.15))
 for i in range(7): [lambda:bottle(2.3+i*.17,2.95,1.345,k='ace'[i//3],s=1.3),lambda:pot(2.3+i*.17,2.97,1.345,.55),lambda:crystal(2.3+i*.17,2.95,1.345,1.2)][i%3]()
 shelf('R',1.85,2.95,1.95); fill('R',1.9,2.9,1.95); shelf('R',-2.8,-1.85,1.5); fill('R',-2.75,-1.9,1.5); shelf('R',-2.3,-.9,2.0) if 0 else None; shelf('R',-1.95,-.95,.98); fill('R',-1.9,-1.0,.98)
 shelf('B',2.1,3.4,2.2); fill('B',2.15,3.35,2.2)
-# ---- old robot dozing by the bookcase
+# ---- old robot dozing by the bookcase, with charging box on plaster above stone wainscot & solid open-end wrench
 robot((1.95,2.35,0),-.75)
+box('brass',(1.84,Y1-.03,.72),(.12,.05,.15)); ball('glowcyan',(1.84,Y1-.06,.76),.014,8); cyl('iron',(1.84,Y1-.06,.69),.02,.05,(H90,0,0),10)
+tube('cable1',[(1.84,Y1-.08,.69),(1.84,3.02,.52),(1.82,2.94,.26),(1.82,2.74,.03),(1.86,2.55,.12),(1.92,2.44,.25)],.014,7)
+with at((1.48,2.02,.010),(0,0,.62)):           # solid open-end brass wrench on the floorboards beside the robot
+    W_POLY=[(.155,-.026),(.155,-.013),(.115,-.013),(.115,.013),(.155,.013),(.155,.026),(.126,.040),(.096,.028),(.080,.014),(-.080,.013),(-.094,.024),(-.120,.034),(-.146,.022),(-.146,.010),(-.112,.010),(-.112,-.010),(-.146,-.010),(-.146,-.022),(-.120,-.034),(-.094,-.024),(-.080,-.013),(.080,-.014),(.096,-.028),(.126,-.040)]
+    prism('brass',W_POLY,.014); box('metal2',(0,0,.008),(.115,.011,.003))
 # ---- left foreground: chest, scroll pot, staff, helmet
 with at((-2.75,-2.9,0),(0,0,.35)):
     box('wood',(0,0,.24),(1.0,.56,.46),j=.006); band('wood',0.02,.28,.98,(0,0,.47),(0,H90,0),pi*.5,pi*1.5,14)
@@ -469,11 +541,11 @@ banner('bannerB',bx,by,bz,.56,.86,0,.2)
 def sun(x,z,r,wall='B',y=0):
     c,rot=((x,Y1-.08,z),(H90,0,0)) if wall=='B' else ((-W+.06,y,z),(H90,0,H90)) if wall=='L' else ((W-.06,y,z),(H90,0,-H90))
     with at(c,rot):
-        band('brass',r*.82,r,.04,n=40); band('copper',r*.5,r*.58,.05,n=32); lathe('glowcyan' if r<.2 else 'dial',[(r*.3,0),(r*.2,.04),(0,.06)],n=20); band('brass',r*.28,r*.36,.07,n=24)
+        band('brass',r*.82,r,.04,n=40); band('copper',r*.5,r*.58,.05,n=32); (lathe('glowcyan',[(r*.3,0),(r*.2,.04),(0,.06)],n=20) if r<.2 else disc_face('dial',r*.3,.035,20)); band('brass',r*.28,r*.36,.07,n=24)
         for i in range(12): a=i*tau/12; box('brass',(cos(a)*r*.7,sin(a)*r*.7,0),(r*.26,.014,.02),(0,0,a)); prism('gold',[(-.03*r*4,0),(0,-.1*r),(.22*r,0),(0,.1*r)],.025,(cos(a)*r*1.06,sin(a)*r*1.06,0),(0,0,a))
 sun(-2.5,2.52,.2) ; sun(0,1.92,.22,'L',-2.28) ; sun(0,1.55,.3,'L',-3.0); sun(0,2.42,.2,'R',-.6) ; sun(0,2.45,.16,'L',2.4)
 # ---- more of everything: pennants, vines, pipes, hanging gardens, charts
-pennants((-3.3,-.6,2.85),(0,.1,4.0),.3,13); pennants((3.3,-.9,2.85),(0,.1,4.0),.3,13); pennants((-1.9,1.48,3.12),(1.9,1.48,3.12),.17,17); pennants((-3.4,2.9,2.75),(-1.2,3.0,3.45),.12,9); pennants((3.4,2.9,2.75),(1.2,3.0,3.45),.12,9)
+pennants((-3.3,-.6,2.85),(0,.1,4.0),.3,13); pennants((3.3,-.9,2.85),(0,.1,4.0),.3,13); pennants((-1.9,1.48,3.24),(1.9,1.48,3.24),.11,17); pennants((-3.4,2.9,2.75),(-1.2,3.0,3.45),.12,9); pennants((3.4,2.9,2.75),(1.2,3.0,3.45),.12,9)
 vine([(-2.1,FY-.13,3.04),(-1.6,FY-.13,3.28),(-.9,FY-.13,3.04),(-.2,FY-.14,3.28),(.7,FY-.13,3.06),(1.5,FY-.14,3.28),(2.1,FY-.13,3.04)],80); vine([(0,FY-.1,3.4),(.1,FY-.1,3.8),(-.1,FY-.08,4.2)],18)
 vine([(3.35,3.05,2.6),(2.2,3.05,3.1),(1.2,3.05,3.62),(.35,3.02,3.72),(-.6,3.05,3.55),(-1.5,3.05,3.1),(-1.75,3.05,2.6)],80,'leafA'); vine([(-3.45,1.2,2.58),(-3.45,.4,2.62),(-3.45,-.5,2.58),(-3.45,-1.2,2.6)],34); vine([(3.4,1.7,2.62),(3.4,.7,2.7),(3.42,-.5,2.62),(3.4,-1.8,2.7),(3.42,-3,2.6)],60)
 for x,y,z,k in((-.55,.2,2.75,0),(2.15,-2.2,2.55,1),(-2.55,-1.95,2.52,2),(.95,.5,3.0,1)):     # hanging gardens
@@ -491,8 +563,8 @@ box('metal',(PX-.01,1.13,2.785),(.26,.46,.035),(0,math.atan(.5),0)); [ball('bras
 for y in(.72,.1,-.36): box('iron',(W-.08,y,1.12),(.2,.05,.4)); [ball('brass',(W-.185,y,z),.013,8) for z in(1.185,1.055)]
 for y,z,r in((.42,1.25,.1),(-.13,1.12,.075)):
     with at((PX-.1,y,z),(0,-H90,0)): ring('cloth1',r*.9,.012,n=24,m=8); [box('cloth1',(0,0,0),(r*1.7,.015,.015),(0,0,i*pi/3)) for i in range(3)]; cyl('iron',(0,0,-.04),.015,.1); ball('brass',(0,0,.005),.02,8)
-for y,z,w,h,rz in((.25,2.0,.5,.36,.04),(.7,1.78,.34,.46,-.06),(-.45,1.75,.36,.27,.05)):                     # pinned star charts
-    sheet('map',lambda u,v:(W-.075-.03*abs(2*u-1)**3*(v<.5),y+(u-.5)*-w+(v-.5)*rz*w,z+(v-.5)*h+(u-.5)*rz*h),8,2); ball('cloth1',(W-.09,y,z+h*.46),.016,8)
+for (y,z,w,h,rz),mp in zip(((.25,2.0,.5,.36,.04),(.7,1.78,.34,.46,-.06),(-.45,1.75,.36,.27,.05)),('map','map2','map3')):   # pinned star charts & schematics
+    sheet(mp,lambda u,v:(W-.075-.03*abs(2*u-1)**3*(v<.5),y+(u-.5)*-w+(v-.5)*rz*w,z+(v-.5)*h+(u-.5)*rz*h),8,2); ball('cloth1',(W-.09,y,z+h*.46),.016,8)
 lantern(-.45,FY,2.8,3.1,'glowpink',.6); lantern(2.35,FY,2.58,2.94,'glowwarm',.75); lantern(.0,.9,3.1,4.3,'glowwarm',1.1)
 for i in range(9): x=-.5+i*.2; l=.12+.1*(i%3); tube('cord',[(x,3.02,3.62),(x,3.02,3.6-l)],.004,4,k=1) if 0 else None
 pot(-3.2,2.15,0,1.1,'potC',WIDE); frond(-3.2,2.15,.25,9,.55,'leafB'); scroll((-.75,-.95,.05),.4,(H90,0,.8)); scroll((1.9,.9,.05),.36,(H90,0,-.5))

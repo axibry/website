@@ -1,11 +1,20 @@
 """Things both rooms share: small props, plants, textiles, the robot and the forest outside."""
 from geo import *
 U=R.uniform; H90=pi/2
-def bottle(x,y,z,k=None,s=1.0):
+def disc_face(m,r,z=0,n=24,**k):
+    """flat circular face in local xy plane at z, facing +z, with planar 0..1 UVs for dials & gauges"""
+    sheet(m,lambda u,v:(cos(u*tau)*r*v,-sin(u*tau)*r*v,z),n,2,uv=lambda u,v:(.5+.5*v*cos(u*tau),.5-.5*v*sin(u*tau)),**k)
+def bottle(x,y,z,k=None,s=1.0,rz=0):
     k=k or R.choice('abcde'); m=R.choice(['glassA','glassB','glassC','glassD'])
     P={'a':[(0,0),(.05,0),(.055,.02),(.055,.11),(.02,.15),(.018,.2),(.026,.205),(.026,.22),(0,.22)],'b':[(0,0),(.035,0),(.075,.04),(.07,.09),(.02,.13),(.017,.2),(.027,.21),(0,.215)],
        'c':[(0,0),(.04,0),(.04,.15),(.03,.17),(.03,.19),(0,.19)],'d':[(0,0),(.07,0),(.02,.12),(.02,.17),(.03,.18),(0,.18)],'e':[(0,0),(.045,.0),(.06,.03),(.06,.1),(.045,.13),(.05,.14),(0,.14)]}[k]
     lathe(m,P,(x,y,z),n=16,s=s); h=P[-1][1]*s; r=P[-3][0]*s*.85; cyl(R.choice(['cork','brass','cork']),(x,y,z+h+.012*s),r,.04*s,n=10)
+    L={'a':(.032,.098,.0578,.0578),'b':(.042,.088,.0776,.0728),'c':(.038,.118,.0425,.0425),'e':(.036,.094,.0626,.0626)}.get(k)
+    if L:
+        z0,z1,r0,r1=L; a0=-H90+rz-1.05
+        sheet('label',lambda u,v:(x+cos(a0+2.1*u)*(r0+(r1-r0)*v)*s,y+sin(a0+2.1*u)*(r0+(r1-r0)*v)*s,z+(z0+(z1-z0)*v)*s),8,1,pid=.47+(x*.3+y*.2)%.4,tint=.5)
+    else:
+        band('brass',.021*s,.027*s,.016*s,(x,y,z+.125*s),n=14)
 def pot(x,y,z,s=1.0,m=None,kind=None):
     P=R.choice([[(0,0),(.08,0),(.15,.1),(.16,.18),(.1,.28),(.07,.31),(.1,.35),(.085,.35),(.06,.31)],[(0,0),(.1,0),(.13,.06),(.15,.2),(.12,.24),(.14,.27),(.12,.27),(.1,.23)],[(0,0),(.06,0),(.11,.12),(.1,.22),(.045,.3),(.04,.38),(.065,.41),(.05,.41),(.03,.37)]]) if kind is None else kind
     lathe(m or R.choice(['potA','potB','potC']),P,(x,y,z),n=24,s=s)
@@ -19,7 +28,8 @@ def books(x0,y,z,w,axis='x',dep=.17,face=-1):
         q=lambda a,b:(x+h*sin(f)+a*cos(f)-b*sin(f),b*cos(f)+a*sin(f))      # (along the spine's width, up the spine) -> (shelf, height)
         P=(lambda a,b,o:(q(a,b)[0],y+o,z+q(a,b)[1])) if axis=='x' else (lambda a,b,o:(y+o,q(a,b)[0],z+q(a,b)[1])); r=(0,-f,0) if axis=='x' else (f,0,0)
         box(m,P(t/2,h/2,0),(t,dep,h) if axis=='x' else (dep,t,h),r)
-        for k in(.18,.8): box('brass',P(t/2,h*k,face*dep/2),(t+.004,.008,.012) if axis=='x' else (.008,t+.004,.012),r)
+        box('paper',P(t/2,h-.004,-face*.005),(t*.72,dep-.018,.012) if axis=='x' else (dep-.018,t*.72,.012),r)
+        for k in((.16,.5,.82) if h>.22 else (.18,.8)): box('brass',P(t/2,h*k,face*dep/2),(t+.004,.008,.012) if axis=='x' else (.008,t+.004,.012),r)
         x+=wide+.004; up=0 if f else h
 def crystal(x,y,z,s=1,n=5,m='crystal'):
     for i in range(n):
@@ -86,11 +96,13 @@ def robot(c,rz):
   """sits against the wall, legs out, hands on its knees. Faces -y"""
   with at(c,(0,0,rz)):
     with at((0,0,.15),(-.1,0,0)):                  # body, leaning back a little
-        lathe('enamel2',[(0,0),(.13,0),(.19,.05),(.225,.2),(.225,.33),(.19,.43),(.1,.49),(0,.5)],n=32,sharp=50); ring('copper',.208,.016,(0,0,.1),n=32,m=8); lathe('copper',[(.1,.485),(.1,.515),(.075,.525),(0,.525)],n=24)
+        lathe('botBody',[(0,0),(.13,0),(.19,.05),(.225,.2),(.225,.33),(.19,.43),(.1,.49),(0,.5)],n=32,sharp=50,uvn=1); ring('copper',.208,.016,(0,0,.1),n=32,m=8); lathe('copper',[(.1,.485),(.1,.515),(.075,.525),(0,.525)],n=24)
         for z in(.54,.565,.59): ring('metal2',.055,.016,(0,-.004,z),n=20,m=8)          # neck
         with at((0,-.215,.27),(H90+.05,0,0)): lathe('brass',[(.078,-.02),(.078,.02),(.056,.026)],n=24); lathe('glowpink',[(.056,.02),(.03,.034),(0,.038)],n=20)
         with at((0,-.01,.595),(.3,.05,.16)):       # head: a dome on a jaw
             lathe('enamel',[(0,0),(.1,0),(.135,.03),(.142,.07)],n=32,sharp=60); ring('copper',.146,.012,(0,0,.08),n=32,m=8); lathe('enamel',[(.15,.085),(.16,.15),(.145,.23),(.095,.29),(.04,.315),(0,.32)],n=32,sharp=60)
+            for i in range(10): a=i*tau/10; ball('brass',(cos(a)*.152,sin(a)*.152,.08),.009,6)
+            ball('glowcyan',(.11,-.10,.22),.015,10)
             for s in(-1,1):
                 with at((s*.066,-.142,.165),(H90,0,s*.42)): lathe('brass',[(.054,-.03),(.054,.026),(.041,.03)],n=24); lathe('glowwarm',[(.041,.022),(.02,.03),(0,.032)],n=20)
                 with at((s*.155,0,.165),(0,s*H90,0)): lathe('metal2',[(.05,-.03),(.05,.02),(.035,.035),(0,.035)],n=20)

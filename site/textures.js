@@ -177,15 +177,84 @@ const shepherd=()=>canvas(1280,864,(g,w,h)=>{ // undyed wool, a loose hand-drawn
   g.fillStyle="#f9e6c0"; g.fillRect(0,0,w,h); const j=()=>U(-9,9); g.strokeStyle="#4a2660"; g.lineWidth=11; for(let k=-3;k<9;k++) for(const s of [-1,1]){ g.beginPath(); for(let t=0;t<=12;t++){ const y=t*h/12, x=k*213+(s>0?y:h-y)*.74+j(); t?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); }
   g.strokeStyle=INK; const C=["#e8486a","#1f9a98","#f2a52e","#7f45c0"]; let n=0; for(let y=0;y<7;y++) for(let x=0;x<13;x++) if((x*3+y*5)%7===0){ const X=x*106.5+53, Y=y*144; poly(g,[[X-26+j(),Y+j()],[X+j(),Y-34+j()],[X+26+j(),Y+j()],[X+j(),Y+34+j()]],C[n++%4],5); } g.lineWidth=12; g.strokeRect(0,0,w,h); weave(g,w,h,.12); });
 const flame=()=>canvas(880,1210,(g,w,h)=>{ const C=["#d8344a","#f2767a","#f9cf5a","#1f8f92","#2b2a7c","#8a3aa0"]; for(let i=-3;i<26;i++){ g.beginPath(); for(let k=0;k<=8;k++){ const x=k*w/8,y=i*52+(k%2?95:0); k?g.lineTo(x,y):g.moveTo(x,y); } g.lineTo(w,h+200); g.lineTo(0,h+200); g.closePath(); g.fillStyle=C[(i+6)%6]; g.fill(); g.lineWidth=5; g.stroke(); } weave(g,w,h); });
+// ---- weathered robot enamel, carved table apron, charts & labels
+const botBodyTex=()=>canvas(512,512,(g,w,h)=>{ // weathered painted enamel robot chassis with seams, stripe & serial glyphs
+  g.fillStyle="#32afa4"; g.fillRect(0,0,w,h);
+  // shoulder & chest ochre/cream painted accent bands
+  g.fillStyle="#f0a83a"; g.fillRect(0,148,w,28); g.lineWidth=4; g.strokeRect(-4,148,w+8,28);
+  g.fillStyle="#f6e3ba"; g.fillRect(0,176,w,12); g.strokeRect(-4,176,w+8,12);
+  // vertical hull panel seams & rivets
+  for(const x of [64,192,320,448]){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke();
+    for(const y of [68,120,210,300,390,460]){ disc(g,x-12,y,4,"#f5b83a",2); disc(g,x+12,y,4,"#f5b83a",2); } }
+  // hatch plate & alien stencil serial glyphs cleanly above chest reactor core
+  for(const x of [128,384]){ g.fillStyle="#248b86"; g.fillRect(x-46,204,92,126); g.strokeRect(x-46,204,92,126);
+    for(let k=0;k<3;k++) glyph(g,x-24+k*24,228,9.5,"#fae6b8",3);
+    for(let k=0;k<3;k++){ g.beginPath(); g.moveTo(x-32,298+k*10); g.lineTo(x+32,298+k*10); g.stroke(); } }
+  // subtle painted wear/scuffs
+  g.globalAlpha=.25; g.strokeStyle="#fbe6bc"; g.lineWidth=3;
+  for(const [x,y,l] of [[95,70,22],[250,360,30],[410,90,18],[150,410,24]]){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+l,y-6); g.stroke(); }
+  g.globalAlpha=1; g.strokeStyle=INK; },true);
+const apronTex=()=>canvas(512,128,(g,w,h)=>{ // carved dark timber table apron with brass diamond bosses
+  g.fillStyle="#8e3b30"; g.fillRect(0,0,w,h); g.lineWidth=6; g.strokeRect(0,3,w,h-6);
+  g.fillStyle="#b85634"; g.fillRect(0,16,w,h-32); g.lineWidth=4; g.strokeRect(-4,16,w+8,h-32);
+  for(let i=0;i<4;i++){ const x=i*128; g.fillStyle="#78302c"; g.fillRect(x+12,26,104,h-52); g.strokeRect(x+12,26,104,h-52);
+    diamond(g,x+64,h/2,44,44,["#e89c36","#f6d67a"],2,3.5);
+    disc(g,x+26,h/2,5,"#f4b840",2.5); disc(g,x+102,h/2,5,"#f4b840",2.5); } },true);
+const map1=()=>canvas(512,384,(g,w,h)=>{ // orbital star chart
+  g.fillStyle="#f7e3b4"; g.fillRect(0,0,w,h); g.lineWidth=5; g.strokeRect(10,10,w-20,h-20); g.lineWidth=2.5;
+  for(let i=0;i<4;i++){ g.beginPath(); g.ellipse(w*.38,h*.5,38+i*40,26+i*30,.28,0,7); g.stroke(); disc(g,w*.38+Math.cos(i*2)*(38+i*40),h*.5+Math.sin(i*2)*(26+i*30),9,["#d8344a","#1f8f92","#f08a2c","#5b2a78"][i],3); }
+  disc(g,w*.38,h*.5,18,"#f9b03a",3); star(g,w*.38,h*.5,28,8,"#f9b03a",2,.65);
+  for(let j=0;j<7;j++) glyph(g,w*.86-(j%2)*36,48+j*44,11,INK,3); });
+const map2=()=>canvas(512,384,(g,w,h)=>{ // engineering reactor / portal ring blueprint
+  g.fillStyle="#f2dfb2"; g.fillRect(0,0,w,h);
+  g.strokeStyle="rgba(36,120,132,0.28)"; g.lineWidth=1.5;
+  for(let x=24;x<w-20;x+=28){ g.beginPath(); g.moveTo(x,18); g.lineTo(x,h-18); g.stroke(); }
+  for(let y=24;y<h-20;y+=28){ g.beginPath(); g.moveTo(18,y); g.lineTo(w-18,y); g.stroke(); }
+  g.strokeStyle=INK; g.lineWidth=5; g.strokeRect(12,12,w-24,h-24);
+  // ring-gate schematic left
+  const cx=165, cy=190; disc(g,cx,cy,105,"rgba(47,138,148,0.18)",3.5); disc(g,cx,cy,76,null,3); disc(g,cx,cy,28,"#f2b03c",3);
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4; g.beginPath(); g.moveTo(cx+Math.cos(a)*28,cy+Math.sin(a)*28); g.lineTo(cx+Math.cos(a)*118,cy+Math.sin(a)*118); g.stroke(); }
+  // side elevation & callouts right
+  g.fillStyle="rgba(208,68,78,0.22)"; g.fillRect(320,66,136,144); g.lineWidth=3.5; g.strokeRect(320,66,136,144);
+  disc(g,388,138,34,"#36a5b5",3); g.beginPath(); g.moveTo(270,138); g.lineTo(320,138); g.moveTo(320,248); g.lineTo(456,248); g.stroke();
+  for(let j=0;j<3;j++) for(let i=0;i<4;i++) glyph(g,332+i*34,274+j*30,9,"#2b3c7c",2.5); });
+const map3=()=>canvas(512,384,(g,w,h)=>{ // illustrated field notes & botanical/crystal manuscript
+  g.fillStyle="#f9e8be"; g.fillRect(0,0,w,h); g.lineWidth=4; g.strokeRect(14,14,w-28,h-28);
+  // illuminated crimson drop-cap box & glyph columns on left
+  g.fillStyle="#c83848"; g.fillRect(34,36,64,64); g.lineWidth=3.5; g.strokeRect(34,36,64,64); glyph(g,66,68,20,"#fae4b0",4.5);
+  for(let r=0;r<7;r++){ const x0=r<2?118:38, y=52+r*44;
+    for(let x=x0;x<252;x+=28) glyph(g,x,y,8.5,INK,2.5); }
+  // framed alien mushroom/crystal botanical ink sketch on right
+  g.fillStyle="#f2dbb0"; g.fillRect(284,36,192,238); g.lineWidth=3; g.strokeRect(284,36,192,238);
+  ropeLine(g,[[380,250],[372,186],[384,126]],"#e8b878",14);
+  g.beginPath(); g.ellipse(384,126,64,34,0,Math.PI,Math.PI*2); g.closePath(); g.fillStyle="#d84654"; g.fill(); g.lineWidth=3.5; g.stroke();
+  for(const [dx,dy,r] of [[-28,-12,8],[8,-18,10],[34,-8,7]]) disc(g,384+dx,126+dy,r,"#fae6b8",2.5);
+  poly(g,[[310,250],[326,184],[344,250]],"#3ec2b8",3); poly(g,[[416,250],[434,196],[452,250]],"#f28ac4",3);
+  for(let i=0;i<5;i++) glyph(g,306+i*36,312,9,"#7c2c40",2.5); });
+const labelTex=()=>canvas(256,128,(g,w,h)=>{ // parchment apothecary bottle label
+  g.fillStyle="#f6e3b6"; g.fillRect(0,0,w,h); g.lineWidth=6; g.strokeRect(6,6,w-12,h-12);
+  g.lineWidth=2.5; g.strokeRect(14,14,w-28,h-28);
+  disc(g,52,64,22,"#c83848",3); star(g,52,64,14,4,"#fae4b0",2,.4);
+  for(let i=0;i<4;i++) glyph(g,104+i*36,48,11,INK,3);
+  g.beginPath(); g.moveTo(92,84); g.lineTo(w-26,84); g.moveTo(92,98); g.lineTo(w-56,98); g.stroke(); },false);
+const dialTex=()=>canvas(256,256,(g,w)=>{ // circular pressure gauge / brass compass dial
+  const cx=w/2, cy=w/2; g.fillStyle="#fbe8b4"; g.fillRect(0,0,w,w);
+  disc(g,cx,cy,118,"#fae4ae",6);
+  // red danger zone arc (top-right quadrant)
+  g.beginPath(); g.arc(cx,cy,96,-Math.PI*.35,Math.PI*.15); g.strokeStyle="#d63848"; g.lineWidth=16; g.stroke();
+  g.strokeStyle=INK; disc(g,cx,cy,84,null,3); disc(g,cx,cy,26,"#e89c34",4);
+  for(let i=0;i<16;i++){ const a=i*Math.PI/8, major=i%2===0; g.lineWidth=major?6:3;
+    g.beginPath(); g.moveTo(cx+Math.cos(a)*(major?74:86),cy+Math.sin(a)*(major?74:86)); g.lineTo(cx+Math.cos(a)*112,cy+Math.sin(a)*112); g.stroke(); }
+  for(const [dx,dy] of [[0,-52],[52,0],[0,52],[-52,0]]) glyph(g,cx+dx,cy+dy,10,INK,3); },false);
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
   blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
+  botBody:botBodyTex(), apron:apronTex(),
   sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); g.fillStyle="#f4b840"; g.fillRect(0,6,w,5); g.fillRect(0,h-11,w,5); g.lineWidth=3; g.strokeRect(-4,6,w+8,5); g.strokeRect(-4,h-11,w+8,5); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
   cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),
   glyph:canvas(1024,192,(g,w,h)=>{ g.fillStyle="#2f6fa0"; g.fillRect(0,0,w,h); for(let i=0;i<9;i++) glyph(g,(i+.5)*w/9,h/2,44,"#ffd27a",13); },true),
-  map:canvas(512,384,(g,w,h)=>{ g.fillStyle="#f7e3b4"; g.fillRect(0,0,w,h); g.lineWidth=3; for(let i=0;i<4;i++){ g.beginPath(); g.ellipse(w*.4,h*.5,40+i*42,26+i*32,.3,0,7); g.stroke(); disc(g,w*.4+Math.cos(i*2)*(40+i*42),h*.5+Math.sin(i*2)*(26+i*32),9,["#d8344a","#1f8f92","#f08a2c","#5b2a78"][i],3); } disc(g,w*.4,h*.5,18,"#f9b03a",3); for(let j=0;j<8;j++) glyph(g,w*.9-(j%2)*40,36+j*42,11,INK,3); }),
-  dial:canvas(256,256,(g,w)=>{ g.fillStyle="#fbe6a6"; g.fillRect(0,0,w,w); g.lineWidth=10; for(let i=0;i<9;i++){ g.beginPath(); g.moveTo(i*28+14,0); g.lineTo(i*28+14,90); g.stroke(); } },true) };
+  map:map1(), map2:map2(), map3:map3(), label:labelTex(), dial:dialTex() };
   return T; }
 // the desk terminal: redrawn a few times a second
 export function makeScreen(){ const c=document.createElement("canvas"); c.width=c.height=256; const g=c.getContext("2d"), t=new THREE.CanvasTexture(c); t.flipY=false;
