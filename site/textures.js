@@ -246,49 +246,128 @@ const dialTex=()=>canvas(256,256,(g,w)=>{ // circular pressure gauge / brass com
   for(let i=0;i<16;i++){ const a=i*Math.PI/8, major=i%2===0; g.lineWidth=major?6:3;
     g.beginPath(); g.moveTo(cx+Math.cos(a)*(major?74:86),cy+Math.sin(a)*(major?74:86)); g.lineTo(cx+Math.cos(a)*112,cy+Math.sin(a)*112); g.stroke(); }
   for(const [dx,dy] of [[0,-52],[52,0],[0,52],[-52,0]]) glyph(g,cx+dx,cy+dy,10,INK,3); },false);
-const calicoTex=()=>canvas(512,256,(g,w,h)=>{ // mostly white calico torso with a large organic black spot cleanly centered on the visible (-y) flank
-  g.fillStyle="#fcf4e6"; g.fillRect(0,0,w,h);
-  const blob=(cx,cy,rx,ry,col)=>{ g.fillStyle=col; g.beginPath();
-    for(let i=0;i<=48;i++){ const a=i*Math.PI*2/48, r=1+.10*Math.sin(a*3+.4)+.06*Math.cos(a*5-1.2);
-      const x=cx+Math.cos(a)*rx*r, y=cy+Math.sin(a)*ry*r; i?g.lineTo(x,y):g.moveTo(x,y); }
-    g.closePath(); g.fill(); };
-  blob(w*.79,h*.36,64,58,"#241c32"); blob(w*.84,h*.44,34,30,"#241c32"); },true);
-const calicoHeadTex=()=>canvas(512,256,(g,w,h)=>{ // white head & muzzle with a mottled tortoiseshell cap across the crown/forehead & eye area
-  g.fillStyle="#fcf4e6"; g.fillRect(0,0,w,h);
-  // top-of-head tortoiseshell cap dipping organically around the forehead & eyes (leaving muzzle y>128 pure white)
+// ---- feline coat textures: painted ginger tabby & painterly calico (with subtle comic fur strokes)
+const furStrokes=(g,w,h,col,n,len,lw,a=.25)=>{ g.save(); g.strokeStyle=col; g.globalAlpha=a; g.lineWidth=lw;
+  for(let i=0;i<n;i++){ const x=U(8,w-8), y=U(8,h-8), ang=U(-.25,.25);
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.sin(ang)*len,y+Math.cos(ang)*len); g.stroke(); } g.restore(); };
+const tabbyHeadTex=()=>canvas(512,256,(g,w,h)=>{ // all-over warm ginger tabby head: M-stripes, crown & cheek stripes, subtle muzzle shading (no white)
+  g.fillStyle="#e68432"; g.fillRect(0,0,w,h);
   const cx=w*.75;
+  // subtle warm golden-ginger glow around whisker pads (stays ginger, no white patch)
+  const softBlob=(x,y,rx,ry,col)=>{ g.fillStyle=col; g.beginPath();
+    for(let i=0;i<=32;i++){ const a=i*Math.PI*2/32, r=1+.06*Math.sin(a*5+.4); const px=x+Math.cos(a)*rx*r, py=y+Math.sin(a)*ry*r; i?g.lineTo(px,py):g.moveTo(px,py); } g.closePath(); g.fill(); };
+  softBlob(cx,h*.65,34,26,"#ee9846");
+  // delicate feline philtrum, subtle closed cat mouth & whisker dots
+  g.strokeStyle="#6e2f1e"; g.lineWidth=2.4; g.lineCap="round";
+  g.beginPath(); g.moveTo(cx,h*.585); g.lineTo(cx,h*.625);
+  g.moveTo(cx,h*.625); g.quadraticCurveTo(cx-6,h*.648,cx-14,h*.636);
+  g.moveTo(cx,h*.625); g.quadraticCurveTo(cx+6,h*.648,cx+14,h*.636); g.stroke();
+  for(const s of [-1,1]) for(const [dx,dy] of [[13,5],[21,9],[16,14]]) disc(g,cx+s*dx,h*.595+dy,1.8,"#9c431a",0);
+  // classic tabby M-shaped forehead stripes flowing up over the crown + sleek cheek & jaw stripes
+  g.strokeStyle="#a94119"; g.lineCap="round";
+  const st=(pts,lw)=>{ g.lineWidth=lw; g.beginPath(); pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.stroke(); };
+  st([[cx,88],[cx,54],[cx,12]],7);
+  for(const s of [-1,1]){
+    st([[cx+s*7,84],[cx+s*20,54],[cx+s*16,14]],6.5);
+    st([[cx+s*20,90],[cx+s*42,60],[cx+s*38,16]],6);
+    st([[cx+s*48,112],[cx+s*78,118],[cx+s*108,128]],5.5);
+    st([[cx+s*52,126],[cx+s*80,135],[cx+s*104,146]],4.5);
+    st([[cx+s*44,146],[cx+s*72,158],[cx+s*94,168]],4.2); }
+  // gentle back-of-head crown stripes so side profile looks cohesive
+  for(const x of [w*.16,w*.25,w*.34]) st([[x,16],[x+6,68],[x,126]],7);
+  furStrokes(g,w,h,"#9a3916",80,12,1.9,.24); furStrokes(g,w,h,"#f8c26e",55,10,1.7,.20); },false);
+const tabbyBodyTex=()=>canvas(512,256,(g,w,h)=>{ // all-over mackerel ginger tabby: unified undulating ribcage bands (zero perpendicular lines)
+  g.fillStyle="#e68432"; g.fillRect(0,0,w,h);
+  // continuous undulating mackerel ribcage stripes wrapping seamlessly from dorsal spine (u=0.25) -> flanks (0/0.5) -> chest (0.75)
+  g.strokeStyle="#aa4219"; g.lineCap="round";
+  const rib=(y0,amp,lw,phase=0,broken=false)=>{
+    g.lineWidth=lw;
+    const drawSeg=(u0,u1)=>{ g.beginPath();
+      for(let i=0;i<=48;i++){ const u=u0+(u1-u0)*i/48, a=(u-.25)*Math.PI*2;
+        const y=y0-amp*Math.cos(a)+4.5*Math.sin(a*2+phase)+2.5*Math.cos(a*3-phase);
+        i?g.lineTo(u*w,y):g.moveTo(u*w,y); } g.stroke(); };
+    if(!broken){ drawSeg(0,1); }
+    else { drawSeg(0,.62); drawSeg(.88,1); drawSeg(.66,.84); } };
+  rib(22,12,7.5,.2,false);
+  rib(52,15,9.0,1.1,false);
+  rib(84,17,9.5,2.0,false);
+  rib(118,16,9.0,.6,true);
+  rib(152,15,9.5,1.8,false);
+  rib(186,14,9.0,2.7,true);
+  rib(218,12,8.5,.9,false);
+  rib(246,10,8.0,1.6,false);
+  // subtle secondary tabby shoulder/flank forks flowing along the exact same ribcage curve
+  g.lineWidth=5.5;
+  for(const [y0,u0,u1] of [[68,.28,.56],[68,-.06,.22],[134,.30,.60],[134,-.10,.20],[202,.28,.54],[202,-.04,.22]]){
+    for(const ox of [-w,0,w]){ g.beginPath();
+      for(let i=0;i<=20;i++){ const u=u0+(u1-u0)*i/20, a=(u-.25)*Math.PI*2;
+        const y=y0-15*Math.cos(a)+3*Math.sin(a*2); i?g.lineTo(u*w+ox,y):g.moveTo(u*w+ox,y); } g.stroke(); } }
+  furStrokes(g,w,h,"#963815",95,14,1.9,.22); furStrokes(g,w,h,"#f8c26e",65,12,1.7,.19); },true);
+const tabbyTailTex=()=>canvas(256,256,(g,w,h)=>{ // fully banded ginger tabby tail with classic dark-ginger tip (u: 0 base -> 1 tip)
+  g.fillStyle="#e68432"; g.fillRect(0,0,w,h);
+  for(let i=0;i<7;i++){ const x=12+i*32; g.fillStyle="#ab431a"; g.fillRect(x,0,13,h); }
+  g.fillStyle="#a63e18"; g.fillRect(w*.88,0,w*.12,h);
+  furStrokes(g,w,h,"#943815",45,12,1.8,.22); },false);
+const calicoTex=()=>canvas(512,256,(g,w,h)=>{ // mostly white calico loaf with a compact organic black haunch spot on her side (clear of spine & tail base)
+  g.fillStyle="#faf0e0"; g.fillRect(0,0,w,h);
+  const blob=(cx,cy,rx,ry,col)=>{ for(const ox of [-w,0,w]){ g.fillStyle=col; g.beginPath();
+    for(let i=0;i<=64;i++){ const a=i*Math.PI*2/64, r=1+.10*Math.sin(a*3+.3)+.07*Math.cos(a*5-1.1)+.04*Math.sin(a*9+.8);
+      const x=cx+ox+Math.cos(a)*rx*r, y=cy+Math.sin(a)*ry*r; i?g.lineTo(x,y):g.moveTo(x,y); }
+    g.closePath(); g.fill(); } };
+  blob(w*.87,h*.46,45,35,"#241c32"); blob(w*.82,h*.50,25,21,"#241c32");
+  furStrokes(g,w,h,"#cab6a6",65,12,1.8,.20); furStrokes(g,w,h,"#382e4a",32,10,1.8,.22); },true);
+const calicoHeadTex=()=>canvas(512,256,(g,w,h)=>{ // white calico head & muzzle with painterly tortoiseshell cap across crown, brow & ears
+  g.fillStyle="#faf0e0"; g.fillRect(0,0,w,h);
+  const cx=w*.75;
+  // natural asymmetric tortoiseshell cap across top of crown & brow (also covers top band so outer ears map to rich tortie!)
   g.save(); g.beginPath();
-  g.moveTo(cx-135,0); g.lineTo(cx+135,0);
-  g.bezierCurveTo(cx+130,68,cx+104,116,cx+66,120);
-  g.bezierCurveTo(cx+36,122,cx+18,92,cx-2,92);
-  g.bezierCurveTo(cx-26,92,cx-42,126,cx-78,122);
-  g.bezierCurveTo(cx-112,118,cx-132,74,cx-135,0);
-  g.closePath(); g.fillStyle="#261c34"; g.fill(); g.clip();
-  const fleck=(dx,dy,rx,ry,rot,col)=>{ g.save(); g.translate(cx+dx,dy); g.rotate(rot); g.fillStyle=col; g.beginPath(); g.ellipse(0,0,rx,ry,0,0,7); g.fill(); g.restore(); };
-  for(const f of [[-86,32,34,20,.3,"#e4762a"],[-34,22,30,18,-.4,"#f4ad3c"],[24,26,36,20,.2,"#e4762a"],[82,36,32,19,-.3,"#f4ad3c"],
-    [-64,74,28,17,-.2,"#f4ad3c"],[-14,56,26,16,.4,"#d96028"],[42,68,30,18,-.4,"#e4762a"],[88,82,24,15,.5,"#d96028"],
-    [-92,98,24,14,.3,"#e4762a"],[-48,104,22,14,-.3,"#d96028"],[54,102,24,14,.2,"#f4ad3c"],[14,76,18,12,-.5,"#261c34"],
-    [-58,48,18,12,.6,"#261c34"],[62,48,17,11,-.4,"#261c34"],[-22,36,13,8,.2,"#fae4b6"],[36,44,12,8,-.3,"#fae4b6"],[-72,88,11,7,.4,"#fae4b6"],[72,96,11,7,-.2,"#fae4b6"]]){ fleck(...f); }
-  g.restore(); },false);
-const tortieTex=()=>canvas(512,512,(g,w,h)=>{ // finely mottled tortoiseshell fur for the tail (charcoal, ginger, honey amber, cream flecks)
+  g.moveTo(0,0); g.lineTo(w,0); g.lineTo(w,64);
+  g.bezierCurveTo(cx+120,76,cx+102,108,cx+66,112);
+  g.bezierCurveTo(cx+34,114,cx+14,82,cx-4,84);
+  g.bezierCurveTo(cx-24,86,cx-36,102,cx-68,102);
+  g.bezierCurveTo(cx-108,102,cx-128,74,w*.45,58);
+  g.bezierCurveTo(w*.32,46,w*.16,56,0,64);
+  g.closePath(); g.fillStyle="#241b32"; g.fill(); g.clip();
+  // painterly organic fur-tuft tortoiseshell dabs across the cap & upper crown
+  const tuft=(x,y,rx,ry,rot,col)=>{ g.save(); g.translate(x,y); g.rotate(rot); g.fillStyle=col; g.beginPath();
+    for(let i=0;i<=18;i++){ const a=i*Math.PI*2/18, r=1+.24*Math.sin(a*3+x*.1)+.15*Math.cos(a*5+y*.1);
+      const px=Math.cos(a)*rx*r, py=Math.sin(a)*ry*r; i?g.lineTo(px,py):g.moveTo(px,py); } g.closePath(); g.fill(); g.restore(); };
+  for(const [x,y,rx,ry,rot,c] of [
+    [cx-78,24,24,11,.25,"#d86626"],[cx-32,18,22,10,-.3,"#e99e38"],[cx+18,22,26,11,.2,"#d86626"],[cx+74,28,24,11,-.35,"#e99e38"],
+    [cx-92,58,20,10,.4,"#e99e38"],[cx-48,54,22,9,-.2,"#c65222"],[cx-8,48,20,10,.3,"#d86626"],[cx+42,58,24,10,-.25,"#e99e38"],[cx+90,62,22,10,.3,"#d86626"],
+    [cx-66,84,22,9,-.2,"#d86626"],[cx-22,72,18,8,.4,"#e99e38"],[cx+24,80,20,9,-.3,"#c65222"],[cx+68,90,22,9,.2,"#d86626"],[cx+102,88,16,8,-.4,"#e99e38"],
+    [cx-38,34,14,7,.5,"#241b32"],[cx+52,36,15,7,-.4,"#241b32"],[cx-8,66,14,7,.2,"#241b32"],[cx+48,78,13,6,-.3,"#241b32"],
+    [cx-54,68,10,5,.3,"#f7dfae"],[cx+12,38,11,5,-.2,"#f7dfae"],[cx+82,46,10,5,.4,"#f7dfae"],[cx+54,100,10,5,-.2,"#f7dfae"],
+    [48,24,26,12,.2,"#d86626"],[112,28,24,11,-.3,"#e99e38"],[176,22,24,11,.25,"#c85422"],[228,32,20,10,-.2,"#e99e38"],
+    [76,48,20,9,-.25,"#e99e38"],[146,44,22,9,.3,"#d86626"],[204,48,18,9,-.3,"#f7dfae"],[486,36,24,11,.2,"#d86626"]]){ tuft(x,y,rx,ry,rot,c); }
+  furStrokes(g,w,h,"#1d1428",65,12,2.1,.32);
+  g.restore();
+  // delicate feline philtrum, tiny peaceful mouth & whisker dots on white muzzle
+  g.strokeStyle="#8c625e"; g.lineWidth=2.0; g.lineCap="round";
+  g.beginPath(); g.moveTo(cx,h*.585); g.lineTo(cx,h*.622);
+  g.moveTo(cx,h*.622); g.quadraticCurveTo(cx-5,h*.642,cx-12,h*.632);
+  g.moveTo(cx,h*.622); g.quadraticCurveTo(cx+5,h*.642,cx+12,h*.632); g.stroke();
+  for(const s of [-1,1]) for(const [dx,dy] of [[13,5],[21,9],[16,13]]) disc(g,cx+s*dx,h*.595+dy,1.6,"#b89c94",0);
+  furStrokes(g,w,h,"#cbb8a8",45,10,1.6,.18); },false);
+const tortieTex=()=>canvas(512,512,(g,w,h)=>{ // richly brindled painterly tortoiseshell fur for the calico tail
   g.fillStyle="#241b32"; g.fillRect(0,0,w,h);
   const dab=(cx,cy,rx,ry,rot,col)=>{ for(const ox of [-w,0,w]) for(const oy of [-h,0,h]){
     g.save(); g.translate(cx+ox,cy+oy); g.rotate(rot); g.fillStyle=col; g.beginPath();
-    for(let i=0;i<=16;i++){ const a=i*Math.PI*2/16, r=1+.18*Math.sin(a*3+cx)+.12*Math.cos(a*5+cy);
+    for(let i=0;i<=16;i++){ const a=i*Math.PI*2/16, r=1+.22*Math.sin(a*3+cx)+.14*Math.cos(a*5+cy);
       const x=Math.cos(a)*rx*r, y=Math.sin(a)*ry*r; i?g.lineTo(x,y):g.moveTo(x,y); }
     g.closePath(); g.fill(); g.restore(); } };
-  const C=["#e4762a","#f3ad3d","#d85e26","#e88632"];
-  for(let gy=0;gy<8;gy++) for(let gx=0;gx<8;gx++){
-    const cx=(gx+.5)*w/8+Math.sin(gx*3+gy*5)*14, cy=(gy+.5)*h/8+Math.cos(gx*7+gy*2)*14;
-    if((gx*5+gy*3)%3!==0) dab(cx,cy,22+(gx+gy)%3*6,14+(gx*2+gy)%3*4,(gx-gy)*.5,C[(gx+gy*2)%4]); }
+  const C=["#df6c28","#f0a43a","#cc5622","#e88632"];
+  for(let gy=0;gy<9;gy++) for(let gx=0;gx<9;gx++){
+    const cx=(gx+.5)*w/9+Math.sin(gx*3+gy*5)*12, cy=(gy+.5)*h/9+Math.cos(gx*7+gy*2)*12;
+    if((gx*5+gy*3)%4!==0) dab(cx,cy,21+(gx+gy)%3*5,12+(gx*2+gy)%3*3,(gx-gy)*.45,C[(gx+gy*2)%4]); }
   for(let gy=0;gy<6;gy++) for(let gx=0;gx<6;gx++){
-    const cx=(gx+.3)*w/6+Math.cos(gx*4+gy*3)*16, cy=(gy+.7)*h/6+Math.sin(gx*2+gy*6)*16;
-    if((gx+gy)%2===0) dab(cx,cy,15,10,gx*.7,"#241b32");
-    else dab(cx,cy,9,6,-gy*.5,"#fae6bc"); } },true);
+    const cx=(gx+.3)*w/6+Math.cos(gx*4+gy*3)*14, cy=(gy+.7)*h/6+Math.sin(gx*2+gy*6)*14;
+    if((gx+gy)%3===0) dab(cx,cy,13,8,gx*.7,"#241b32"); else dab(cx,cy,9,5.5,-gy*.5,"#f8e4b8"); }
+  furStrokes(g,w,h,"#1a1226",75,14,2,.26); },true);
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
   blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
-  botBody:botBodyTex(), apron:apronTex(), calico:calicoTex(), calicoHead:calicoHeadTex(), tortie:tortieTex(),
+  botBody:botBodyTex(), apron:apronTex(), tabbyHead:tabbyHeadTex(), tabbyBody:tabbyBodyTex(), tabbyTail:tabbyTailTex(), calico:calicoTex(), calicoHead:calicoHeadTex(), tortie:tortieTex(),
   sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); g.fillStyle="#f4b840"; g.fillRect(0,6,w,5); g.fillRect(0,h-11,w,5); g.lineWidth=3; g.strokeRect(-4,6,w+8,5); g.strokeRect(-4,h-11,w+8,5); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
   cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),

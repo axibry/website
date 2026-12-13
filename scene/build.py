@@ -569,34 +569,102 @@ lantern(-.45,FY,2.8,3.1,'glowpink',.6); lantern(2.35,FY,2.58,2.94,'glowwarm',.75
 for i in range(9): x=-.5+i*.2; l=.12+.1*(i%3); tube('cord',[(x,3.02,3.62),(x,3.02,3.6-l)],.004,4,k=1) if 0 else None
 pot(-3.2,2.15,0,1.1,'potC',WIDE); frond(-3.2,2.15,.25,9,.55,'leafB'); scroll((-.75,-.95,.05),.4,(H90,0,.8)); scroll((1.9,.9,.05),.36,(H90,0,-.5))
 for m,x,y,rz in(('bookA',-.6,.35,.3),('bookC',-.63,.33,.7),('bookE',-.6,.36,.1)): box(m,(x,y,.05+.05*('ACE'.index(m[-1]))),(.3,.22,.045),(0,0,rz)); box('paper',(x+.004,y-.004,.05+.05*('ACE'.index(m[-1]))),(.303,.205,.03),(0,0,rz))
-# ---- cat tree by the window, with its tenant
+# ---- cat tree by the window, with its tenants
 R.seed(5)
-def cat(c,rz,s=1):                             # sitting, facing -y
+def tail_mesh(m,P,r0,r1,n=12,uvs=(1,1),swap_uv=False,**kw):  # smooth tapering limb/tail with normalized UVs
+    Q=smoothpath(P,8); N=len(Q); L=[0]
+    for a,b in zip(Q,Q[1:]): L.append(L[-1]+(b-a).length)
+    up=None; rings=[]
+    for i,p in enumerate(Q):
+        d=(Q[min(i+1,N-1)]-Q[max(i-1,0)]).normalized()
+        if up is None: up=d.orthogonal().normalized()
+        up=(up-d*up.dot(d)).normalized(); sd=d.cross(up)
+        t=L[i]/max(1e-6,L[-1]); rr=(r0+(r1-r0)*t)*(math.sqrt(max(0,1-((t-.92)/.08)**2)) if t>.92 else 1.)
+        rings.append([p+(up*cos(tau*j/n)+sd*sin(tau*j/n))*rr for j in range(n+1)])
+    vs=[]; fs=[]; us=[]
+    for i in range(N): vs+=rings[i]
+    for i in range(N-1):
+        u0,u1=L[i]/L[-1]*uvs[0],L[i+1]/L[-1]*uvs[0]
+        for j in range(n):
+            a=i*(n+1)+j; b=(i+1)*(n+1)+j
+            fs.append((a,a+1,b+1,b))
+            v0,v1=j/n*uvs[1],(j+1)/n*uvs[1]
+            us.append([(v0,u0),(v1,u0),(v1,u1),(v0,u1)] if swap_uv else [(u0,v0),(u0,v1),(u1,v1),(u1,v0)])
+    emit(m,vs,fs,us,True,**kw)
+def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70)):
+    with at(c,rot):
+        def skull(u,v):                        # sleek wedge-shaped feline skull with narrow sloped nose bridge, cheek ruff & tapered muzzle
+            a=u*tau; th=.02+v*(pi-.04); st=sin(th); ct=-cos(th)
+            cx=cos(a)*st; cy=sin(a)*st; cz=ct; fr=max(0.,-cy)
+            nb=(fr**4.0)*math.exp(-(cx/.26)**2)*math.exp(-((v-.50)/.13)**2)
+            sn=(fr**2.8)*math.exp(-(cx/.42)**2)*math.exp(-((v-.39)/.14)**2)
+            ch=(abs(cx)**1.8)*math.exp(-((v-.43)/.17)**2)
+            chin=fr*math.exp(-((v-.24)/.10)**2)
+            return (cx*(.067+.007*ch)*(1-.28*sn),cy*.064-.011*nb-.023*sn+.006*chin,cz*.056-(.003*sn if v<.40 else 0.))
+        sheet(m,skull,34,22,**k)
+        # small muted-terracotta feline nose nestled flush on the sloped snout tip (snout tip sits at y≈-0.088)
+        prism('catNose',[(-.0062,.0028),(0,-.0046),(.0062,.0028)],.006,(0,-.0885,-.0125),(H90-.20,0,0))
+        for a in(-1,1):
+            # closed sculpted 3D cupped cat ear (sinks smoothly into skull with same pid; true outward normals)
+            with at((a*.039,.009,.035),(.06,a*.28,a*.22)):
+                def ear_o(u,v):
+                    ang=u*tau; ca=cos(ang); sa=sin(ang)
+                    tp=(1-v**.92); rx=.026*tp+.003*(1-v)+.0012; rb=.021*tp+.0022
+                    rf=.005*tp+.0010; cup=.015*tp*sin(v*pi)
+                    y=sa*rb if sa>=0 else sa*rf+(sa*sa)*cup
+                    return (ca*rx,y-.004*v,-.016+.072*v)
+                sheet(m,ear_o,18,8,uv=lambda u,v:(ear_uv[0]+.12*u,ear_uv[1]+.18*v),**k)
+                # warm recessed inner ear hollow sitting 1.5mm in front of the exact ear_o cup (facing -y, outward normals)
+                def ear_i(u,v):
+                    vo=.30+.54*v; tp=(1-vo**.92); rx=.0175*tp+.0010
+                    rf=.005*tp+.0010; cup=.015*tp*sin(vo*pi)
+                    ang=(u-.5)*pi*.78; sa=-cos(ang)
+                    return (sin(ang)*rx,sa*rf+(sa*sa)*cup-.004*vo-.0015,-.016+.072*vo)
+                sheet('earInner',ear_i,8,6,pid=.44,tint=.5)
+            # sleek slanted almond amber eye sitting flush on the brow/cheek socket (rz=+a*0.36 wraps cheek; ry=-a*0.20 lifts outer corner)
+            with at((a*.027,-.0602,.009),(-.06,-a*.20,a*.36)):
+                ball('catEye',(0,0,0),.0133,16,(1.24,.45,.65 if sleepy else .75))
+                ball('dark',(0,-.0055,-.0003 if sleepy else 0),.0044,10,(.48,.30,1.30 if sleepy else 1.55))
+                ball('paper',(a*.0038,-.0069,.0020 if sleepy else .0024),.0016 if sleepy else .0019,8)
+                # fine feline upper eyeliner hugging the almond contour cleanly
+                lz=.0064 if sleepy else .0084
+                tube('dark',[(-a*.0145,-.0014,-.0012),(-a*.0068,-.0054,lz-.0006),(0,-.0061,lz+.0005),(a*.0075,-.0052,lz+.0003),(a*.0152,-.0010,.0018)],.0016,6,k=3)
+                tube('dark',[(-a*.0135,-.0016,-.0016),(0,-.0054,-.0070 if sleepy else -.0084),(a*.0140,-.0014,.0006)],.0008,5,k=3)
+def cat(c,rz,s=1):                             # sitting ginger tabby: poised S-curved spine, smooth neck, mackerel stripes
     k=dict(pid=.37,tint=.5)
     with at(c,(0,0,rz),s):
-        ball('cat',(0,.055,.1),.112,22,(1,1.08,.95),**k); limb('cat',(0,.04,.1),(0,-.025,.29),.098,.062,20,**k); ball('cat2',(0,-.052,.2),.052,16,(.95,.7,1.5),pid=.6,tint=.5)
-        for a in(-1,1): limb('cat',(a*.034,-.045,.18),(a*.036,-.085,.015),.026,.02,12,**k); ball('cat2',(a*.037,-.1,.016),.024,12,(1,1.35,.75)); ball('cat',(a*.088,.02,.06),.062,16,(.7,1.15,1.05),pid=.39,tint=.5); ball('cat2',(a*.094,-.052,.017),.025,12,(1,1.4,.7))
-        tube('cat',[(.03,.15,.05),(.13,.17,.03),(.2,.1,.03),(.235,.0,-.04),(.23,-.04,-.16),(.2,-.06,-.25),(.225,-.07,-.31)],lambda t:.026-.006*t,10,pid=.41,tint=.5); ball('cat2',(.228,-.071,-.315),.026,12)
-        cathead((0,-.05,.335),(.06,0,.22),'cat',k)
-def cathead(c,rot,m,k):
-    with at(c,rot):
-        if m=='calicoHead':                    # white head + seamless mottled tortoiseshell muzzle (same material & pid, no dark seam!)
-            sheet('calicoHead',lambda u,v:(.0896*sin(.01+v*(pi-.02))*cos(u*tau),.076*sin(.01+v*(pi-.02))*sin(u*tau),-.072*cos(.01+v*(pi-.02))),26,16,**k)
-            sheet('calicoHead',lambda u,v:(.044*sin(.01+v*(pi-.02))*cos(u*tau),-.060+.026*sin(.01+v*(pi-.02))*sin(u*tau),-.022-.028*cos(.01+v*(pi-.02))),18,12,uv=lambda u,v:(.69+.12*u,.31+.18*v),**k)
-        else:
-            ball(m,(0,0,0),.08,24,(1.12,.95,.9),**k); ball('cat2',(0,-.062,-.022),.036,14,(1.25,.75,.8),pid=.6,tint=.5)
-        ball('shroom',(0,-.090,-.008),.009,8)
-        for a in(-1,1):
-            emit(m,[(a*.022,-.012,.062),(a*.084,-.004,.034),(a*.05,.03,.05),(a*.068,-.006,.128)],[(0,1,3),(1,2,3),(2,0,3),(0,2,1)] if a>0 else [(1,0,3),(2,1,3),(0,2,3),(0,1,2)],[[(.1,.5),(.2,.5),(.1,.6)]]*4,pid=.43,tint=.5)
-            ball('glowcyan' if m=='cat' else 'glowwarm',(a*.034,-.068,.016),.0165,12,(1,.55,1.15)); ball('dark',(a*.033,-.0775,.016),.0065,8,(.6,.5,1.9))
-        if m=='cat': [box('cat2',(i*.02,-.045,.062),(.009,.05,.012),(.75,0,0)) for i in(-1,0,1)]
-def loaf(c,rz,s=1):                            # the calico cat: mostly white, large black side spot, tortoiseshell tail & muzzle
+        def torso(u,v):
+            a=u*tau; yc=.056*(1-v)**1.3-.044*(v**1.35); zc=.010+.282*v
+            # full seated haunches -> arched chest -> graceful tapered neck blending cleanly into skull
+            f=sin(min(1.,v*.84+.16)*pi)**.52
+            rx=.084*f*(1-.44*v)+.036*(v**1.4); ry=.092*f*(1-.46*v)+.038*(v**1.4)
+            if v>.76: t=(v-.76)/.24; rx=rx*(1-t)+.034*t; ry=ry*(1-t)+.036*t
+            return (cos(a)*rx,yc+sin(a)*ry,zc)
+        sheet('tabbyBody',torso,30,22,**k)
+        for a in(-1,1):                        # folded hind haunches, curved slender forelegs (seamless horizontal leg-bracelets) & neat ginger paws
+            sheet('tabbyBody',lambda u,v,a=a:(a*.060+cos(u*tau)*sin(.03+v*(pi-.06))*.037,.032+sin(u*tau)*sin(.03+v*(pi-.06))*.064,.062-cos(.03+v*(pi-.06))*.052),18,12,uv=lambda u,v:(u,.18+.64*v),**k)
+            tail_mesh('tabbyBody',[(a*.032,-.014,.190),(a*.031,-.044,.115),(a*.027,-.062,.056),(a*.025,-.068,.014)],.022,.0135,12,uvs=(.55,1.0),swap_uv=True,**k)
+            ball('cat2',(a*.025,-.078,.013),.0185,12,(.95,1.38,.60),pid=.6,tint=.5)
+            ball('cat2',(a*.068,-.008,.013),.019,12,(.90,1.28,.58),(0,0,-a*.28),pid=.61,tint=.5)
+        tail_mesh('tabbyTail',[(.02,.132,.045),(.115,.152,.025),(.185,.085,.022),(.22,-.01,-.035),(.215,-.045,-.145),(.19,-.065,-.235),(.212,-.075,-.305)],.021,.010,12,uvs=(1,1),pid=.41,tint=.5)
+        cathead((0,-.044,.298),(.06,0,.20),'tabbyHead',k,sleepy=False,ear_uv=(.08,.55))
+def loaf(c,rz,s=1):                            # loafing calico cat: unified smooth body, large black flank spot, sleepy amber eyes
     k=dict(pid=.52,tint=.5)
     with at(c,(0,0,rz),s):
-        sheet('calico',lambda u,v:(.03+.156*sin(.01+v*(pi-.02))*cos(u*tau),.02+.102*sin(.01+v*(pi-.02))*sin(u*tau),.075-.0816*cos(.01+v*(pi-.02))),28,16,**k)
-        ball('calico',(.12,.03,.07),.085,18,(1,1,.85),**k); ball('calico',(-.09,-.02,.08),.075,18,(1,.95,1),**k); ball('calico',(-.115,-.07,.07),.04,14,(1,.7,1.1),**k)
-        tube('tortie',[(.19,.05,.05),(.235,-.02,.03),(.215,-.12,.028),(.165,-.205,.0),(.145,-.235,-.07),(.16,-.235,-.15)],lambda t:.026-.008*t,10,pid=.55,tint=.5)
-        cathead((-.115,-.055,.165),(.05,0,-.1),'calicoHead',k)
+        def lbody(u,v):
+            a=u*tau; th=.03+v*(pi-.06); st=sin(th); ct=-cos(th)
+            ca=cos(a); sa=sin(a)
+            rx=.165 if ca>0 else .144; ry=.096*(1-.14*max(0.,-ca))
+            x=.015+ca*st*rx; y=.010+sa*st*ry
+            z=.066+ct*.073+.012*sin(v*pi)*max(0.,ct)
+            # soft tucked front-paw loaf bulges & gentle neck rise toward nestled head
+            pw=math.exp(-((x+.112)/.044)**2)*math.exp(-((z-.024)/.024)**2)*max(0.,-sa)
+            nk=math.exp(-((x+.105)/.045)**2)*math.exp(-((y+.025)/.045)**2)*max(0.,ct)
+            y-=.018*pw; z=max(.006,z+.018*nk)
+            return (x,y,z)
+        sheet('calico',lbody,34,20,**k)
+        tail_mesh('tortie',[(.165,.04,.045),(.22,-.025,.026),(.205,-.12,.024),(.16,-.20,-.005),(.142,-.23,-.075),(.156,-.23,-.155)],.020,.009,12,uvs=(.65,.22),pid=.55,tint=.5)
+        cathead((-.108,-.030,.128),(.03,0,-.12),'calicoHead',k,sleepy=True,ear_uv=(.64,.80))
 def limbwood(P,r0,r1,n=20,k=8,flare=0,**kw):   # driftwood: ridged, twisting, never quite round
     q=R.random()*50; tube('drift',P,lambda t:r0+(r1-r0)*t+flare*math.exp(-t*9),n,k,af=lambda a,L:1+.13*sin(a*3+L*6+q)+.1*sin(a*5-L*9+q)+.2*noise.noise(V((cos(a)*1.3+q,sin(a)*1.3,L*6))),pid=.64,tint=.5,**kw)
 def slab(x,y,z,r,m=None):                      # a slice of trunk, and perhaps a cushion
