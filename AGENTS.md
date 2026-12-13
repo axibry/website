@@ -25,7 +25,7 @@ The `.glb` carries only shapes, UVs and material *names*. Every colour, texture 
 | `site/textures.js` | Textiles, banners, script and the terminal screen, drawn on canvases |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `site/basic.html` | **All the words.** The panels fetch their text from its `<section id>`s |
-| `tools/` | `shot.mjs` renders previews, `check.mjs` tests navigation |
+| `tools/` | `shot.mjs` renders previews, `compress.mjs` Draco-compresses `cabin.glb`, `check.mjs` tests navigation |
 
 `site/` is static and has no build step. Three.js and the fonts are vendored in it.
 
@@ -37,12 +37,13 @@ Run from the repo root.
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 .venv-blender/bin/python scene/build.py                  # rebuild the room, ~25 s
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
+node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/check.mjs                                     # navigation test, ~1 min
 ```
 
-- `--no-ao` overwrites the same `cabin.glb`. Do a full build before committing.
-- A full build is repeatable: the same source gives a byte-identical `.glb`.
+- `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
+- A full build + compress is repeatable: the same source gives a byte-identical `.glb`.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit `cabin.glb` and `cabin.blend` with the source that made them. The `.blend` is output: edits made in it are lost at the next build.
 
@@ -111,6 +112,6 @@ Earlier reviews were mostly about physical plausibility. Before showing work, ch
 
 ## Not done yet
 
-- `cabin.glb` is about 15 MB and uncompressed. It should be compressed before launch (meshopt or Draco, which also needs a decoder vendored into `site/`).
-- Performance on real graphics cards is untested. `main.js` lowers the supersampling when frames average over 24 ms.
+- Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when frames average over 24 ms.
 - Most of the text in `basic.html`.
+- Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.

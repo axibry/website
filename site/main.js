@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MATS } from "./materials.js";
 import { makeTextures, makeScreen } from "./textures.js";
 import { vert, frag, postFrag, skyFrag } from "./shaders.js";
@@ -72,7 +73,9 @@ function draw(t,snap){ shared.time.value=t; holo.children.forEach(g=>g.children.
   if(lit&&lit!==goal){ const b=PLACES[lit].box; shared.hotA.value.copy(b.min); shared.hotB.value.copy(b.max); litK=snap?1:Math.min(1,litK+dt*7); b.getCenter(tag); tag.y=Math.min(b.max.y,tag.y+.45); tag.project(cam); ui.label(lit,(tag.x*.5+.5)*w,(.5-tag.y*.5)*h,tag.z<1); } else { litK=Math.max(0,litK-dt*7); ui.label(null); }
   shared.hotK.value=litK;
   renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(outRT); renderer.render(postScene,postCam); renderer.setRenderTarget(null); renderer.render(copy,postCam); }
-new GLTFLoader().load("./assets/cabin.glb",async g=>{
+const draco=new DRACOLoader().setDecoderPath("./vendor/addons/libs/draco/gltf/");
+new GLTFLoader().setDRACOLoader(draco).load("./assets/cabin.glb",async g=>{
+  draco.dispose();
   g.scene.traverse(o=>{ if(o.isMesh) o.material=mat(o.material.name); }); scene.add(g.scene); g.scene.updateMatrixWorld(true);
   // the sun never moves: its shadows are drawn once, from the room alone
   const off=[]; scene.traverse(o=>{ if(o.isMesh&&(o===sky||steams.includes(o)||/^o_/.test(o.material.name))){ off.push(o); o.visible=false; } }); scene.overrideMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}); renderer.setRenderTarget(shadowRT); renderer.render(scene,sunCam); scene.overrideMaterial=null; off.forEach(o=>o.visible=true);
@@ -80,4 +83,4 @@ new GLTFLoader().load("./assets/cabin.glb",async g=>{
   if(STILL){ await ui.ready; if(Q.has("lit")){ lit=Q.get("lit"); ui.mark(lit); } draw(3.2,true); draw(3.2,true); window.READY=true; return; }
   let last=0,f0=0,fn=0; renderer.setAnimationLoop(ms=>{ const t=ms/1000; // a slow graphics card gets fewer pixels
     if(++fn===60){ const avg=(ms-f0)/60; if(f0&&avg>24&&SS>1&&!document.hidden){ SS=Math.max(1,SS-.5); size(); } f0=ms; fn=0; } if(t-last>.12){ screen.draw(t); last=t; } draw(t); });
-},e=>{ const n=e.total||12.8e6; document.getElementById("load").textContent=`Lighting the stove ${Math.min(99,Math.round(e.loaded/n*100))}%`; },e=>{ console.error(e); sorry(); });
+},e=>{ const n=e.total||1.92e6; document.getElementById("load").textContent=`Lighting the stove ${Math.min(99,Math.round(e.loaded/n*100))}%`; },e=>{ console.error(e); sorry(); });

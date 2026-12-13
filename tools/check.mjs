@@ -1,6 +1,6 @@
 // node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links). Exits 1 if anything fails. Takes a few minutes without a GPU
 import {chromium} from "playwright-core"; import http from "http"; import fs from "fs"; import path from "path";
-const root=path.resolve(import.meta.dirname,"../site"), MT={".html":"text/html",".js":"text/javascript",".css":"text/css"};
+const root=path.resolve(import.meta.dirname,"../site"), MT={".html":"text/html",".js":"text/javascript",".css":"text/css",".glb":"model/gltf-binary",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml"};
 const srv=http.createServer((q,r)=>{ const f=path.join(root,path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/,"/index.html")); fs.readFile(f,(e,b)=>{ r.writeHead(e?404:200,{"content-type":MT[path.extname(f)]||"application/octet-stream"}); r.end(b); }); }).listen(0,"127.0.0.1"); await new Promise(r=>srv.once("listening",r));
 const b=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]}), U=`http://127.0.0.1:${srv.address().port}/`; let bad=0;
 const p=await b.newPage({viewport:{width:800,height:450}}); p.on("pageerror",e=>{ bad++; console.log("FAIL page error:",e.message); });
