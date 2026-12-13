@@ -56,10 +56,9 @@ body{
   --gut:clamp(1.15rem,4.5vw,3rem);
   position:relative;
   max-width:49rem;
-  margin:0 auto;
+  margin:clamp(1rem,2.5vw,1.75rem) auto 0;
   background:var(--paper);
-  border:solid var(--border);
-  border-width:0 3px 3px;
+  border:3px solid var(--border);
   box-shadow:8px 8px 0 var(--shadow);
 }
 .folio::after{
@@ -160,6 +159,7 @@ section::before{
   border-width:3px 0;
   background:var(--trim,var(--kilim)) 0 0/auto 100% repeat-x;
 }
+section:first-child::before{border-top-width:0}
 #about{--trim:url(assets/trim-about.webp)}
 #projects{--trim:url(assets/trim-projects.webp)}
 #writing{--trim:url(assets/trim-writing.webp)}
@@ -193,7 +193,7 @@ main h2{
   padding:.35rem 1.1rem .4rem .5rem;
   background:var(--paper);
   border:3px solid var(--border);
-  box-shadow:5px 5px 0 #21102b;
+  box-shadow:5px 5px 0 var(--shadow);
 }
 .pictured .sec-icon{box-shadow:none}
 .sec-icon{
@@ -310,7 +310,7 @@ th{background:var(--paper2);font-family:"Londrina Solid","Alegreya Sans",sans-se
 
 /* ---- standalone writing post article layout: a single sheet, with the masthead inside its frame ---- */
 body.post{padding:clamp(1rem,3vw,2.5rem) clamp(.65rem,2.5vw,1.5rem) clamp(2rem,5vw,4rem)}
-body.post .folio{border-top-width:3px}
+body.post .folio{margin:0 auto}
 body.post .folio::after{height:11px;background:var(--kilim) left bottom/64px 11px repeat-x;border-top-width:2px}
 body.post .masthead{padding:1.35rem clamp(1.15rem,4vw,2.5rem) calc(1.35rem + 11px)}
 body.post main{padding-top:clamp(1.25rem,3.5vw,2.25rem)}
@@ -365,6 +365,10 @@ body.post article figure,body.post article p>img{
   .stations{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
   .pic{aspect-ratio:2.1;object-fit:cover}
+  #about .pic{object-position:25% 50%}
+  .pictured h2{margin:-1.15rem 0 .85rem -.35rem;padding:.28rem .85rem .32rem .42rem;font-size:1.85rem}
+  .pictured .sec-icon{width:32px;height:32px}
+  .pictured .sec-icon svg{width:19px;height:19px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
