@@ -91,13 +91,15 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 ### Things the owner looks for
 
-Earlier reviews were mostly about physical plausibility. Before showing work, check close up that:
+Earlier reviews were mostly about physical plausibility and keeping the comic-illustrated look cohesive. Before showing work, check close up that:
 
 - nothing intersects: neighbours on a shelf, cushions and table legs, pipes and stonework;
 - everything is held up by something visible: hooks, ropes, brackets, a foot against a wall;
 - pipes and cables start and end somewhere;
 - cloth falls the way cloth does, and patterns keep their proportions;
-- textiles next to each other differ in kind, not just in colour.
+- textiles next to each other differ in kind, not just in colour;
+- organic subjects (animals, plants, skulls) keep grounded, illustrative proportions rather than cartoonish/chibi features (no bobbleheads, oversized round eyes or sticker-like markings);
+- surfaces feel painted, woven and lived-in rather than bare geometric primitives or regular polka dots, with silhouettes that read cleanly from both `home` and a metre away.
 
 ## Values that must change together
 
