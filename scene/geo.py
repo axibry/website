@@ -88,8 +88,8 @@ def smoothpath(P,k=6):
         a,b,c,d=P[max(i-1,0)],P[i],P[i+1],P[min(i+2,len(P)-1)]
         for t in (j/k for j in range(k)): out.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
     return out+[P[-1]]
-def tube(mat,P,r,n=8,k=6,closed=False,smooth=True,cap=True,**kw):
-    """r: number or f(t 0..1)"""
+def tube(mat,P,r,n=8,k=6,closed=False,smooth=True,cap=True,af=None,**kw):
+    """r: number or f(t 0..1). af(angle, length): factor for ridges and knots"""
     P=smoothpath(P,k) if k>1 else [V(p) for p in P]
     if closed: P=P[:-1] if (P[0]-P[-1]).length<1e-5 else P
     N=len(P); rf=r if callable(r) else (lambda t:r); up=None; vs=[];fs=[];us=[];L=0;Ls=[]
@@ -97,7 +97,7 @@ def tube(mat,P,r,n=8,k=6,closed=False,smooth=True,cap=True,**kw):
         d=((P[(i+1)%N]-P[i-1]) if closed else (P[min(i+1,N-1)]-P[max(i-1,0)])).normalized()
         if up is None: up=d.orthogonal().normalized()
         up=(up-d*up.dot(d)).normalized(); side=d.cross(up); L+=(p-P[i-1]).length if i else 0; Ls.append(L); rr=rf(i/max(1,N-1))
-        vs += [p+(up*cos(tau*j/n)+side*sin(tau*j/n))*rr for j in range(n)]
+        vs += [p+(up*cos(tau*j/n)+side*sin(tau*j/n))*rr*(af(tau*j/n,L) if af else 1) for j in range(n)]
     for i in range(N if closed else N-1):
         for j in range(n):
             a,b=i*n,((i+1)%N)*n; l1=Ls[i+1] if i+1<N else L+.05

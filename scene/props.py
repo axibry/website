@@ -56,8 +56,14 @@ def lantern(x,y,z,top,m='glowwarm',s=1):
         for i in range(6): a=i*tau/6; tube('brass',[(cos(a)*.11,sin(a)*.11,-.1),(cos(a)*.148,sin(a)*.148,0),(cos(a)*.11,sin(a)*.11,.1)],.009,5)
         tube('gold',[(0,0,-.2),(0,0,-.34)],.016,6,k=1)
 def cable(a,b,sag,m='cable1',r=.014): a,b=V(a),V(b); tube(m,[a,a.lerp(b,.25)-V((0,0,sag*.75)),a.lerp(b,.5)-V((0,0,sag)),a.lerp(b,.75)-V((0,0,sag*.75)),b],r,6)
-def banner(m,x,y,z,w,h,rz=0):
-    with at((x,y,z),(0,0,rz)): tube('wood2',[(-w*.6,0,.01),(w*.6,0,.01)],.016,7,k=1); [ball('brass',(s*w*.6,0,.01),.028,9) for s in(-1,1)]; sheet(m,lambda u,v:((u-.5)*w,.02*sin(u*8+v*4)-.03,-(1-v)*h),16,16,tint=.5); [tube('fringe',[((i+.5)/14*w-w/2,-.03,-h),((i+.5)/14*w-w/2,-.03,-h-.09)],.007,4,k=1) for i in range(14)]
+def banner(m,x,y,z,w,h,rz=0,tail=0):
+    """a cloth sewn round a pole, pole centre at x,y,z. tail: depth of a swallowtail cut, else it ends in a fringe"""
+    with at((x,y,z),(0,0,rz)):
+        tube('wood2',[(-w*.62,0,0),(w*.62,0,0)],.016,9,k=1); [ball('brass',(s*w*.63,0,0),.028,10) for s in(-1,1)]
+        k=lambda u:1-tail*(1-abs(2*u-1)); f=lambda u,v:((u-.5)*w,-.02-.016*sin(u*9+v*3)*(1-v)-.01*(1-v),-(1-v)*h*k(u))
+        sheet(m,f,28,18,uv=lambda u,v:(u,1-(1-v)*k(u)),tint=.5); lathe('cloth1' if not tail else 'flagB',[(.024,-w/2),(.024,w/2)],(0,0,0),(0,H90,0),n=12)
+        if not tail: [tube('fringe',[V(f((i+.5)/16,0)),V(f((i+.5)/16,0))+V((0,0,-.09))],.007,4,k=1) for i in range(16)]
+        else: [(tube('gold',[V(f(u,0)),V(f(u,0))+V((0,0,-.05))],.006,5,k=1),lathe('fringe',[(.026,-.15),(.02,-.07),(.01,-.05)],f(u,0),n=10)) for u in(0,1)]
 def pennants(a,b,sag,n,m=('cloth1','flagB','flagC','flagD','flagE')):
     a,b=V(a),V(b); f=lambda t:a.lerp(b,t)-V((0,0,sag*4*t*(1-t))); tube('cord',[f(i/8) for i in range(9)],.007,5,k=3); d=(b-a).normalized()
     for i in range(n):

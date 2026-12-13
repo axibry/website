@@ -8,6 +8,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 W,Y0,Y1,H,RIDGE=3.6,-5.6,3.2,2.7,4.5          # half width, front, back wall, wall height, ridge
 WC=(.35,2.0); WR=1.5                           # window centre (x,z), radius
 U=R.uniform
+FY=-1.63                                       # the front truss stands in line with the nook's corner post
 # ---------------------------------------------------------------- shell
 y=Y0; row=0
 for i in range(27):                            # floor planks run toward the window
@@ -68,34 +69,42 @@ for s in(-1,1):
             e=min(yy+U(1.5,3.5),Y1); pid=R.random(); tt=R.random()
             def f(u,v): dd=d+(2*u-1)*hw*-s; return (s*cos(slope)*dd,yy+.003+(e-yy-.006)*v,RIDGE-sin(slope)*dd+.0)
             sheet('roof',f,1,max(1,round((e-yy)/.5)),uv=lambda u,v:(v*(e-yy)+p*9,u*2*hw+i),smooth=False,pid=pid,tint=tt); yy=e
-    for yy in(-4.4,-2.9,.1,2.95):               # rafters; at -1.4 and 1.6 the iron arches do the work
+    for yy in(-4.4,-2.9,.1,2.95):               # rafters; at FY and 1.6 the iron arches do the work
         box('beam',(s*cos(slope)*SL/2,yy,RIDGE-sin(slope)*SL/2-.09),(SL,.16,.17),(0,s*slope,0),j=.008)
     box('beam',(s*1.75,(Y0+Y1)/2,RIDGE-1.75*math.tan(slope)-.27),(.17,Y1-Y0,.19),(0,s*slope,0),j=.01)
 box('beam',(0,(Y0+Y1)/2,RIDGE-.14),(.24,Y1-Y0,.28),j=.01)
-for yy in(-1.4,1.6): 
+for yy in(FY,1.6): 
     box('beam',(0,yy,3.14),(3.96,.2,.24),j=.008); box('beam',(0,yy,3.83),(.17,.17,1.2),j=.008)
     for x in(-1.9,1.9,0): 
         box('metal',(x,yy,3.13),(.34,.24,.3)); [ball('brass',(x+dx,yy-.125,3.13+dz),.022,8) for dx in(-.12,.12) for dz in(-.08,.08)]
-def arch(yy,s,z0):
-    """an iron arch: bolted flat to the wall at height z0, it curves in under the roof to carry the end of a tie beam"""
-    cx,cz,a,b,D=1.9,2.0,1.57,1.26,.27; N=26; t0=math.asin(max(0,(z0-cz)/b)); t1=math.acos(.12/a); Q=[]
-    for i in range(N+1): t=t0+(t1-t0)*i/N; Q.append((V((cx+a*cos(t),yy,cz+b*sin(t))),V((b*cos(t),0,a*sin(t))).normalized()))
-    if z0<cz: Q[0]=(V((cx+a,yy,z0)),V((1,0,0)))
-    def strip(m,d0,d1,w,i0=0,i1=N):            # a curved bar between depths d0 and d1 below the outer edge, w wide
-        C=[[p-n*d+V((0,y,0)) for d,y in((d0,-w/2),(d0,w/2),(d1,w/2),(d1,-w/2))] for p,n in Q[i0:i1+1]]; pid,tint=R.random(),R.random(); L=len(C)
+def arch(yy,s,zf,xw):
+    """an iron arch. A flat leg lies against the wall (at x=xw) from zf to the roof and a second follows the roof to the tie beam;
+    a twin rail grows out of the foot and curves across the corner to the beam's end, braced back to both legs"""
+    cx,cz=1.95,zf+.2; a,b=xw-.15-cx,3.03-cz; RC=4.42; N=28                      # RC: the roof leg's underside is .5x+z=RC
+    Q=[(V((cx+a,yy,zf+.1)),V((1,0,0)))]+[(V((cx+a*cos(t),yy,cz+b*sin(t))),V((b*cos(t),0,a*sin(t))).normalized()) for t in(H90*i/N for i in range(N+1))]
+    def strip(m,d0,d1,w):                      # a curved bar between d0 and d1 outside the curve, w wide
+        C=[[p+n*d+V((0,y,0)) for d,y in((d1,-w/2),(d1,w/2),(d0,w/2),(d0,-w/2))] for p,n in Q]; pid,tint=R.random(),R.random(); L=len(C)
         for e in range(4):
             emit(m,[c[q] for c in C for q in(e,(e+1)%4)],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(L-1)],[[(i*.08,0),(i*.08,.1),(i*.08+.08,.1),(i*.08+.08,0)] for i in range(L-1)],e%2==0,pid=pid,tint=tint)
         emit(m,C[0]+C[-1],[(3,2,1,0),(4,5,6,7)],[[(0,0),(.1,0),(.1,.1),(0,.1)]]*2,pid=pid,tint=tint)
+    def brace(A,E,w=.06,t=.034): d=E-A; box('metal2',(A+E)/2,(d.length,w,t),(0,-math.atan2(d.z,d.x),0))
     with at((0,0,0),(0,0,0),(s,1,1)):
-        strip('metal',0,.045,.18); strip('metal',D-.045,D,.18); strip('metal2',.045,D-.045,.06,0,5); strip('metal2',.045,D-.045,.06,N-5,N)
-        for i in range(8):                     # lattice between the two flanges
-            j,k=5+i*2,7+i*2; (p,n),(q,m)=Q[j],Q[k]; A,E=(p-n*.04,q-m*(D-.04)) if i%2 else (p-n*(D-.04),q-m*.04); d=E-A; box('metal2',(A+E)/2,(d.length,.06,.036),(0,-math.atan2(d.z,d.x),0))
-        for i in range(2,N-1,3): p,n=Q[i]; [ball('brass',p-n*d+V((0,-.09,0)),.015,8) for d in(.0225,D-.0225)]
-        h=.5; box('metal',(W-.06,yy,z0+h/2),(.18,.36,h)); [ball('brass',(W-.152,yy+dy,z0+z),.021,8) for dy in(-.135,.135) for z in(.08,h-.08)]   # wall plate
-        p,n=Q[2]; c=p-n*D/2; ball('glowcyan',c+V((0,-.04,0)),.042,14); band('brass',.045,.068,.05,c+V((0,-.04,0)),(H90,0,0),n=20)
-        box('metal',(W-.28,yy,z0+.012),(.34,.26,.035))
-        if z0<cz: prism('stone',[(W+.02,z0-.17),(W-.1,z0-.17),(W-.2,z0-.15),(W-.31,z0-.1),(W-.39,z0-.055),(W-.48,z0-.05),(W-.48,z0-.004),(W+.02,z0-.004)][::-1],.4,(0,yy,0),(H90,0,0))     # a stone corbel
-for yy in(-1.4,1.6): arch(yy,1,1.98); arch(yy,-1,2.165 if yy<0 else 1.98)          # (front left stands on the nook's lintel)
+        strip('metal',-.05,0,.2); strip('metal',.1,.13,.13)
+        for i in range(2,N,2): p,n=Q[i]; tube('metal2',[p-n*.01,p+n*.11],.017,8,k=1)             # rungs
+        box('metal',(xw+.07,yy,(zf+2.7)/2),(.26,.2,2.7-zf)); th=math.atan(.5); x0,x1=1.99,xw-.02  # the two legs
+        box('metal',((x0+x1)/2,yy,RC+.034-.25*(x0+x1)),((x1-x0)/cos(th),.18,.06),(0,th,0)); box('metal',(x0+.03,yy,3.34),(.07,.16,.24))
+        E=[]
+        for i in(5,8,11,15,19,23):
+            p,n=Q[i]; d=min((xw-.05-p.x)/max(n.x,1e-6),(RC-.5*p.x-p.z)/(.5*n.x+n.z)); E.append((p+n*.12,p+n*(d+.02),d))
+        for (u,v,d),(u2,v2,d2) in zip(E,E[1:]):
+            if d>.17: brace(u,v)
+            if d2>.17: brace(u,v2,.045,.028)
+        p,n=Q[12]; d=min((xw-.05-p.x)/n.x,(RC-.5*p.x-p.z)/(.5*n.x+n.z)); c=p+n*(d+.13)/2; cyl('metal',c,.088,.1,(H90,0,0),24); ball('glowcyan',c+V((0,-.04,0)),.045,14); band('brass',.048,.07,.05,c+V((0,-.045,0)),(H90,0,0),n=22)
+        # the foot: no deeper than the rail, cut away underneath
+        prism('metal',[(xw+.2,zf-.1),(xw+.2,zf+.2),(xw-.215,zf+.2),(xw-.215,zf+.04),(xw-.08,zf-.1)],.24,(0,yy,0),(H90,0,0))
+        for dy in(-.075,.075): ball('brass',(xw-.213,yy+dy,zf+.12),.02,8); [ball('brass',(xw-.058,yy+dy,z),.015,8) for z in(2.35,2.6)]
+        for dx,dz in((-.16,.14),(-.16,.07),(-.04,.14),(-.04,-.03)): ball('brass',(xw+dx,yy-.12,zf+dz),.018,8)
+arch(1.6,1,1.5,3.47); arch(1.6,-1,1.5,3.47); arch(FY,1,1.5,3.47); arch(FY,-1,1.74,3.395)        # the front left one is bolted to the nook's corner post
 for s in(-1,1):
     box('beam',(s*(W-.06),Y1-.06,H/2+.1),(.2,.2,H+.1),j=.006)
     sheet('dark',lambda u,v:(s*u*(W+.3),Y0-1+(Y1-Y0+1.2)*v,RIDGE-u*(W+.3)*math.tan(slope)+.04),1,1,smooth=False)
@@ -162,7 +171,7 @@ def blanket(u,v):                              # lies on the bed and falls over 
     p=fall(u); h=min(1,max(0,(.6-p.z)/.3)); w=sin(v*23+u*2)*.6+sin(v*41)*.4; return (p.x+.022*w*h+.012*h,-1.17+BW*v+.03*sin(u*5),p.z+.012*(w+1)*(1-h))
 sheet('blanket',blanket,56,48,pid=.61,tint=.5)
 for i in range(30): q=blanket(1,(i+.5)/30); tube('fringe',[V(q)+V((0,0,.005)),V(q)+V((.004,0,-.055))],.007,4,k=1)
-cushion('cushA',(NX+.35,.82,.82),(.0,1.15,.1),.58); cushion('cushB',(NX+.62,.6,.78),(.35,.95,.5),.5); cushion('cushC',(NX+.85,.88,.76),(-.5,.8,1.1),.46); cushion('cushB',(NX+.3,.2,.8),(.1,1.2,-.1),.5)
+cushion('cushA',(NX+.35,.82,.82),(.0,1.15,.1),.58); cushion('cushB',(NX+.62,.6,.78),(.35,.95,.5),.5); cushion('cushC',(NX+.85,.88,.76),(-.5,.8,1.1),.46); cushion('cushD',(NX+.3,.2,.8),(.1,1.2,-.1),.5)
 # carved frame around the nook
 for q,s in((NY[0],-1),(NY[1],1)):
     box('wood2',(-W+.05,q+s*.08,.98),(.24,.2,1.98),j=.008); box('metal',(-W+.07,q+s*.08,.5),(.26,.23,.1)); box('metal',(-W+.07,q+s*.08,1.55),(.26,.23,.1)); ball('glowcyan',(-W+.2,q+s*.08,1.55),.035,10)
@@ -171,16 +180,28 @@ for q,s in((NY[0],-1),(NY[1],1)):
 box('wood2',(-W+.05,ym,2.05),(.28,ly+.42,.22),j=.008)
 sheet('frieze',lambda u,v:(-W+.195,NY[0]-.15+(ly+.3)*u,1.97+.16*v),10,1,uv=lambda u,v:(u*3,v),smooth=False,tint=.5)
 for i in range(3): lathe('brass',[(.0,0),(.05,.005),(.055,.02),(0,.03)],(-W+.19,ym+(i-1)*.9,2.05),(0,H90,0),n=14) if 0 else None
-CX,RZ=-W-.17,1.885; PY,PZ=NY[0]+.2,1.13      # the curtain's plane and rod; where the tieback gathers it
-tube('brass',[(CX,NY[0]-.02,RZ),(CX,NY[1]+.02,RZ)],.015,8,k=1)
-tops=[along([(CX,NY[0]+.06+.8*u,RZ-.03),(CX,NY[0]+.07+.74*u,RZ-.3),(CX,PY-.02+.36*(u-.38),PZ+.17),(CX,PY+.17*(u-.5),PZ),(CX,PY+.26*(u-.5),PZ-.2),(CX,PY+.36*(u-.5),PZ-.62)]) for u in(i/96 for i in range(97))]
-def curtain(u,v):                              # hangs from its rings, is drawn in at the tie and spreads again below; every thread keeps its length
-    f,L=tops[round(u*96)]; p=f(min(1,(1-v)*1.22/L)); k=min(1,abs(p.z-PZ)/.35); return (p.x+(.032+.012*k)*sin(u*tau*7.5+.6)+.02*(1-k)*sin(u*pi),p.y,p.z)
-sheet('curtain',curtain,96,36,uv=lambda u,v:(u,v),pid=.77,tint=.5)
-for i in range(8): ring('brass',.026,.006,(CX,NY[0]+.06+.8*(i+.35)/7.5,RZ-.008),(H90,0,0),n=16,m=6)
-ring('gold',1,.024,(CX+.005,PY,PZ),(.22,0,0),n=32,m=8,rf=lambda a:1/math.hypot(cos(a)/.078,sin(a)/.125)); ring('cloth1',1,.02,(CX+.005,PY,PZ-.042),(.22,0,0),n=32,m=8,rf=lambda a:1/math.hypot(cos(a)/.076,sin(a)/.122))
-tube('gold',[(CX+.03,PY-.11,PZ-.02),(CX+.1,NY[0]+.05,PZ+.02),(CX+.12,NY[0]+.015,PZ+.05)],.014,7); lathe('brass',[(.045,0),(.04,.012),(.014,.02),(.014,.05),(.03,.06),(.02,.075),(0,.08)],(CX+.12,NY[0]-.005,PZ+.05),(-H90,0,0),n=16)   # to a knob on the post
-for dy,l in((.02,.11),(.065,.15)): tube('gold',[(CX+.08,PY+dy*.6,PZ),(CX+.098,PY+dy,PZ-l)],.007,5,k=1); ball('gold',(CX+.098,PY+dy,PZ-l-.015),.022,10); lathe('fringe',[(.026,-.1),(.02,-.03),(.012,0)],(CX+.098,PY+dy,PZ-l-.025),n=10)
+# The curtain is wider than the space it covers, so it falls in folds. Drawn aside, it bellies out and down, then sweeps in to a sash on the post
+CX,RZ,PO=-W-.17,1.885,NY[0]+.02; TZ=1.06; NF=8; CW=1.6            # its plane, the rod, the post's face; the sash; folds; the cloth's true width
+tube('brass',[(CX,NY[0]-.02,RZ),(CX,NY[1]+.02,RZ)],.015,10,k=1)
+WID=[(RZ-.03,.04,.98),(1.7,.04,.97),(1.5,.04,.9),(1.34,.04,.76),(1.21,.045,.55),(1.12,.05,.34),(TZ,.055,.215),(1.0,.05,.23),(.9,.04,.29),(.75,.035,.34),(.5,.03,.37)]
+WP=smoothpath([V(w) for w in WID],10)
+def thread(u):
+    P=[V((0,PO+p.y+(p.z-p.y)*u,p.x)) for p in WP]; L=[0]
+    for p,q in zip(P,P[1:]): L.append(L[-1]+(q-p).length)
+    return P,L
+TH={i:thread(i/192) for i in range(193)}
+def curtain(u,v):
+    P,L=TH[round(u*192)]; d=(1-v)*(1.235+.22*u*u); i=next((i for i in range(1,len(L)) if L[i]>=d),len(L)-1); k=min(1.,(d-L[i-1])/(L[i]-L[i-1])); p=P[i-1].lerp(P[i],k)
+    w=min(WP,key=lambda q:abs(q.x-p.z)); lam=(w.z-w.y)/NF; A=.25*math.sqrt(max(0,(CW/NF)**2-lam**2)); pull=math.exp(-((p.z-TZ)/.05)**2); bag=math.exp(-((p.z-TZ-.13)/.09)**2)
+    return (CX+A*(1-.35*pull)*sin(u*NF*tau+.9*sin(u*8)+.5*sin(p.z*4))+.03*bag*u,p.y,p.z)
+sheet('curtain',curtain,192,64,pid=.77,tint=.5)
+for i in range(NF+1): ring('brass',.027,.006,(CX,PO+.05+.92*i/NF,RZ-.01),(H90,0,.15),n=16,m=6)
+# the sash: one strip of cloth round the folds, both ends looped on a peg in the post
+SP=smoothpath([(CX+.0,PO+.018,TZ+.085),(CX+.05,PO+.07,TZ+.055),(CX+.083,PO+.15,TZ+.005),(CX+.06,PO+.225,TZ-.03),(CX,PO+.25,TZ-.04),(CX-.06,PO+.225,TZ-.03),(CX-.083,PO+.15,TZ+.005),(CX-.05,PO+.07,TZ+.055),(CX-.0,PO+.018,TZ+.085)],8)
+def sash(u,v): q=SP[round(u*(len(SP)-1))]; h=.018+.042*sin(u*pi)**.6; return (q.x,q.y+.012*sin(v*pi),q.z+(v-.5)*2*h)
+sheet('sash',sash,len(SP)-1,6,uv=lambda u,v:(u*5,v),pid=.3,tint=.5)
+for v in(0,1): tube('gold',[sash(i/(len(SP)-1),v) for i in range(len(SP))],.0065,6,k=1)
+lathe('brass',[(.03,0),(.026,.008),(.01,.014),(.01,.045),(.022,.052),(.018,.066),(0,.07)],(CX,PO-.02,TZ+.085),(-H90,0,0),n=16)
 tube('cord',[(-W-.02,NY[0]+.1,1.85),(-W-.02,ym,1.68),(-W-.02,NY[1]-.1,1.85)],.008,5)
 for i in range(9):
     t=(i+.5)/9; y=NY[0]+.1+(ly-.2)*t; z=1.85-.68*(t*(1-t)); R.choice([lambda:ball(R.choice(['glowwarm','glowpink']),(-W-.02,y,z-.07),.04,10),lambda:spike(R.choice(['crystal','crystal2']),-W-.02,y,z-.02,.022,.12,(pi,0,0))])()
@@ -233,9 +254,9 @@ with at((-.55,-1.5,0),(0,0,.25)):               # stool with an open book
     box('wood',(0,0,.33),(.55,.38,.05),j=.005); [box('wood2',(a*.2,b*.13,.16),(.07,.07,.32),(b*-.06,a*.06,0)) for a in(-1,1) for b in(-1,1)]; box('wood2',(0,0,.14),(.42,.04,.04))
     for s in(-1,1): sheet('map',lambda u,v:(s*u*.17,(v-.5)*.23,.385+.03*sin(u*pi)**.7) if s>0 else (-(1-u)*.17,(v-.5)*.23,.385+.03*sin((1-u)*pi)**.7),6,1,tint=.9)
     box('bookA',(0,0,.368),(.37,.25,.015))
-cushion('cushA',(1.75,-1.45,.14),(0,0,.5),.75,.26); cushion('cushC',(-.2,-.35,.13),(0,0,-.3),.66,.24); cushion('cushB',(1.95,-.55,.13),(0.1,0,1.0),.55,.26)
+cushion('cushE',(1.98,-1.85,.145),(0,0,.5),.75,.26); cushion('cushC',(-.37,-.35,.13),(0,0,-.3),.66,.24); cushion('cushB',(1.95,-.94,.14),(0.1,0,1.0),.55,.26)
 # rugs, with fringe
-rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-1.55,-.75),1.5,2.5,.12,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugB',(1.7,-3.9),1.6,2.2,1.2,.014)
+rug('rugA',(.75,-1.0),2.9,3.6,-.1,.004); rug('rugB',(-1.55,-.75),1.5,2.5,.12,.012); rug('rugC',(-.9,1.35),2.0,1.35,.06,.006); rug('rugD',(1.7,-3.9),1.6,2.2,1.2,.014)
 # ---- desk with terminal, under the wall left of the window
 DX=-2.6
 box('wood',(DX,2.8,.76),(1.75,.68,.06),j=.006); [box('wood2',(DX+a,2.82,.37),(.1,.56,.74),j=.006) for a in(-.8,.8)]; box('wood2',(DX+.55,2.82,.55),(.5,.55,.36)); 
@@ -257,7 +278,7 @@ for x in(2.2,3.5): box('wood2',(x,2.98,.72),(.06,.38,1.44),j=.005)
 for z in(.12,.52,.92): books(2.28,2.97,z+.022,.5+U(0,.2),'x'); 
 for z in(.12,.52,.92): [bottle(3.07+i*.145,2.93,z+.022,k=R.choice('ace'),s=U(.9,1.15)) for i in range(3)]
 for i in range(7): [lambda:bottle(2.3+i*.17,2.95,1.345,k='ace'[i//3],s=1.3),lambda:pot(2.3+i*.17,2.97,1.345,.55),lambda:crystal(2.3+i*.17,2.95,1.345,1.2)][i%3]()
-shelf('R',1.85,2.95,1.95); fill('R',1.9,2.9,1.95); shelf('R',-2.3,-.9,1.5); fill('R',-2.25,-.95,1.5); shelf('R',-2.3,-.9,2.0) if 0 else None; shelf('R',-1.95,-.95,.98); fill('R',-1.9,-1.0,.98)
+shelf('R',1.85,2.95,1.95); fill('R',1.9,2.9,1.95); shelf('R',-2.8,-1.85,1.5); fill('R',-2.75,-1.9,1.5); shelf('R',-2.3,-.9,2.0) if 0 else None; shelf('R',-1.95,-.95,.98); fill('R',-1.9,-1.0,.98)
 shelf('B',2.1,3.4,2.2); fill('B',2.15,3.35,2.2)
 # ---- old robot dozing by the bookcase
 robot((1.95,2.35,0),-.75)
@@ -272,21 +293,30 @@ if 1:
 pot(-3.15,-1.95,0,1.5,'potA',[(0,0),(.1,0),(.15,.1),(.15,.2),(.1,.3),(.12,.33),(.1,.33),(.08,.29)]); 
 for i in range(5): a=i*tau/5; scroll((-3.15+cos(a)*.07,-1.95+sin(a)*.07,.6),U(.5,.75),(-sin(a)*.12,cos(a)*.12,0))
 tube('wood2',[(-3.2,1.84,0),(-3.34,1.88,1.0),(-3.5,1.92,1.8)],.024,8); spike('crystal',-3.5,1.92,1.78,.05,.24,(0,-.15,0)); band('brass',.03,.05,.05,(-3.495,1.92,1.77),n=14)
-pot(-1.66,2.9,0,1.0,'potB'); pot(3.25,-1.35,0,1.6,'potC'); pot(2.95,-1.75,0,1.0,'potA'); pot(1.15,2.95,.3,.6,'potC')
+WIDE=[(0,0),(.1,0),(.13,.06),(.15,.2),(.12,.24),(.14,.27),(.12,.27),(.1,.23)]
+pot(-1.66,2.9,0,1.2,'potB',WIDE); pot(3.25,-1.35,0,1.7,'potC',WIDE); pot(2.95,-1.75,0,1.0,'potA'); pot(1.15,2.95,.3,.6,'potC',WIDE)
 # plants: fat alien succulents and fronds
-frond(-1.66,2.9,.33,10,.5,'leafA'); frond(3.25,-1.35,.52,12,.85,'leafB'); frond(1.15,2.95,.5,8,.35,'leafB',.8); frond(-1.75,2.95,2.12,9,.35,'leafA',1.2)
+frond(-1.66,2.9,.28,10,.5,'leafA'); frond(3.25,-1.35,.4,12,.85,'leafB'); frond(1.15,2.95,.43,8,.35,'leafB',.8); frond(-1.75,2.95,2.12,9,.35,'leafA',1.2)
 for i in range(5): a=i*tau/5; tube('leafB',[(2.95,-1.75,.3),(2.95+cos(a)*.1,-1.75+sin(a)*.1,.5),(2.95+cos(a)*.2,-1.75+sin(a)*.2,.62+.1*(i%2))],lambda t:.03-.012*t,8); ball(['glowpink','shroom'][i%2],(2.95+cos(a)*.2,-1.75+sin(a)*.2,.65+.1*(i%2)),.06,12)
 # ---- hanging things
-lantern(-1.35,-1.35,2.5,3.2); lantern(-1.95,1.6,2.45,3.2,'glowpink',.85); lantern(1.9,1.55,2.55,3.2,'glowwarm',.8); lantern(1.05,-1.4,2.72,3.2,'glowcyan',.7); lantern(-3.0,-3.2,2.3,3.3,'glowwarm',1)
-for x,y in((-2.25,-1.4),(-.75,1.55),(-2.35,1.6),(.5,-1.45),(2.25,1.6),(-.35,-1.43)):        # herb bunches
-    z=3.1 if abs(x)<2 else 2.97; tube('cord',[(x,y,z),(x,y,z-.25)],.006,5,k=1); m=R.choice(['leafA','leafB','herb'])
+lantern(-1.35,FY,2.5,3.1); lantern(-1.95,1.6,2.45,3.2,'glowpink',.85); lantern(1.9,1.55,2.55,3.2,'glowwarm',.8); lantern(1.05,FY,2.72,3.1,'glowcyan',.7); lantern(-3.0,-3.2,2.3,3.3,'glowwarm',1)
+for x,y in((-2.25,FY),(-.75,1.55),(-1.5,1.55),(.5,FY),(1.5,1.55),(-.2,FY)):        # herb bunches
+    z=3.1 if abs(x)<2 else 2.94; tube('cord',[(x,y,z),(x,y,z-.25)],.006,5,k=1); m=R.choice(['leafA','leafB','herb'])
     for i in range(13): a=U(0,tau); q=U(.05,.13); l=U(.25,.45); tube(R.choice([m,m,'herb']),[(x,y,z-.2),(x+cos(a)*q*.4,y+sin(a)*q*.4,z-.2-l*.5),(x+cos(a)*q,y+sin(a)*q,z-.2-l)],lambda t:.006+.016*sin(t*pi*.9),5,k=3); 
     for i in range(4): a=U(0,tau); ball(R.choice(['shroom','glowpink','gold']),(x+cos(a)*.1,y+sin(a)*.1,z-.6-U(0,.08)),.028,8)
     band('cloth1',.02,.032,.04,(x,y,z-.21),n=10)
-cable((-1.95,-1.45,3.1),(.1,-1.45,3.2),.35); cable((-.2,-1.5,3.2),(1.95,-1.45,3.1),.25,'cable2',.02); cable((-1.95,1.5,3.1),(-.1,1.5,3.2),.22,'cable2'); cable((-1.6,-1.4,3.2),(-1.65,1.6,3.2),.3,'cable1',.018); cable((1.6,-1.4,3.2),(1.6,1.6,3.2),.35,'cable3');
+cable((-1.95,FY-.05,3.1),(.1,FY-.05,3.2),.35); cable((-.2,FY-.09,3.2),(1.95,FY-.06,3.1),.25,'cable2',.02); cable((-1.95,1.5,3.1),(-.1,1.5,3.2),.22,'cable2'); cable((-1.6,FY,3.2),(-1.65,1.6,3.2),.3,'cable1',.018); cable((1.6,FY,3.2),(1.6,1.6,3.2),.35,'cable3');
 tube('cable1',[(-3.03,2.82,1.15),(-3.1,2.83,1.14),(-3.16,2.9,1.06),(-3.2,3.02,1.05),(-3.21,3.08,1.14),(-3.21,3.1,1.24)],.015,8)
 box('brass',(-3.21,Y1-.03,1.3),(.15,.06,.19)); cyl('iron',(-3.21,3.1,1.26),.026,.06,n=14); ball('glowcyan',(-3.21,3.135,1.35),.017,10)
-banner('bannerA',2.62,1.42,3.02,.75,1.15,-.05); banner('bannerB',-2.75,1.42,3.0,.62,.95,.1); banner('bannerC',1.45,-1.52,3.1,.5,.62) if 0 else None
+
+rail=lambda x:1.7+1.33*math.sqrt(1-((x-1.95)/1.37)**2)                        # height of the back arches' rail
+def knot(x,y=1.6): z=rail(abs(x))-.025; tube('cord2',[(x,y-.112,z+.04),(x,y+.112,z+.04),(x,y+.112,z-.04),(x,y-.112,z-.04)],.011,6,k=3,closed=True); ball('cord2',(x,y-.12,z-.05),.02,10); return (x,y-.12,z-.05)
+bx,by,bz=2.5,1.47,2.44                         # the many-armed one: a rope from each end of its pole to the rail
+for d in(-.33,.33): tube('cord2',[knot(bx+d),(bx+d,by,bz+.02)],.009,6,k=1); ring('cord2',.02,.008,(bx+d,by,bz),(0,H90,0),n=12,m=6)
+banner('bannerA',bx,by,bz,.62,.93)
+bx,bz=-2.62,2.56; p=knot(bx)                   # the wheel: one loop of rope over a single knot, as a picture hangs
+for d in(-.27,.27): tube('cord2',[p,(bx+d,by,bz+.02)],.009,6,k=1); ring('cord2',.02,.008,(bx+d,by,bz),(0,H90,0),n=12,m=6)
+banner('bannerB',bx,by,bz,.56,.86,0,.2)
 # wall instruments
 def sun(x,z,r,wall='B',y=0):
     c,rot=((x,Y1-.08,z),(H90,0,0)) if wall=='B' else ((-W+.06,y,z),(H90,0,H90)) if wall=='L' else ((W-.06,y,z),(H90,0,-H90))
@@ -296,9 +326,9 @@ def sun(x,z,r,wall='B',y=0):
 sun(-2.5,2.52,.2) ; sun(0,2.42,.24,'L',-2.1) ; sun(0,1.55,.3,'L',-3.0); sun(0,2.42,.2,'R',-.6) ; sun(0,2.45,.16,'L',2.4)
 # ---- more of everything: pennants, vines, pipes, hanging gardens, charts
 pennants((-3.3,-.6,2.85),(0,.1,4.0),.3,13); pennants((3.3,-.9,2.85),(0,.1,4.0),.3,13); pennants((-1.9,1.48,3.12),(1.9,1.48,3.12),.17,17); pennants((-3.4,2.9,2.75),(-1.2,3.0,3.45),.12,9); pennants((3.4,2.9,2.75),(1.2,3.0,3.45),.12,9)
-vine([(-2.1,-1.53,3.04),(-1.6,-1.53,3.28),(-.9,-1.53,3.04),(-.2,-1.54,3.28),(.7,-1.53,3.06),(1.5,-1.54,3.28),(2.1,-1.53,3.04)],80); vine([(0,-1.5,3.4),(.1,-1.5,3.8),(-.1,-1.48,4.2)],18)
+vine([(-2.1,FY-.13,3.04),(-1.6,FY-.13,3.28),(-.9,FY-.13,3.04),(-.2,FY-.14,3.28),(.7,FY-.13,3.06),(1.5,FY-.14,3.28),(2.1,FY-.13,3.04)],80); vine([(0,FY-.1,3.4),(.1,FY-.1,3.8),(-.1,FY-.08,4.2)],18)
 vine([(3.35,3.05,2.6),(2.2,3.05,3.1),(1.2,3.05,3.62),(.35,3.02,3.72),(-.6,3.05,3.55),(-1.5,3.05,3.1),(-1.75,3.05,2.6)],80,'leafA'); vine([(-3.4,1.2,2.2),(-3.4,.4,2.3),(-3.4,-.5,2.22),(-3.42,-1.2,2.22)],34); vine([(3.4,1.7,2.62),(3.4,.7,2.7),(3.42,-.5,2.62),(3.4,-1.8,2.7),(3.42,-3,2.6)],60)
-for x,y,z,k in((-.55,.2,2.75,0),(2.15,-1.9,2.55,1),(-2.75,-.2,2.42,2),(.95,.5,3.0,1)):     # hanging gardens
+for x,y,z,k in((-.55,.2,2.75,0),(2.15,-2.2,2.55,1),(-2.75,-.2,2.42,2),(.95,.5,3.0,1)):     # hanging gardens
     tube('cord',[(x,y,z+.3),(x,y,4.3)],.007,4,k=1); lathe(['glassB','potC','glassC'][k],[(0,-.14),(.09,-.12),(.15,-.03),(.15,.04),(.12,.09),(.1,.09)],(x,y,z),n=20); band('brass',.14,.165,.025,(x,y,z+.02),n=20)
     for i in range(3): a=i*tau/3; tube('cord',[(x+cos(a)*.15,y+sin(a)*.15,z+.02),(x,y,z+.3)],.005,4,k=1)
     frond(x,y,z+.06,8,.34,'leafB' if k else 'leafA',1.2)
@@ -307,44 +337,58 @@ for x,y,z,k in((-.55,.2,2.75,0),(2.15,-1.9,2.55,1),(-2.75,-.2,2.42,2),(.95,.5,3.
 PX=W-.22
 for i,(m,r) in enumerate((('copper',.045),('metal2',.032),('brass',.025))):
     z=1.25-.13*i; y0,y1=-.78+.13*i,1.0+.13*i; tube(m,elbows([(PX,y0,.02),(PX,y0,z),(PX,y1,z),(PX,y1,2.86)],[.36-.13*i,.1+.13*i]),r,12,k=1)
-    for zz in(.035,2.72): band('iron',r*.9,r+.022,.05,(PX,(y0 if zz<1 else y1),zz),n=18)
+    band('iron',r*.9,r+.022,.05,(PX,y0,.035),n=18); band('iron',r*.9,r+.02,.06,(PX,y1,2.74),n=18)
     for y in(.72,.1,-.36): band('iron',r*.9,r+.014,.05,(PX,y,z),(H90,0,0),n=16)
+box('metal',(PX-.01,1.13,2.785),(.26,.46,.035),(0,math.atan(.5),0)); [ball('brass',(PX-.01+dx,1.13+dy,2.765-dx*.5),.014,8) for dx in(-.1,.1) for dy in(-.2,.2)]   # roof flange
 for y in(.72,.1,-.36): box('iron',(W-.08,y,1.12),(.2,.05,.4)); [ball('brass',(W-.185,y,z),.013,8) for z in(1.185,1.055)]
 for y,z,r in((.42,1.25,.1),(-.13,1.12,.075)):
     with at((PX-.1,y,z),(0,-H90,0)): ring('cloth1',r*.9,.012,n=24,m=8); [box('cloth1',(0,0,0),(r*1.7,.015,.015),(0,0,i*pi/3)) for i in range(3)]; cyl('iron',(0,0,-.04),.015,.1); ball('brass',(0,0,.005),.02,8)
 for y,z,w,h,rz in((.25,2.0,.5,.36,.04),(.7,1.78,.34,.46,-.06),(-.45,1.75,.36,.27,.05)):                     # pinned star charts
     sheet('map',lambda u,v:(W-.075-.03*abs(2*u-1)**3*(v<.5),y+(u-.5)*-w+(v-.5)*rz*w,z+(v-.5)*h+(u-.5)*rz*h),8,2); ball('cloth1',(W-.09,y,z+h*.46),.016,8)
-lantern(-.45,-1.3,2.86,3.2,'glowpink',.6); lantern(2.35,-1.4,2.6,2.96,'glowwarm',.75); lantern(.0,.9,3.1,4.3,'glowwarm',1.1)
+lantern(-.45,FY,2.8,3.1,'glowpink',.6); lantern(2.35,FY,2.58,2.94,'glowwarm',.75); lantern(.0,.9,3.1,4.3,'glowwarm',1.1)
 for i in range(9): x=-.5+i*.2; l=.12+.1*(i%3); tube('cord',[(x,3.02,3.62),(x,3.02,3.6-l)],.004,4,k=1) if 0 else None
-pot(-3.2,2.15,0,1.0,'potC'); frond(-3.2,2.15,.33,9,.55,'leafB'); scroll((-.75,-.95,.05),.4,(H90,0,.8)); scroll((1.9,.9,.05),.36,(H90,0,-.5))
+pot(-3.2,2.15,0,1.1,'potC',WIDE); frond(-3.2,2.15,.25,9,.55,'leafB'); scroll((-.75,-.95,.05),.4,(H90,0,.8)); scroll((1.9,.9,.05),.36,(H90,0,-.5))
 for m,x,y,rz in(('bookA',-.6,.35,.3),('bookC',-.63,.33,.7),('bookE',-.6,.36,.1)): box(m,(x,y,.05+.05*('ACE'.index(m[-1]))),(.3,.22,.045),(0,0,rz)); box('paper',(x+.004,y-.004,.05+.05*('ACE'.index(m[-1]))),(.303,.205,.03),(0,0,rz))
 # ---- cat tree by the window, with its tenant
 R.seed(5)
-def rope(x,y,z0,z1,r=.05):                     # a post wound with rope
-    n=round((z1-z0)/.034); P=[(r,z0)]
-    for i in range(n): a=z0+(z1-z0)*i/n; h=(z1-z0)/n; P+=[(r+.011,a+h*.3),(r+.011,a+h*.7),(r,a+h)]
-    lathe('rope',P,(x,y,0),n=18,sharp=50)
-def perch(x,y,z,r,m):                          # a round board with a padded rim
-    lathe('wood',[(0,z-.04),(r,z-.04),(r,z),(0,z)],(x,y,0),n=32); lathe(m,[(r*.86,z),(r*.8,z+.012),(0,z+.012)],(x,y,0),n=28); ring(m,r*.93,.032,(x,y,z+.012),n=32,m=8)
 def cat(c,rz,s=1):                             # sitting, facing -y
     k=dict(pid=.37,tint=.5)
     with at(c,(0,0,rz),s):
         ball('cat',(0,.055,.1),.112,22,(1,1.08,.95),**k); limb('cat',(0,.04,.1),(0,-.025,.29),.098,.062,20,**k); ball('cat2',(0,-.052,.2),.052,16,(.95,.7,1.5),pid=.6,tint=.5)
         for a in(-1,1): limb('cat',(a*.034,-.045,.18),(a*.036,-.085,.015),.026,.02,12,**k); ball('cat2',(a*.037,-.1,.016),.024,12,(1,1.35,.75)); ball('cat',(a*.088,.02,.06),.062,16,(.7,1.15,1.05),pid=.39,tint=.5); ball('cat2',(a*.094,-.052,.017),.025,12,(1,1.4,.7))
         tube('cat',[(.03,.15,.05),(.13,.17,.03),(.2,.1,.03),(.235,.0,-.04),(.23,-.04,-.16),(.2,-.06,-.25),(.225,-.07,-.31)],lambda t:.026-.006*t,10,pid=.41,tint=.5); ball('cat2',(.228,-.071,-.315),.026,12)
-        with at((0,-.05,.335),(.06,0,.22)):
-            ball('cat',(0,0,0),.08,24,(1.12,.95,.9),**k); ball('cat2',(0,-.062,-.022),.036,14,(1.25,.75,.8),pid=.6,tint=.5); ball('shroom',(0,-.092,-.008),.009,8)
-            for a in(-1,1):
-                emit('cat',[(a*.022,-.012,.062),(a*.084,-.004,.034),(a*.05,.03,.05),(a*.068,-.006,.128)],[(0,1,3),(1,2,3),(2,0,3),(0,2,1)] if a>0 else [(1,0,3),(2,1,3),(0,2,3),(0,1,2)],[[(0,0),(1,0),(0,1)]]*4,pid=.43,tint=.5)
-                ball('glowcyan',(a*.034,-.068,.016),.0165,12,(1,.55,1.15)); ball('dark',(a*.033,-.0775,.016),.0065,8,(.6,.5,1.9))
-            for i in(-1,0,1): box('cat2',(i*.02,-.045,.062),(.009,.05,.012),(.75,0,0))
-with at((-1.12,2.52,0),(0,0,.12)):
-    lathe('wood2',[(0,0),(.33,0),(.33,.05),(0,.05)],n=36); lathe('flagD',[(.29,.05),(.28,.064),(0,.064)],n=32); rope(-.14,.05,.05,1.2); rope(.14,.02,.05,.5)
-    perch(-.27,-.05,.36,.135,'flagE')
-    lathe('wood',[(0,.5),(.24,.5),(.24,.54),(0,.54)],(.13,0,0),n=32); lathe('potB',[(.185,.54),(.2,.6),(.2,.76),(.185,.8)],(.13,0,0),n=32); lathe('cloth1',[(.235,.785),(.23,.81),(.12,.91),(.035,1.0),(0,1.0)],(.13,0,0),n=32,sharp=50); ball('gold',(.13,0,1.02),.03,12)
-    with at((.13,-.19,.665),(H90,0,0)): band('brass',.082,.108,.06,n=28); lathe('dark',[(.085,.012),(0,.012)],n=24)
-    perch(-.14,.05,1.24,.2,'flagB'); tube('cord',[(.31,-.1,.5),(.315,-.1,.33)],.006,5,k=1); ball('shroom',(.315,-.1,.3),.036,14)
-    cat((-.14,.05,1.252),.12,1.2)
+        cathead((0,-.05,.335),(.06,0,.22),'cat',k)
+def cathead(c,rot,m,k):
+    with at(c,rot):
+        ball(m,(0,0,0),.08,24,(1.12,.95,.9),**k); ball('cat2',(0,-.062,-.022),.036,14,(1.25,.75,.8),pid=.6,tint=.5); ball('shroom',(0,-.092,-.008),.009,8)
+        for a in(-1,1):
+            emit(m,[(a*.022,-.012,.062),(a*.084,-.004,.034),(a*.05,.03,.05),(a*.068,-.006,.128)],[(0,1,3),(1,2,3),(2,0,3),(0,2,1)] if a>0 else [(1,0,3),(2,1,3),(0,2,3),(0,1,2)],[[(0,0),(1,0),(0,1)]]*4,pid=.43,tint=.5)
+            ball('glowcyan' if m=='cat' else 'glowwarm',(a*.034,-.068,.016),.0165,12,(1,.55,1.15)); ball('dark',(a*.033,-.0775,.016),.0065,8,(.6,.5,1.9))
+        if m=='cat': [box('cat2',(i*.02,-.045,.062),(.009,.05,.012),(.75,0,0)) for i in(-1,0,1)]
+def loaf(c,rz,s=1):                            # the other cat: lying down, paws tucked in
+    k=dict(pid=.52,tint=.5)
+    with at(c,(0,0,rz),s):
+        ball('cat3',(.03,.02,.075),.12,24,(1.3,.85,.68),**k); ball('cat3',(.12,.03,.07),.085,18,(1,1,.85),**k); ball('cat3',(-.09,-.02,.08),.075,18,(1,.95,1),**k); ball('cat2',(-.115,-.07,.07),.04,14,(1,.7,1.1),pid=.6,tint=.5)
+        tube('cat3',[(.19,.05,.05),(.235,-.02,.03),(.215,-.12,.028),(.165,-.205,.0),(.145,-.235,-.07),(.16,-.235,-.15)],lambda t:.026-.008*t,10,pid=.55,tint=.5)
+        cathead((-.115,-.055,.165),(.05,0,-.1),'cat3',k)
+def limbwood(P,r0,r1,n=20,k=8,flare=0,**kw):   # driftwood: ridged, twisting, never quite round
+    q=R.random()*50; tube('drift',P,lambda t:r0+(r1-r0)*t+flare*math.exp(-t*9),n,k,af=lambda a,L:1+.13*sin(a*3+L*6+q)+.1*sin(a*5-L*9+q)+.2*noise.noise(V((cos(a)*1.3+q,sin(a)*1.3,L*6))),pid=.64,tint=.5,**kw)
+def slab(x,y,z,r,m=None):                      # a slice of trunk, and perhaps a cushion
+    q=R.random()*9; f=lambda a,_:1+.05*sin(2*a+q)+.035*sin(3*a+q*2)+.015*sin(7*a)
+    lathe('wood2',[(r*.97,z-.04),(r,z-.02),(r*.98,z)],(x,y,0),n=40,rf=f); lathe('drift',[(0,z-.04),(r*.97,z-.04)],(x,y,0),n=40,rf=f); lathe('cutwood',[(r*.98,z),(0,z)],(x,y,0),n=40,rf=f)
+    for g in(.72,.45): ring('fringe',r*g,.003,(x,y,z),n=36,m=5,rf=lambda a:f(a,0)) if not m else None
+    if m: lathe(m,[(r*.66,z),(r*.84,z+.018),(r*.86,z+.045),(r*.76,z+.066),(r*.6,z+.056),(r*.45,z+.04),(0,z+.036)],(x,y,0),n=64,sharp=99,rf=lambda a,_:(1+.03*sin(a*16)+.02*sin(a*5+q))*f(a,0))
+with at((-1.16,2.56,0)):
+    limbwood([(.06,.0,-.02),(.03,.0,.2),(.075,.0,.46),(.03,.02,.76),(-.07,.02,1.05),(-.17,.0,1.35)],.105,.05,24,flare=.07)
+    limbwood([(-.07,.01,1.04),(-.2,-.02,1.17),(-.32,-.03,1.345)],.045,.028)                              # fork under the top
+    limbwood([(-.02,-.02,.04),(-.12,-.05,.3),(-.2,-.05,.46),(-.29,-.06,.625)],.08,.048)                  # second stem
+    limbwood([(.04,.01,.66),(.14,-.02,.78),(.26,-.04,.835),(.36,-.05,.9)],.06,.034); limbwood([(.05,-.02,.26),(.15,-.07,.36),(.27,-.1,.395),(.33,-.1,.45)],.055,.03)
+    for a,l in((.2,.36),(1.3,.28),(2.5,.3),(3.5,.34),(4.5,.3),(5.5,.33)):                                  # roots
+        c,d=cos(a),sin(a); limbwood([(.05+c*.03,d*.03,.24),(.05+c*.12,d*.12,.09),(.05+c*.22,d*.22,.035),(.05+c*l+d*.05,d*l-c*.05,.008)],.07,.02,14)
+    limbwood([(-.05,-.1,.1),(-.1,-.17,.2),(-.13,-.2,.28)],.042,.036,14); e=V((-.03,-.03,.08)).normalized(); lathe('cutwood',[(.036,0),(0,0)],V((-.13,-.2,.28))+e*.003,e.to_track_quat('Z','Y').to_euler(),n=16)   # a sawn-off branch
+    for x,y,z,q in((.1,-.075,.5,.035),(-.015,-.065,.82,.03),(.02,-.1,.33,.032)): ball('drift',(x,y+.02,z),q*1.5,18,(.85,.75,1.35),pid=.64,tint=.5); ball('wood2',(x,y-.012,z),q*.62,12,(.6,.5,1.25),(0,.3,0))        # knots, each with a hollow
+    slab(-.22,0,1.385,.25,'flagB'); slab(-.31,-.06,.665,.18,'flagE'); slab(.36,-.05,.93,.215,'flagD'); slab(.36,-.1,.48,.17); lathe('potC',[(0,0),(.03,0),(.048,.03),(.052,.045),(.044,.045),(.03,.02),(0,.02)],(.4,-.12,.48),n=18)
+    cat((-.22,.0,1.425),.12,1.15); loaf((.35,-.05,.968),.1,1.0)
 # ---------------------------------------------------------------- outside: alien forest
 R.seed(7)
 outside(WC)

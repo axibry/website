@@ -13,7 +13,7 @@ renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(50,1,.1,200), hex=h=>{ const c=new THREE.Color(h); return new THREE.Vector3(c.r,c.g,c.b); };
 // Blender is z-up: (x,y,z) there is (x,z,-y) here
 const P=(x,y,z)=>new THREE.Vector3(x,z,-y);
-const LIGHTS=[[P(2.0,-.3,.75),[1.35,.62,.2],1.5],[P(-1.35,-1.35,2.35),[1.25,.85,.4],1.5],[P(-3.5,-.1,1.6),[1.0,.5,.55],1.0],[P(.35,2.3,2.0),[.75,1.15,.95],1.5],[P(-2.6,2.3,1.5),[.5,1.0,.9],.75]];
+const LIGHTS=[[P(2.0,-.3,.75),[1.35,.62,.2],1.5],[P(-1.35,-1.63,2.35),[1.25,.85,.4],1.5],[P(-3.5,-.1,1.6),[1.0,.5,.55],1.0],[P(.35,2.3,2.0),[.75,1.15,.95],1.5],[P(-2.6,2.3,1.5),[.5,1.0,.9],.75]];
 const sunDir=P(1.5,12,6.5).normalize(), sunCam=new THREE.OrthographicCamera(-5,5,5,-5,1,30); sunCam.position.copy(sunDir).multiplyScalar(14); sunCam.lookAt(0,0,0); sunCam.updateMatrixWorld();
 const shadowRT=new THREE.WebGLRenderTarget(2048,2048,{depthTexture:new THREE.DepthTexture(2048,2048)}); shadowRT.depthTexture.compareFunction=THREE.LessEqualCompare; shadowRT.depthTexture.minFilter=shadowRT.depthTexture.magFilter=THREE.LinearFilter;
 const shared={ time:{value:0}, px:{value:1}, sunDir:{value:sunDir}, LP:{value:LIGHTS.map(l=>l[0])}, LC:{value:LIGHTS.map(l=>new THREE.Vector3(...l[1]))}, LR:{value:LIGHTS.map(l=>l[2])},
