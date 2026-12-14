@@ -9,7 +9,7 @@ export function makeUI({go,hover}){
   function route(){ const k=location.hash.slice(1), name=links[k]?k:"home", was=at; at=name; go(name);
     for(const n in links) n===name?links[n].setAttribute("aria-current","true"):links[n].removeAttribute("aria-current");
     const open=name!=="home"; panel.classList.toggle("open",open); panel.inert=!open; document.title=open?`${links[name].textContent.trim()} · ${title}`:title;
-    if(open){ panel.setAttribute("aria-label",links[name].textContent.trim()); if(was!==name){ fill(); panel.scrollTop=0; panel.focus({preventScroll:true}); } } else if(links[was]) links[was].focus({preventScroll:true,focusVisible:false}); }
+    if(open){ panel.dataset.station=name; panel.setAttribute("aria-label",links[name].textContent.trim()); if(was!==name){ fill(); panel.scrollTop=0; panel.focus({preventScroll:true}); } } else if(links[was]) links[was].focus({preventScroll:true,focusVisible:false}); }
   const open=name=>{ const h=name==="home"?"":"#"+name; if(h===location.hash) return; history.pushState(null,"",location.pathname+location.search+h); route(); };
   addEventListener("hashchange",route); addEventListener("popstate",route); addEventListener("keydown",e=>{ if(e.key==="Escape") open("home"); });
   // links to "#" go home without leaving a bare # in the address
