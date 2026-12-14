@@ -1,7 +1,7 @@
 // name: [base colour, pattern, options (gleam: how much it glows at night)].  Patterns: 0 plain 1 wood 2 plaster 3 stone 4 texture 5 metal 6 glow 7 foliage 8 cloth 9 glass 10 fire
 export const MATS={
- floor:["#e08a3c",1,{jit:.5}], roof:["#d0633c",1,{jit:.45}], beam:["#b54a3c",1], wood:["#d9772f",1], wood2:["#a8483a",1], trim:["#8c3350",1], cutwood:["#f6cf86",0], dark:["#2a1230",0],
- plaster:["#ffa877",2,{two:1}], stone:["#a592d6",3,{jit:.8}], slate:["#7d7ab8",3], frieze:["#fff",4], glyph:["#fff",4,{gleam:1}],
+ floor:["#d48648",1,{jit:.5}], roof:["#b85c42",1,{jit:.45}], beam:["#9c433b",1], wood:["#d9772f",1], wood2:["#a8483a",1], trim:["#8c3350",1], cutwood:["#f6cf86",0], dark:["#2a1230",0],
+ plaster:["#eda47e",2,{two:1}], stone:["#9383ba",3,{jit:.8}], slate:["#6e6c9e",3], frieze:["#fff",4], glyph:["#fff",4,{gleam:1}],
  metal:["#36a5b5",5], metal2:["#6a6fc4",5], brass:["#f5b83a",5], gold:["#ffc94a",5], copper:["#e8683c",5], iron:["#4a3f78",5], stove:["#d93c50",5], botBody:["#fff",4], apron:["#fff",4], enamel:["#f3e6cf",5], enamel2:["#35b3a6",5], visor:["#ff9a2e",9],
  glassA:["#e94f86",9], glassB:["#36c6b8",9], glassC:["#8f5be0",9], glassD:["#ffae36",9], cork:["#c98a52",0], cat:["#f2913a",0,{jit:.05}], cat2:["#ec9346",0], cat3:["#fcf4e6",0,{jit:.03}], catEye:["#f5aa2a",0,{jit:.02}], catNose:["#d8746a",0], earInner:["#f2bfa6",0,{jit:.03}], tabbyHead:["#fff",4], tabbyBody:["#fff",4], tabbyTail:["#fff",4], calico:["#fff",4], calicoHead:["#fff",4], tortie:["#fff",4], drift:["#e9a052",1,{jit:.1}], cord2:["#f0d596",0,{lw:.6}], sash:["#fff",4,{two:1}], crystal:["#8ff0e6",9,{jit:.7,gleam:.8}], crystal2:["#f78ad0",9,{jit:.7,gleam:.8}],
  potA:["#e0563a",8], potB:["#2f86b5",8], potC:["#f2a73b",8], bookA:["#c9304a",0], bookB:["#1f8f92",0], bookC:["#f0a030",0], bookD:["#6a3aa0",0], bookE:["#3f9a5c",0], paper:["#fbe9c0",0], map:["#fff",4,{two:1}], map2:["#fff",4,{two:1}], map3:["#fff",4,{two:1}], label:["#fff",4], tea:["#9ad04a",0],

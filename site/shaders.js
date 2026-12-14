@@ -117,12 +117,12 @@ void main(){
 #else
  float ao=vC.b; float sun=step(.5,shadow())*step(.05,dot(N,sunDir));
  float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d=length(L); L/=d; float k=clamp(dot(N,L)*.75+.35,0.,1.)/(1.+d*d/(LR[i]*LR[i])); I+=k*dot(LC[i],vec3(.4)); warm+=LC[i]*k; }
- I=I*(.45+.55*ao)+.14*N.y+.08; float edge=(fbm(p*5.)-.5)*.07; I+=edge; float dark=smoothstep(.27,.15,I);
+ I=I*(.36+.64*ao)+.14*N.y+.04; float edge=(fbm(p*5.)-.5)*.07; I+=edge; float dark=smoothstep(.27,.15,I);
  float t1=.25,t2=.47,t3=.92; vec3 tn=normalize(warm+.35); tn/=max(tn.r,max(tn.g,tn.b));
  // four flat tones: violet shadow, plum half-tone, local colour, lamp-lit
- vec3 s0=c*vec3(.46,.33,.62)+vec3(.05,.02,.12), s1=c*vec3(.8,.62,.8)+vec3(.025,.0,.06), s2=c, s3=c*mix(vec3(1.),tn,.5)*1.12+vec3(.07,.035,0.);
+ vec3 s0=c*vec3(.4,.28,.58)+vec3(.045,.018,.11), s1=c*vec3(.75,.57,.77)+vec3(.02,.0,.055), s2=c, s3=c*mix(vec3(1.),tn,.5)*1.12+vec3(.07,.035,0.);
  lit=I<t1?s0:I<t2?s1:I<t3?s2:s3;
- if(sun>.5) lit=min(c*vec3(1.28,1.2,.88)+vec3(.17,.15,.04),1.);
+ if(sun>.5){ vec3 hi=c*vec3(1.22,1.15,.88)+vec3(.12,.10,.02); lit=hi/(1.+max(vec3(0.),hi-.82)*.75); }
  vec3 nightLit=vec3(0.);
  if(night>0.){ float In; vec3 nl=nightTone(c,N,Vd,ao,sun,edge,In); dark=mix(dark,smoothstep(.22,.1,In),night); nightLit=nl; }
 #if KIND!=9
@@ -142,11 +142,11 @@ void main(){
  float dist=-vV.z; float lw=lineW;
 #if OUTSIDE==1
  // stepped aerial perspective, teal, then rose, against the gold sky
- float af=clamp((dist-8.)/23.,0.,1.); af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
+ float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
 #if KIND!=6
- lit=mix(lit,air,af*.66);
+ lit=mix(lit,air,af*.72);
 #endif
- ink*=1.-af; lw=1.-af*.85;
+ ink*=max(0.,1.-af*1.1); lw=max(.08,1.-af*.92);
 #endif
  vec3 inkc=outside>.5?mix(vec3(.1,.16,.34),vec3(.02,.03,.12),night):mix(vec3(.13,.055,.17),vec3(.06,.02,.11),night);
  float hot=all(greaterThan(vP,hotA))&&all(lessThan(vP,hotB))?hotK:0.; lit=mix(lit,lit*1.1+vec3(.09,.07,.03),hot); // a station being pointed at
