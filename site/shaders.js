@@ -65,13 +65,13 @@ void main(){
  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 Vd=normalize(cameraPosition-vP); vec3 c=base; float ink=0.,id=vC.r,w=px;
  c=mix(c,hue(c,(vC.g-.5)*.5)*(.82+.36*vC.g),jit);
 #if IS_SKY==1
- vec3 lit=c;
+ vec3 lit=vec3(0.);
  float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); }
- lit=mix(c,vec3(1.,.83,.6),.12); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62);
+ if(night<1.){ lit=mix(c,vec3(1.,.83,.6),.12); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); }
  if(night>0.){ vec3 nl; // the moon is full; the planet is a dim thing behind it
   if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96); }
   else { nl=c*vec3(.42,.36,.66)+vec3(.05,.05,.16); if(d<.12) nl=mix(nl,vec3(.1,.08,.26),.7); }
-  lit=mix(lit,nl,night); }
+  lit=night<1.?mix(lit,nl,night):nl; }
  oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,0.); return;
 #else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
@@ -109,34 +109,36 @@ void main(){
 #if KIND==6 || KIND==10
  lit=c*mix(vec3(1.),outside>.5?vec3(.98,.74,.46):vec3(.62,.58,.8),night*max(outside,-gleam));
 #elif OUTSIDE==1
- float d=dot(N,normalize(vec3(.35,.8,-.25))); float b=fbm(p*1.1+3.); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82);
+ float b=fbm(p*1.1+3.);
+ if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
  if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5; vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
   vec3 G=${GATE}-vP; float g=length(G); g=clamp(dot(N,G/g)*.6+.4,0.,1.)/(1.+g*g/14.)+(b-.5)*.1; if(g>.12) nl=mix(nl,c*vec3(1.,.74,.42),g>.3?.8:.4); // the gate lights the path
   if(gleam>0.) nl=c*(m>.6?1.12:.86)+.05; // mushrooms make their own light
-  lit=mix(lit,nl,night); }
+  lit=night<1.?mix(lit,nl,night):nl; }
 #else
  float ao=vC.b; float sun=step(.5,shadow())*step(.05,dot(N,sunDir));
- float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d=length(L); L/=d; float k=clamp(dot(N,L)*.75+.35,0.,1.)/(1.+d*d/(LR[i]*LR[i])); I+=k*dot(LC[i],vec3(.4)); warm+=LC[i]*k; }
- I=I*(.45+.55*ao)+.14*N.y+.08; float edge=(fbm(p*5.)-.5)*.07; I+=edge; float dark=smoothstep(.27,.15,I);
- float t1=.25,t2=.47,t3=.92; vec3 tn=normalize(warm+.35); tn/=max(tn.r,max(tn.g,tn.b));
- // four flat tones: violet shadow, plum half-tone, local colour, lamp-lit
- vec3 s0=c*vec3(.46,.33,.62)+vec3(.05,.02,.12), s1=c*vec3(.8,.62,.8)+vec3(.025,.0,.06), s2=c, s3=c*mix(vec3(1.),tn,.5)*1.12+vec3(.07,.035,0.);
- lit=I<t1?s0:I<t2?s1:I<t3?s2:s3;
- if(sun>.5) lit=min(c*vec3(1.28,1.2,.88)+vec3(.17,.15,.04),1.);
- vec3 nightLit=vec3(0.);
- if(night>0.){ float In; vec3 nl=nightTone(c,N,Vd,ao,sun,edge,In); dark=mix(dark,smoothstep(.22,.1,In),night); nightLit=nl; }
+ float edge=(fbm(p*5.)-.5)*.07; float dark=0.;
+ if(night<1.){
+  float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d=length(L); L/=d; float k=clamp(dot(N,L)*.75+.35,0.,1.)/(1.+d*d/(LR[i]*LR[i])); I+=k*dot(LC[i],vec3(.4)); warm+=LC[i]*k; }
+  I=I*(.45+.55*ao)+.14*N.y+.08; I+=edge; dark=smoothstep(.27,.15,I);
+  float t1=.25,t2=.47,t3=.92; vec3 tn=normalize(warm+.35); tn/=max(tn.r,max(tn.g,tn.b));
+  // four flat tones: violet shadow, plum half-tone, local colour, lamp-lit
+  vec3 s0=c*vec3(.46,.33,.62)+vec3(.05,.02,.12), s1=c*vec3(.8,.62,.8)+vec3(.025,.0,.06), s2=c, s3=c*mix(vec3(1.),tn,.5)*1.12+vec3(.07,.035,0.);
+  lit=I<t1?s0:I<t2?s1:I<t3?s2:s3;
+  if(sun>.5) lit=min(c*vec3(1.28,1.2,.88)+vec3(.17,.15,.04),1.);
+#if KIND==5
+  vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.))); float s2_=dot(H,normalize(LP[0]-vP));
+  if(sp>.9) lit=mix(lit,vec3(.82,1.,.93),.75); else if(s2_>.86) lit=mix(lit,vec3(1.,.86,.5),.75); else if(sp<-.25&&sp>-.5) lit*=vec3(.75,.68,.9);
+#elif KIND==9
+  vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.)));
+  float f=dot(N,Vd); lit=mix(c*.8,c*1.15+.08,step(.5,f)); if(N.y<-.1) lit=c*vec3(.7,.55,.85); if(sp>.8) lit=vec3(1.,1.,.95);
+#endif
+ }
+ if(night>0.){ float In; vec3 nl=nightTone(c,N,Vd,ao,sun,edge,In); dark=night<1.?mix(dark,smoothstep(.22,.1,In),night):smoothstep(.22,.1,In); lit=night<1.?mix(lit,nl,night):nl; }
 #if KIND!=9
  // hatching, along the surface, where the shadow is deepest
  if(sun<.5){ float m=dark+smoothstep(.6,.42,ao)*.9; if(m>.05){ vec2 q=p*mat2(.8,-.6,.6,.8); float hs=q.y*34.+vn(q*7.)*1.1; float br=step(.3,vn(vec2(q.x*5.,floor(hs)*2.3))); ink=max(ink,ln(fract(hs)-.5,w*.6*clamp(m,0.,1.))*step(.15,m)*br*fine(vec2(hs),.5)*.75); } }
 #endif
-#if KIND==5
- vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.))); float s2_=dot(H,normalize(LP[0]-vP));
- if(sp>.9) lit=mix(lit,vec3(.82,1.,.93),.75); else if(s2_>.86) lit=mix(lit,vec3(1.,.86,.5),.75); else if(sp<-.25&&sp>-.5) lit*=vec3(.75,.68,.9);
-#elif KIND==9
- vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.)));
- float f=dot(N,Vd); lit=mix(c*.8,c*1.15+.08,step(.5,f)); if(N.y<-.1) lit=c*vec3(.7,.55,.85); if(sp>.8) lit=vec3(1.,1.,.95);
-#endif
- if(night>0.) lit=mix(lit,nightLit,night);
  if(gleam>0.){ float g=kind==4.?smoothstep(.1,.25,c.r-c.b):1.; lit=mix(lit,kind==4.?vec3(1.,.8,.42):c*1.1+.08,g*night*gleam); }
 #endif
  float dist=-vV.z; float lw=lineW;
@@ -176,10 +178,11 @@ ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points
 vec3 stars(vec3 d,float cells,float keep){ vec2 p=vec2(atan(d.x,-d.z),asin(d.y))*cells,i=floor(p),h=h22(i+cells); if(h2(i+3.7)>keep) return vec3(0.); vec2 q=abs(p-i-.25-.5*h); float r=.05+.09*h.x*h.x; r*=.85+.15*sin(time*(1.+h.y*2.)+h.x*40.);
  float s=step(q.x+q.y,r); if(h.x>.82) s=max(s,step(min(q.x,q.y)*7.+max(q.x,q.y),r*2.6)); return s*(h.y>.7?vec3(1.,.82,.6):h.y>.4?vec3(.78,.92,1.):vec3(1.)); }
-void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b));
+void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=vec3(0.);
+ if(night<1.){ c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b)); }
  if(night>0.){ vec3 d=normalize(vP-cameraPosition); vec3 n=mix(vec3(.12,.17,.44),vec3(.07,.07,.26),smoothstep(-.05,.3,b)); n=mix(n,vec3(.035,.03,.14),smoothstep(.25,.8,b));
   float way=fbm(d.xy*7.+3.)-abs(d.y-.16+d.x*.45)*3.2; n+=way>.36?vec3(.11,.08,.16):way>.2?vec3(.05,.04,.1):vec3(0.); // the galaxy
   n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8);
   float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.);
-  c=mix(c,n,night); }
+  c=night<1.?mix(c,n,night):n; }
  oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,1.,0.); }`;
