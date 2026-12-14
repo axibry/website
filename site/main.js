@@ -1,17 +1,35 @@
 // Starts the cabin: loads the room, listens to the pointer, and decides when to draw.
 // stage.js draws, view.js moves the camera, extras.js holds what isn't in the model, ui.js is everything in HTML.
+import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-import { query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, screen, mat, castSun, resize, coarser, paint } from "./stage.js";
+import { P, query, STILL, calm, dark, sorry } from "./common.js";
+import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, resize, coarser, paint } from "./stage.js";
 import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
-const IDLE = 1000 / 30;   // ms between frames when only the steam, fire and orrery move
+const IDLE = 1000 / 30;   // ms between frames when steam, fire, orrery or night stars move
+const SCREEN_MS = 120;    // ms between desk terminal redraws
 const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a frame longer than this many ms is slow
+const SCREEN_POS = P(-2.7, 2.88, 1.15);
+const screenNdc = new THREE.Vector3();
+const LIVE_DAY = new Set(["home", "projects", "lab"]);
+const LIVE_NIGHT = new Set(["home", "projects", "lab", "about", "colophon"]);
+
+function idleMs() {
+  const g = view.goal;
+  if ((shared.night.value > 0 ? LIVE_NIGHT : LIVE_DAY).has(g)) return IDLE;
+  if (g === "writing") return SCREEN_MS;
+  return Infinity;
+}
+
+function screenVisible() {
+  screenNdc.copy(SCREEN_POS).project(cam);
+  return screenNdc.z > -1 && screenNdc.z < 1 && Math.abs(screenNdc.x) < 1.25 && Math.abs(screenNdc.y) < 1.25;
+}
 
 // ---- the pointer
 let awake = true; // something changed: draw at full speed until the view settles
@@ -32,12 +50,12 @@ function point(name) {
 }
 
 let down = null;
-addEventListener("resize", () => { resize(); awake = true; });
-addEventListener("pointermove", e => {
+addEventListener("resize", () => { ui.measure(); resize(); awake = true; });
+canvas.addEventListener("pointermove", e => {
   view.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   awake = true;
+  if (e.pointerType === "mouse") point(view.pick(e));
 });
-canvas.addEventListener("pointermove", e => { if (e.pointerType === "mouse") point(view.pick(e)); });
 canvas.addEventListener("pointerleave", () => point(null));
 canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
 canvas.addEventListener("pointerup", e => {
@@ -82,22 +100,23 @@ function run() {
   renderer.setAnimationLoop(ms => {
     // A slow graphics card gets fewer pixels. Slow frames are counted, not averaged, so that one long gap (a hidden tab,
     // a sleeping laptop) doesn't look like a slow card. The first frames don't count: shaders are still compiling
-    if (drew && ++frames > 60) {
+    if (drew && ++frames > 15) {
       if (ms - previous > SLOW) slow++;
-      if (frames === 120) {
-        if (slow > 30 && coarser()) awake = true;
-        frames = 60;
+      if (frames === 45) {
+        if (slow > 15 && coarser()) awake = true;
+        frames = 15;
         slow = 0;
       }
     }
     previous = ms;
-    drew = awake || (!calm.matches && ms - last > IDLE - 4);
+    const wait = calm.matches ? Infinity : idleMs();
+    drew = awake || (ms - last >= wait - 4);
     if (!drew) return;
     last = ms;
     const t = ms / 1000;
-    if (!calm.matches && t - screenAt > 0.12) {
+    if (!calm.matches && ms - screenAt >= SCREEN_MS - 4 && screenVisible()) {
       screen.draw(t);
-      screenAt = t;
+      screenAt = ms;
     }
     draw(t);
   });
@@ -112,12 +131,17 @@ const progress = e => {
 
 async function start() {
   const draco = new DRACOLoader().setDecoderPath("./vendor/addons/libs/draco/gltf/");
-  const { scene: room } = await new GLTFLoader().setDRACOLoader(draco).loadAsync("./assets/cabin.glb", progress);
+  draco.preload();
+  const loading = new GLTFLoader().setDRACOLoader(draco).loadAsync("./assets/cabin.glb", progress);
+  await new Promise(r => setTimeout(r, 0)); // let network requests flush before painting 34 procedural canvases
+  initTextures();
+  const { scene: room } = await loading;
   draco.dispose();
   room.traverse(o => {
     if (!o.isMesh) return;
     o.material = mat(o.material.name);
     if (o.geometry.attributes._lamp && !query.has("lamps")) shared.baked.value = 1;
+    if (o.material.name.startsWith("o_")) o.renderOrder = o.material.uniforms.sky.value ? 6 : 5;
     if (o.material.name === "o_moon") hangMoon(o);
   });
   scene.add(room);

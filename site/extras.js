@@ -24,7 +24,7 @@ export const sky = new THREE.Mesh(
     uniforms: { night: shared.night, time: shared.time, moonAt: { value: new THREE.Vector3() } },
   }),
 );
-sky.renderOrder = -1;
+sky.renderOrder = 10; // draw last so opaque room geometry rejects >90% of sky pixels via Early-Z
 scene.add(sky);
 
 // ---- the moon: small and pale in the day sky. At night it is larger, and stands where the window has a gap in the trees
@@ -80,6 +80,7 @@ export const steam = new THREE.Mesh(
   plain(new THREE.PlaneGeometry(1, 1, 3, 40)),
   new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
+    defines: { KIND: 6, OUTSIDE: 0, IS_SKY: 0 },
     side: THREE.DoubleSide,
     fragmentShader: frag,
     vertexShader: `in vec4 color; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float time,ht;

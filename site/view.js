@@ -18,34 +18,45 @@ export function makeView(ui) {
   let goal = "home", lit = null, glow = 0;
   const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
   const now = [0, 0, 0, 0, 0, 0, 50, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels
+  const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0];
   const speed = now.map(() => 0);
   const target = new THREE.Vector3(), tag = new THREE.Vector3();
 
   // the part of the window left for the room once the HUD and a station's panel have taken theirs
-  function frame() {
+  function fillFrame(out) {
     const w = innerWidth, h = innerHeight, top = ui.hudHeight();
-    if (goal === "home") return [w / h > 1.5 ? 50 : w / h > 1 ? 56 : 68, 0, -top * 0.35];
+    if (goal === "home") {
+      out[6] = w / h > 1.5 ? 50 : w / h > 1 ? 56 : 68;
+      out[7] = 0;
+      out[8] = -top * 0.35;
+      return;
+    }
     const panel = ui.panelSize(), fw = w - panel.w, fh = h - top - panel.h;
     const half = Math.max(0.4, (0.6 * fh) / fw);
-    return [(2 * Math.atan((half * h) / fh) * 180) / Math.PI, panel.w / 2, (panel.h - top) / 2];
+    out[6] = (2 * Math.atan((half * h) / fh) * 180) / Math.PI;
+    out[7] = panel.w / 2;
+    out[8] = (panel.h - top) / 2;
   }
 
   // a critically damped spring. Returns true while it is still travelling
   function travel(dt, snap) {
     const { eye, at } = places[goal];
+    dest[0] = eye.x; dest[1] = eye.y; dest[2] = eye.z;
+    dest[3] = at.x; dest[4] = at.y; dest[5] = at.z;
+    fillFrame(dest);
     let moving = false;
-    [...eye.toArray(), ...at.toArray(), ...frame()].forEach((to, i) => {
-      const d = now[i] - to, near = i < 6 ? 0.0005 : 0.05; // metres; then degrees and pixels
+    for (let i = 0; i < 9; i++) {
+      const to = dest[i], d = now[i] - to, near = i < 6 ? 0.0005 : 0.05; // metres; then degrees and pixels
       if (snap || calm.matches || (Math.abs(d) < near && Math.abs(speed[i]) < near)) {
         now[i] = to;
         speed[i] = 0;
-        return;
+        continue;
       }
       const decay = Math.exp(-STIFF * dt), q = (speed[i] + STIFF * d) * dt;
       now[i] = to + (d + q) * decay;
       speed[i] = (speed[i] - STIFF * q) * decay;
       moving = true;
-    });
+    }
     return moving;
   }
 

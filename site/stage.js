@@ -29,17 +29,22 @@ const sunCam = new THREE.OrthographicCamera(-5, 5, 5, -5, 1, 30);
 sunCam.position.copy(sunDir).multiplyScalar(14);
 sunCam.lookAt(0, 0, 0);
 sunCam.updateMatrixWorld();
-const shadowRT = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
+const shadowRT = new THREE.WebGLRenderTarget(SHADOW, SHADOW, {
+  format: THREE.RedFormat, // unused colour attachment (only depthTexture is sampled): R8 saves 12.6 MB over RGBA8
+  depthTexture: new THREE.DepthTexture(SHADOW, SHADOW),
+});
 shadowRT.depthTexture.compareFunction = THREE.LessEqualCompare;
 shadowRT.depthTexture.minFilter = shadowRT.depthTexture.magFilter = THREE.LinearFilter;
 
 // The sun never moves: its shadows are drawn once. At night the moon shines from the same place, so they serve for it too. `without`: meshes that cast none
 export function castSun(without) {
   without.forEach(o => (o.visible = false));
-  scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const depthMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+  scene.overrideMaterial = depthMat;
   renderer.setRenderTarget(shadowRT);
   renderer.render(scene, sunCam);
   scene.overrideMaterial = null;
+  depthMat.dispose();
   without.forEach(o => (o.visible = true));
 }
 
@@ -66,10 +71,15 @@ export const shared = {
   hotK: { value: 0 },
 };
 
-export const screen = makeScreen(); // the desk terminal
-const textures = makeTextures();
-textures.screen = screen.t;
-screen.draw(1);
+export let screen = null; // the desk terminal, initialised while cabin.glb downloads
+let textures = null;
+export function initTextures() {
+  if (textures) return;
+  screen = makeScreen();
+  textures = makeTextures();
+  textures.screen = screen.t;
+  screen.draw(1);
+}
 
 const rgb = hex => {
   const c = new THREE.Color(hex);
@@ -82,6 +92,7 @@ export function mat(name) {
   return new THREE.ShaderMaterial({
     name,
     glslVersion: THREE.GLSL3,
+    defines: { KIND: kind, OUTSIDE: o.out ? 1 : 0, IS_SKY: o.sky ? 1 : 0 },
     vertexShader: vert,
     fragmentShader: frag,
     side: o.two || kind === 4 ? THREE.DoubleSide : THREE.FrontSide,
@@ -95,7 +106,7 @@ export function mat(name) {
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
       seed: { value: ++made * 1.37 },
-      tex: { value: textures[name] || null },
+      tex: { value: textures?.[name] || null },
     },
   });
 }
@@ -129,23 +140,29 @@ const inkPass = fullscreen(new THREE.ShaderMaterial({
   uniforms: ink,
 }));
 
-const inked = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+let inked = null;
+const copyUniforms = { t: { value: null } };
 const copyPass = fullscreen(new THREE.ShaderMaterial({
   depthTest: false,
   vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
   fragmentShader: "varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,v); }",
-  uniforms: { t: { value: inked.texture } },
+  uniforms: copyUniforms,
 }));
 
-// Drawn at about twice the screen's pixels, so the ink is smooth
+// Drawn at about twice the screen's pixels, so the ink is smooth, capped at a 4K pixel budget for large screens
+const MAX_PIXELS = 3840 * 2160;
 let supersample = +query.get("ss") || 2;
+let lastK = supersample;
 let targets;
 
 export function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
-  const k = supersample >= 2 ? Math.max(dpr, supersample) : supersample;
+  const raw = supersample >= 2 ? Math.max(dpr, supersample) : supersample;
+  const cap = Math.sqrt(MAX_PIXELS / Math.max(1, w * h));
+  const k = query.has("ss") ? raw : Math.min(raw, Math.max(1, cap));
+  lastK = k;
   const W = Math.round(w * k), H = Math.round(h * k);
 
   targets?.dispose();
@@ -153,7 +170,19 @@ export function resize() {
   const [colour, normal, ids] = targets.textures;
   normal.type = ids.type = THREE.HalfFloatType;
   colour.minFilter = colour.magFilter = THREE.LinearFilter;
-  inked.setSize(W, H);
+
+  // Skip the intermediate inked target & copy pass whenever targets match the canvas's physical pixels (e.g. dpr=2 Retina)
+  if (W !== canvas.width || H !== canvas.height) {
+    if (!inked) {
+      inked = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
+      copyUniforms.t.value = inked.texture;
+    } else {
+      inked.setSize(W, H);
+    }
+  } else if (inked) {
+    inked.dispose();
+    inked = null;
+  }
 
   ink.tC.value = colour;
   ink.tN.value = normal;
@@ -167,8 +196,8 @@ export function resize() {
 
 // For a slow graphics card: fewer pixels. False when there are none left to give up
 export function coarser() {
-  if (supersample <= 1) return false;
-  supersample = Math.max(1, supersample - 0.5);
+  if (supersample <= 1 || lastK <= 1) return false;
+  supersample = Math.max(1, Math.min(supersample, lastK) - 0.5);
   resize();
   return true;
 }
@@ -178,8 +207,13 @@ export function paint() {
   ink.unproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   renderer.setRenderTarget(targets);
   renderer.render(scene, cam);
-  renderer.setRenderTarget(inked);
-  renderer.render(inkPass, flat);
-  renderer.setRenderTarget(null);
-  renderer.render(copyPass, flat);
+  if (inked) {
+    renderer.setRenderTarget(inked);
+    renderer.render(inkPass, flat);
+    renderer.setRenderTarget(null);
+    renderer.render(copyPass, flat);
+  } else {
+    renderer.setRenderTarget(null);
+    renderer.render(inkPass, flat);
+  }
 }

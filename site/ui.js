@@ -15,8 +15,18 @@ export function makeUI({go,hover}){
   // links to "#" go home without leaving a bare # in the address
   document.addEventListener("click",e=>{ const a=e.target.closest?.('a[href="#"]'); if(a&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); open("home"); } });
   for(const k in links){ const a=links[k]; a.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse") hover(k); }); a.addEventListener("pointerleave",()=>hover(null)); a.addEventListener("focus",()=>{ if(a.matches(":focus-visible")) hover(k); }); a.addEventListener("blur",()=>hover(null)); }
-  const ui={ ready, open, hudHeight:()=>hud.offsetHeight,
-    panelSize(){ const side=panel.offsetWidth<innerWidth; return side?{w:panel.offsetWidth,h:0}:{w:0,h:panel.offsetHeight}; },
+  let hudH = 0, labelW = 0;
+  const pSize = { w: 0, h: 0 };
+  function measure() {
+    hudH = hud.offsetHeight;
+    const pw = panel.offsetWidth, side = pw < innerWidth;
+    pSize.w = side ? pw : 0;
+    pSize.h = side ? 0 : panel.offsetHeight;
+  }
+  measure();
+  document.fonts?.ready.then(() => { labelW = 0; measure(); });
+  const ui={ ready, open, measure, hudHeight:()=>hudH,
+    panelSize:()=>pSize,
     mark(k){ for(const n in links) links[n].classList.toggle("hot",n===k); },
-    label(k,x,y,ok=true){ label.classList.toggle("on",!!k&&ok); if(!k) return; if(label.textContent!==links[k].textContent.trim()) label.textContent=links[k].textContent.trim(); const w=label.offsetWidth; x=Math.max(8,Math.min(innerWidth-w-8,x-w/2)); y=Math.max(hud.offsetHeight+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
+    label(k,x,y,ok=true){ label.classList.toggle("on",!!k&&ok); if(!k) return; const txt=links[k].textContent.trim(); if(label.textContent!==txt||!labelW){ label.textContent=txt; labelW=label.offsetWidth; } x=Math.max(8,Math.min(innerWidth-labelW-8,x-labelW/2)); y=Math.max(hudH+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
   queueMicrotask(route); return ui; }

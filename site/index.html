@@ -17,6 +17,10 @@
 <meta name="twitter:description" content="Alexei Bendebury's personal site: a live cel-shaded 3D cabin in an alien forest.">
 <meta name="twitter:image" content="assets/og.jpg">
 <link rel="stylesheet" href="cabin.css">
+<link rel="preload" href="assets/cabin.glb" as="fetch" crossorigin>
+<link rel="preload" href="vendor/addons/libs/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
+<link rel="preload" href="vendor/addons/libs/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
+<link rel="modulepreload" href="vendor/three.module.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
