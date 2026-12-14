@@ -19,8 +19,8 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.);
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
-uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR[${NIGHT_LAMPS}];
+uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR2[5],LW[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
+uniform float night,gleam; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR2[${NIGHT_LAMPS}];
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -38,15 +38,15 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
  vec3 shine=vec3(0.),H=reflect(-Vd,N); float best=.965;
  // the lamps' light is baked into the vertices, with its shadows, by scene/lamplight.py. Without that it is added up here, the same way
  if(baked>.5){
-  for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d2=dot(L,L); if(d2<6.77){ float d=sqrt(d2); if(d<2.6){ L/=d; float s=dot(H,L); if(s>best){ best=s; shine=NC[i]; } } } }
+  for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d2=dot(L,L); if(d2<6.76){ float s=dot(H,L)*inversesqrt(d2); if(s>best){ best=s; shine=NC[i]; } } }
  } else {
-  for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d=length(L); L/=d;
-   float f=1./(1.+d*d/(NR[i]*NR[i])); sum+=NC[i]*clamp(dot(N,L)*.75+.25,0.,1.)*f*f*2.4; // squared, so each lamp keeps to its own pool
-   float s=dot(H,L); if(d<2.6&&s>best){ best=s; shine=NC[i]; } }
+  for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d2=dot(L,L); float invD=inversesqrt(d2);
+   float f=1./(1.+d2*NR2[i]); sum+=NC[i]*clamp(dot(N,L)*invD*.75+.25,0.,1.)*f*f*2.4; // squared, so each lamp keeps to its own pool
+   if(d2<6.76){ float s=dot(H,L)*invD; if(s>best){ best=s; shine=NC[i]; } } }
  }
 #else
- if(baked<.5) for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d=length(L); L/=d;
-  float f=1./(1.+d*d/(NR[i]*NR[i])); sum+=NC[i]*clamp(dot(N,L)*.75+.25,0.,1.)*f*f*2.4; }
+ if(baked<.5) for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d2=dot(L,L); float invD=inversesqrt(d2);
+  float f=1./(1.+d2*NR2[i]); sum+=NC[i]*clamp(dot(N,L)*invD*.75+.25,0.,1.)*f*f*2.4; }
 #endif
  I=dot(sum,vec3(.45,.4,.3))*(.4+.6*ao)+edge;
  vec3 tn=sum+.06; tn/=max(tn.r,max(tn.g,tn.b));
@@ -112,14 +112,14 @@ void main(){
  float b=fbm(p*1.1+3.);
  if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
  if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5; vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
-  vec3 G=${GATE}-vP; float g=length(G); g=clamp(dot(N,G/g)*.6+.4,0.,1.)/(1.+g*g/14.)+(b-.5)*.1; if(g>.12) nl=mix(nl,c*vec3(1.,.74,.42),g>.3?.8:.4); // the gate lights the path
+  vec3 G=${GATE}-vP; float g2=dot(G,G); float g=clamp(dot(N,G)*inversesqrt(g2)*.6+.4,0.,1.)/(1.+g2*(1./14.))+(b-.5)*.1; if(g>.12) nl=mix(nl,c*vec3(1.,.74,.42),g>.3?.8:.4); // the gate lights the path
   if(gleam>0.) nl=c*(m>.6?1.12:.86)+.05; // mushrooms make their own light
   lit=night<1.?mix(lit,nl,night):nl; }
 #else
  float ao=vC.b; float sun=step(.5,shadow())*step(.05,dot(N,sunDir));
  float edge=(fbm(p*5.)-.5)*.07; float dark=0.;
  if(night<1.){
-  float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d=length(L); L/=d; float k=clamp(dot(N,L)*.75+.35,0.,1.)/(1.+d*d/(LR[i]*LR[i])); I+=k*dot(LC[i],vec3(.4)); warm+=LC[i]*k; }
+  float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d2=dot(L,L); float k=clamp(dot(N,L)*inversesqrt(d2)*.75+.35,0.,1.)/(1.+d2*LR2[i]); I+=k*LW[i]; warm+=LC[i]*k; }
   I=I*(.45+.55*ao)+.14*N.y+.08; I+=edge; dark=smoothstep(.27,.15,I);
   float t1=.25,t2=.47,t3=.92; vec3 tn=normalize(warm+.35); tn/=max(tn.r,max(tn.g,tn.b));
   // four flat tones: violet shadow, plum half-tone, local colour, lamp-lit
