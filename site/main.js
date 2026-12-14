@@ -106,7 +106,7 @@ function run() {
 // ---- loading
 const load = document.getElementById("load");
 const progress = e => {
-  const total = e.total || 1.92e6;
+  const total = e.total || 2.4e6;
   load.textContent = `Lighting the stove ${Math.min(99, Math.round((e.loaded / total) * 100))}%`;
 };
 
@@ -117,6 +117,7 @@ async function start() {
   room.traverse(o => {
     if (!o.isMesh) return;
     o.material = mat(o.material.name);
+    if (o.geometry.attributes._lamp && !query.has("lamps")) shared.baked.value = 1;
     if (o.material.name === "o_moon") hangMoon(o);
   });
   scene.add(room);

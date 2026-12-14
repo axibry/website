@@ -49,6 +49,7 @@ export const shared = {
   time: { value: 0 },
   px: { value: 1 },
   sunDir: { value: sunDir },
+  baked: { value: 0 }, // 1 when the model holds the night lamps' light
   night: { value: 0 }, // 0 is day, 1 is night
   LP: { value: DAY.map(l => P(...l[0])) },
   LC: { value: DAY.map(l => new THREE.Vector3(...l[1])) },

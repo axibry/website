@@ -8,16 +8,17 @@ A personal website whose front page is a live 3D room: a cabin in an alien fores
 
 ```
 scene/*.py  --Blender, headless-->  site/assets/cabin.glb  --Three.js-->  the page
-(geometry, baked shadow)            (one mesh per material)      (all colour, pattern, light and ink)
+(geometry, baked shadow and lamplight)  (one mesh per material)      (all colour, pattern, light and ink)
 ```
 
-The `.glb` carries only shapes, UVs and material *names*. Every colour, texture and line is made in the browser, so a palette or pattern change needs no Blender run.
+The `.glb` carries only shapes, UVs, material *names* and baked light: contact shadows, and the night lamps' light with its shadows. Every colour, texture and line is made in the browser, so a palette or pattern change needs no Blender run.
 
 | File | What it holds |
 | --- | --- |
 | `scene/build.py` | The room, top to bottom: shell, arches, window, bed, stove, table, desk, shelves, hangings, cat tree, forest |
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
+| `scene/lamplight.py` | Bakes the night lamps' light, and the shadows they cast, into the vertices |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
@@ -44,9 +45,9 @@ Run from the repo root.
 ```sh
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/content.mjs                                   # compile content/*.md -> site/basic.html
-.venv-blender/bin/python scene/build.py                  # rebuild the room, ~30 s
-.venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow: drafts only
-node tools/compress.mjs                                  # Draco-compress cabin.glb (~17 MB -> ~1.9 MB, ~2 s)
+.venv-blender/bin/python scene/build.py                  # rebuild the room, ~1 min
+.venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow or lamplight: drafts only
+node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/art.mjs                                       # remake the art on basic.html, ~10 min
 node tools/check.mjs                                     # navigation test, 1-2 min
@@ -58,7 +59,7 @@ node tools/check.mjs                                     # navigation test, 1-2 
 - The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
-- Every committed version of a binary stays in the history for good: about 1.9 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
+- Every committed version of a binary stays in the history for good: about 2.4 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
 
 Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`; then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
@@ -83,7 +84,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 - Frame rate can't be judged in a software renderer. Ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated). `window.CABIN` exposes the camera and state in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
 
 ## Coordinates
 
@@ -117,10 +118,10 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 - **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
 - **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and the orrery's light in `lamps.js`.
-- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. The robot, the terminal and the desk lantern have night lights too.
+- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` for `basic.html`'s art (`cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, not remade by the deploy). `node tools/art.mjs lab,trim` makes only those. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`1.92e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` for `basic.html`'s art (`cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, not remade by the deploy). `node tools/art.mjs lab,trim` makes only those. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
 
 ## Writing a post
 
@@ -132,6 +133,8 @@ Dark mode (`prefers-color-scheme`) is night. `shared.night` goes from 0 (day) to
 
 - Keep the two apart: anything for night sits behind `if(night>0.)` or a blend by `night`, so day renders stay byte-identical. Check with `cmp`.
 - At night each lamp lights a pool of its own (the falloff is squared). If the lamps reach too far the room turns evenly orange and stops looking like night.
+- The lamps' light is baked by `scene/lamplight.py`, which reads `lamps.js` (so it needs `node`) and adds the lamps up as `nightTone` does: **keep the two formulas the same**. It splits big flat faces so there are enough vertices to hold a shadow, and stores the light as `_LAMP`. The halos and reflections are still worked out live, because they depend on the camera.
+- To tune lamps without rebuilding, edit `NIGHT` and open the page with `?lamps` in dark mode. It has no lamp shadows, so it looks a little brighter. A `--no-ao` draft always works this way.
 - `gleam` in `materials.js` makes a material glow at night: the window's script, crystals, the forest's mushrooms.
 - The moon moves to a gap in the trees that shows from `home` and `about` (`MOON` in `extras.js`). Its light on the floor is the sun's shadow map in another colour.
 

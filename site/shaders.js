@@ -11,12 +11,12 @@ float fbm(vec2 p){return vn(p)*.6+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.12;}
 vec2 voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.,id=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)*.8+.1-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;id=h2(n+g+.5);}}
  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),r=g+h22(n+g)*.8+.1-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}return vec2(md,id);}
 `;
-export const vert=`in vec4 color; out vec3 vP,vN,vV; out vec2 vUv; out vec4 vC; uniform float sway,time;
+export const vert=`in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float sway,time;
 void main(){ vec4 w=modelMatrix*vec4(position,1.); 
- vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vC=color; vec4 v=viewMatrix*w; vV=v.xyz; gl_Position=projectionMatrix*v; }`;
+ vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vC=color; vL=_lamp; vec4 v=viewMatrix*w; vV=v.xyz; gl_Position=projectionMatrix*v; }`;
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
-in vec3 vP,vN,vV; in vec2 vUv; in vec4 vC;
+in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
 uniform float night,gleam; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR[${NIGHT_LAMPS}];
 ${NOISE}
@@ -27,9 +27,10 @@ vec3 hue(vec3 c,float a){const vec3 k=vec3(.57735);return c*cos(a)+cross(k,c)*si
 float shadow(){ vec3 n=normalize(vN); vec4 s=sunMat*vec4(vP+n*.03,1.); vec3 q=s.xyz*.5+.5; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 0.; return texture(sunMap,vec3(q.xy,q.z-.0012)); }
 // the room after dark: four flat tones again, but in the colours of whichever lamps are near, and I is how bright it is
 vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float gloss,float edge,out float I){
- vec3 sum=vec3(0.),shine=vec3(0.),H=reflect(-Vd,N); float best=.965;
- for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d=length(L); L/=d;
-  float f=1./(1.+d*d/(NR[i]*NR[i])); sum+=NC[i]*clamp(dot(N,L)*.75+.25,0.,1.)*f*f*2.2; // squared, so each lamp keeps to its own pool
+ vec3 sum=baked>.5?vL:vec3(0.),shine=vec3(0.),H=reflect(-Vd,N); float best=.965;
+ // the lamps' light is baked into the vertices, with its shadows, by scene/lamplight.py. Without that it is added up here, the same way
+ if(baked<.5||gloss>0.) for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d=length(L); L/=d;
+  if(baked<.5){ float f=1./(1.+d*d/(NR[i]*NR[i])); sum+=NC[i]*clamp(dot(N,L)*.75+.25,0.,1.)*f*f*2.4; } // squared, so each lamp keeps to its own pool
   float s=dot(H,L); if(d<2.6&&s>best){ best=s; shine=NC[i]; } }
  I=dot(sum,vec3(.45,.4,.3))*(.4+.6*ao)+edge;
  vec3 tn=sum+.06; tn/=max(tn.r,max(tn.g,tn.b));

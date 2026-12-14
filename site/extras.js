@@ -82,14 +82,14 @@ export const steam = new THREE.Mesh(
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
     fragmentShader: frag,
-    vertexShader: `in vec4 color; out vec3 vP,vN,vV; out vec2 vUv; out vec4 vC; uniform float time,ht;
+    vertexShader: `in vec4 color; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float time,ht;
       void main(){
         float t=uv.y;
         float x=sin(t*7.-time*1.3)*.10*t+sin(t*13.-time*2.)*.03*t;
         float w=.006+.045*sin(min(1.,t*1.05)*3.1416)*(.6+.4*sin(t*9.-time*1.6));
         vec4 v=viewMatrix*modelMatrix*vec4(0.,t*ht,0.,1.);
         v.x+=x+position.x*w*2.;
-        vP=vec3(0.); vN=vec3(0.,0.,1.); vUv=uv; vC=color; vV=v.xyz;
+        vP=vL=vec3(0.); vN=vec3(0.,0.,1.); vUv=uv; vC=color; vV=v.xyz;
         gl_Position=projectionMatrix*v;
       }`,
     uniforms: {

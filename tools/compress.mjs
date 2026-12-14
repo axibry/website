@@ -15,7 +15,7 @@ const io = new NodeIO()
 const doc = await io.read(src);
 await doc.transform(draco({
   method: "edgebreaker", encodeSpeed: 5, decodeSpeed: 5, quantizationVolume: "mesh",
-  quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeColor: 12
+  quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeColor: 12, quantizeGeneric: 8
 }));
 await io.write(dst, doc);
 const after = fs.statSync(dst).size;

@@ -3,6 +3,7 @@ import sys, os, time
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from geo import *
 from props import *
+import lamplight
 HERE=os.path.dirname(os.path.abspath(__file__)); t0=time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 W,Y0,Y1,H,RIDGE=3.6,-5.6,3.2,2.7,4.5          # half width, front, back wall, wall height, ridge
@@ -688,6 +689,7 @@ R.seed(7)
 outside(WC)
 out=[k for k in B if k.startswith('o_')]+[k for k in B if k.startswith('glow')]+['fire','screen','dial']
 objs=build(skip_ao=out,ao='--no-ao' not in sys.argv)
+if '--no-ao' not in sys.argv: lamplight.bake(objs)
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/cabin.blend')
-bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_yup=True,export_animations=False)
+bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_attributes=True,export_yup=True,export_animations=False)
 print('OBJS',len(objs),'TRIS',sum(len(p.vertices)-2 for o in objs for p in o.data.polygons),'SEC',round(time.time()-t0))
