@@ -105,6 +105,7 @@ export function mat(name) {
       outside: { value: o.out ? 1 : 0 },
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
+      sheen: { value: o.sheen ?? 1 },
       seed: { value: ++made * 1.37 },
       tex: { value: textures?.[name] || null },
     },
@@ -129,6 +130,7 @@ const ink = {
   night: shared.night,
   NP: shared.NP,
   NC: shared.NC,
+  NR: shared.NR,
   eye: { value: cam.position },
   unproject: { value: new THREE.Matrix4() },
 };
