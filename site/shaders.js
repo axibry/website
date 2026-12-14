@@ -72,7 +72,7 @@ void main(){
   if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96); }
   else { nl=c*vec3(.42,.36,.66)+vec3(.05,.05,.16); if(d<.12) nl=mix(nl,vec3(.1,.08,.26),.7); }
   lit=mix(lit,nl,night); }
- oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,.5,0.,0.); return;
+ oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,251./255.,.5,0.); return;
 #else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
 #if KIND==1
@@ -89,13 +89,14 @@ void main(){
  }
  float fp=fbm(p*.8+31.); c=mix(c,c*vec3(.9,.78,.92),step(.64,fp)); ink=max(ink,ln(fp-.64,w*.8)*.9);
  c=mix(c,c*vec3(1.04,.9,.86),step(.55,fbm(p*.5+2.)));
- vec2 s=p*9.,sc=floor(s); if(h2(sc)>.86){ vec2 sr=s-sc-.2-.6*h22(sc); float an=h2(sc+9.)*3.14,ca=cos(an),sa=sin(an); sr=mat2(ca,-sa,sa,ca)*sr; ink=max(ink,step(abs(sr.y),.028)*step(abs(sr.x),.12)*fine(s,.3)); }
+ vec2 s=p*9.,sc=floor(s); float stp=smoothstep(.34,.62,max(fm1,fp));
+ if(stp>.01&&h2(sc)>.82){ vec2 sr=s-sc-.2-.6*h22(sc); float an=h2(sc+9.)*3.14,ca=cos(an),sa=sin(an); sr=mat2(ca,-sa,sa,ca)*sr; float dd=max(abs(sr.y)-.022,abs(sr.x)-.1); ink=max(ink,(1.-smoothstep(0.,.025,dd))*fine(s,.3)*stp*.42); }
 #elif KIND==3
  vec2 s=p*11.+id*30.; float n=fbm(s*.35)*4.; ink=ln(fract(n)-.5,w*.6)*step(.58,vn(s*.6))*fine(s,.6)*.8; vec2 sc=floor(s); if(h2(sc)>.88) ink=max(ink,step(length(s-sc-.2-.6*h22(sc+5.)),.07)*fine(s,.3));
 #elif KIND==4
  c=texture(tex,vUv).rgb;
 #elif KIND==5
- vec2 s=p*14.+id*9.,sc=floor(s); if(h2(sc)>.9){ vec2 r=s-sc-.5; ink=step(abs(r.x+r.y*.6),.05)*step(abs(r.y),.3)*fine(s,.35)*.8; }
+ vec2 s=p*14.+id*9.,sc=floor(s); if(h2(sc)>.92){ vec2 r=s-sc-.5; float dd=max(abs(r.x+r.y*.6)-.035,abs(r.y)-.24); ink=(1.-smoothstep(0.,.03,dd))*fine(s,.35)*.38; }
 #elif KIND==6
  if(base.r>.99&&base.b>.99){ c=texture(tex,vUv).rgb; } else { float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c; }
 #elif KIND==7
@@ -153,7 +154,7 @@ void main(){
 #if KIND!=6 && KIND!=10
  lit=mix(lit,inkc,clamp(ink,0.,1.));
 #endif
- oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id+seed,lw,outside,hot);
+ oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id,seed,clamp(lw,0.,1.),outside>.5?1.:hot*.9);
 #endif
 }`;
 export const postFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform mat4 unproject; uniform vec3 eye,NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}];
@@ -165,8 +166,8 @@ vec3 haze(vec2 u,float depth){ vec4 f=unproject*vec4(u*2.-1.,1.,1.),m=unproject*
 float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
  for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d); b[i]=texture(tI,u+O[i]*d); }
- for(int i=0;i<4;i+=2){ float l=abs(1./a[i].w+1./a[i+1].w-2./z0)*z0; e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.0004,abs(b[i].x-b[i+1].x))); }
- float w=i0.y,zz=z0; hot=i0.a; out_=i0.z; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].y; hot=b[i].a; } return e*w; }
+ for(int i=0;i<4;i+=2){ float l=abs(1./a[i].w+1./a[i+1].w-2./z0)*z0; e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.003,abs(b[i].x-b[i+1].x)+abs(b[i].y-b[i+1].y))); }
+ float w=i0.z,zz=z0,hw=i0.w; out_=hw>.95?1.:0.; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].z; hw=b[i].w; } hot=hw>.95?0.:min(1.,hw/.9); return e*w; }
 void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
  vec3 c=texture(tC,u).rgb; float hot,out_; float e=edge(v,d,hot,out_); vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_); ink=mix(ink,mix(vec3(.06,.02,.11),vec3(.03,.05,.16),out_),night); ink=mix(ink,vec3(1.,.97,.7),hot);
@@ -182,4 +183,4 @@ void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b
   n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8);
   float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.);
   c=mix(c,n,night); }
- oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,1.,0.); }`;
+ oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,0.,1.); }`;

@@ -102,7 +102,7 @@ export const steam = new THREE.Mesh(
       sky: { value: 0 },
       gleam: { value: -1 }, // dimmer at night
       lineW: { value: 0.6 },
-      seed: { value: 700 },
+      seed: { value: 250 / 255 },
       tex: { value: null },
       ht: { value: 0.75 },
     },

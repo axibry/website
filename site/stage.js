@@ -105,7 +105,7 @@ export function mat(name) {
       outside: { value: o.out ? 1 : 0 },
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
-      seed: { value: ++made * 1.37 },
+      seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },
     },
   });
@@ -168,7 +168,8 @@ export function resize() {
   targets?.dispose();
   targets = new THREE.WebGLRenderTarget(W, H, { count: 3, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const [colour, normal, ids] = targets.textures;
-  normal.type = ids.type = THREE.HalfFloatType;
+  normal.type = THREE.HalfFloatType;
+  ids.type = THREE.UnsignedByteType; // RGBA8: (id, matId, lw, outside/hot) halves ids bandwidth & fixes FP16 seam loss
   colour.minFilter = colour.magFilter = THREE.LinearFilter;
 
   // Skip the intermediate inked target & copy pass whenever targets match the canvas's physical pixels (e.g. dpr=2 Retina)
