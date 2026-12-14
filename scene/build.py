@@ -353,6 +353,10 @@ with at((-2.55,ym,2.42)):
     band('copper',.125,.142,.028,(0,0,.015),n=28); lathe('glowwarm',[(.11,.025),(.115,.042),(.105,.055)],n=20)
     lathe('brass',[(.125,.05),(.095,.11),(.05,.155),(.02,.19),(0,.21)],n=28)
     for i in range(8): a=i*tau/8; ball('gold',(cos(a)*.142,sin(a)*.142,.015),.011,7)
+# opaque exterior shadow shell around the bed alcove so sun/moonlight never leaks through the ceiling/wall seam
+box('dark',((NX-W)/2-.04,ym+.12,NH+.06),(1.48,ly+.48,.08))
+box('dark',((NX-W)/2-.04,NY[1]+ND+.08,NH/2+.04),(1.48,.08,NH+.12))
+box('dark',(NX-.06,ym+.12,NH/2+.04),(.08,ly+.48,NH+.12))
 R.seed(11)
 # ---- stove (right): a little reactor
 SX,SY=2.55,.15
@@ -371,9 +375,12 @@ with at((SX,SY,.06),(0,0,-2.15)):               # local +x = front
         for i in range(5): box('iron',(0,(i-2)*.065,.05),(.34*math.sqrt(max(.1,1-((i-2)*.4)**2)),.018,.02))
         for i in range(8): a=i*tau/8+.2; ball('brass',(cos(a)*.21,sin(a)*.21,.06),.018,8)
         box('iron',(0,.3,.02),(.12,.05,.05)); tube('brass',[(-.03,-.27,.03),(-.03,-.33,.08),(.03,-.33,.08),(.03,-.27,.03)],.012,6)
-    # upper gauge cluster
+    # upper gauge cluster (use painted dialTex on the main central pressure gauge)
     for a,z,r in((0,1.33,.1),(.5,1.3,.065),(-.5,1.3,.065),(.95,.7,.07),(-.95,.7,.07)):
-        with at((cos(a)*(.45 if z>1 else .475),sin(a)*(.45 if z>1 else .475),z),(0,H90,a)): band('brass',r*.8,r,.08,n=24); lathe('paper' if r>.08 else 'glowcyan',[(r*.8,.02),(0,.025)],n=20); box('iron',(r*.1,-r*.2,.035),(.012,r*1.0,.008),(0,0,.5))
+        with at((cos(a)*(.45 if z>1 else .475),sin(a)*(.45 if z>1 else .475),z),(0,H90,a)):
+            band('brass',r*.8,r,.08,n=24)
+            disc_face('dial',r*.82,.024,24,pid=.51,tint=.5) if r>.08 else lathe('glowcyan',[(r*.8,.02),(0,.025)],n=20)
+            box('iron',(r*.1,-r*.2,.035),(.012,r*1.0,.008),(0,0,.5))
     for s in(-1,1): tube('copper',[(cos(s*1.5)*.46,sin(s*1.5)*.46,.5),(cos(s*1.5)*.66,sin(s*1.5)*.66,.55),(cos(s*1.5)*.68,sin(s*1.5)*.68,1.0),(cos(s*1.5)*.6,sin(s*1.5)*.6,1.35),(cos(s*1.5)*.4,sin(s*1.5)*.4,1.45)],.035,10); tube('metal2',[(cos(s*1.8)*.46,sin(s*1.8)*.46,.5),(cos(s*1.8)*.6,sin(s*1.8)*.6,.6),(cos(s*1.8)*.6,sin(s*1.8)*.6,1.25),(cos(s*1.8)*.4,sin(s*1.8)*.4,1.5)],.02,8)
 PIPE=[(SX,SY,1.9),(SX,SY,2.35),(SX+.04,SY,2.55),(SX+.32,SY+.02,2.8),(SX+.36,SY+.02,3.0),(SX+.36,SY+.02,3.6)]
 tube('copper',PIPE,.15,18,k=7)
@@ -401,8 +408,9 @@ with at((TX,TY,0),(0,0,-.12)):
         for b in(-1,1):
             box('wood2',(a*.66,b*.36,.2),(.12,.12,.4),taper=1.1,j=.006); box('brass',(a*.66,b*.36,.04),(.14,.14,.06)); box('brass',(a*.66,b*.36,.37),(.135,.135,.045))
     Z=.472
-    for (c,r),mp in zip((((-0.5,-.15),.2),((-.22,-.22),-.3),((-.35,.1),.6),((.1,-.3),.1)),('map','map2','map3','map2')):
+    for (c,r),mp in zip((((-0.5,-.15),.2),((-.22,-.22),-.3),((-.35,.1),.6)),('map','map2','map3')):
         sheet(mp,lambda u,v:((u-.5)*.34,(v-.5)*.24,.004+.02*(abs(2*u-1)**3)*(u>.5)),8,1,m=T((c[0],c[1],Z+R.random()*.004),(0,0,r)))
+    scroll((.33,-.33,Z+.031),.24,(H90,0,1.42)); scroll((.31,-.235,Z+.031),.20,(H90,0,1.52))
     # beaten brass tea tray under kettle and tea service, plus saucers cleanly on or off the tray
     lathe('brass',[(0,0),(.23,0),(.26,.018),(.245,.022),(.215,.008),(0,.008)],(.42,.12,Z),n=32,s=(1.45,1.05,1))
     lathe('iron',[(0,0),(.16,0),(.16,.014),(0,.014)],(.52,.18,Z+.008),n=24); kettle((.52,.18,Z+.022),1.05,.7)
