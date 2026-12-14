@@ -20,7 +20,7 @@ export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR2[5],LW[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR2[${NIGHT_LAMPS}];
+uniform float night,gleam,sheen; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR2[${NIGHT_LAMPS}];
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -35,7 +35,13 @@ float shadow(){ vec3 n=normalize(vN); vec4 s=sunMat*vec4(vP+n*.03,1.); vec3 q=s.
 vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I){
  vec3 sum=baked>.5?vL:vec3(0.);
 #if KIND==5 || KIND==9
- vec3 shine=vec3(0.),H=reflect(-Vd,N); float best=.965;
+ vec3 shine=vec3(0.),H=reflect(-Vd,N);
+#if KIND==5
+ float th=.976-.01*sheen-edge*.18;
+#else
+ float th=.965;
+#endif
+ float best=th;
  // the lamps' light is baked into the vertices, with its shadows, by scene/lamplight.py. Without that it is added up here, the same way
  if(baked>.5){
   for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-vP; float d2=dot(L,L); if(d2<6.76){ float s=dot(H,L)*inversesqrt(d2); if(s>best){ best=s; shine=NC[i]; } } }
@@ -54,7 +60,8 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
  if(moon>.5) t=max(t,c*vec3(.5,.72,1.)+vec3(.05,.12,.24));
 #if KIND==5
  vec3 S=shine/max(.001,max(shine.r,max(shine.g,shine.b)));
- if(best>.965) t=mix(t,S,.75); else if(dot(H,normalize(vec3(.1,.45,-1.)))>.93) t=mix(t,vec3(.42,.6,.9),.6);
+ if(best>th) t=mix(t,mix(t*1.2+c*.15,S,.35+.65*sheen),.24+.5*sheen);
+ else if(dot(H,normalize(vec3(.1,.45,-1.)))>.935-edge*.18) t=mix(t,vec3(.42,.6,.9),.22+.38*sheen);
 #elif KIND==9
  vec3 S=shine/max(.001,max(shine.r,max(shine.g,shine.b)));
  t=mix(t*.85,t*1.2+tn*.06,step(.5,dot(N,Vd))); if(best>.965) t=mix(S,vec3(1.),.4);
@@ -128,7 +135,8 @@ void main(){
   if(sun>.5) lit=min(c*vec3(1.28,1.2,.88)+vec3(.17,.15,.04),1.);
 #if KIND==5
   vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.))); float s2_=dot(H,normalize(LP[0]-vP));
-  if(sp>.9) lit=mix(lit,vec3(.82,1.,.93),.75); else if(s2_>.86) lit=mix(lit,vec3(1.,.86,.5),.75); else if(sp<-.25&&sp>-.5) lit*=vec3(.75,.68,.9);
+  float sh=.35+.65*sheen;
+  if(sp>.905-edge*.2) lit=mix(lit,vec3(.82,1.,.93),.75*sh); else if(s2_>.865-edge*.2) lit=mix(lit,vec3(1.,.86,.5),.75*sh); else if(sp<-.25&&sp>-.5) lit*=mix(vec3(1.),vec3(.75,.68,.9),sh);
 #elif KIND==9
   vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.)));
   float f=dot(N,Vd); lit=mix(c*.8,c*1.15+.08,step(.5,f)); if(N.y<-.1) lit=c*vec3(.7,.55,.85); if(sp>.8) lit=vec3(1.,1.,.95);
@@ -158,12 +166,12 @@ void main(){
  oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id+seed,lw,outside,hot);
 #endif
 }`;
-export const postFrag=`precision highp float; in vec2 vUv; in vec3 vRay; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform vec3 camFwd,NL[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NL2[${NIGHT_LAMPS}];
+export const postFrag=`precision highp float; in vec2 vUv; in vec3 vRay; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform vec3 camFwd,NL[${NIGHT_LAMPS}],NCW[${NIGHT_LAMPS}]; uniform float NL2[${NIGHT_LAMPS}];
 ${NOISE}
-// lamplight hanging in the air: for each lamp, how much of its glow lies between the eye and what is seen here, in flat steps
-vec3 haze(float depth){ vec3 d=normalize(vRay); float D=min(depth/max(.2,dot(d,camFwd)),14.); vec3 s=vec3(0.);
- for(int i=0;i<${NIGHT_LAMPS};i++){ float b=dot(NL[i],d),h=sqrt(max(NL2[i]-b*b,.012)); s+=NC[i]*(atan((D-b)/h)+atan(b/h))/(h*h+.02); }
- float l=dot(s,vec3(.4,.35,.25)),q=clamp(floor(log2(max(l,.01)/5.)+1.),0.,4.); return s/max(l,.001)*q; }
+// lamplight hanging in the air: scaled by each lamp's reach and subtly hand-wobbled so close-up halos stay organic
+vec3 haze(vec2 q,float depth){ vec3 d=normalize(vRay); float D=min(depth/max(.2,dot(d,camFwd)),14.); vec3 s=vec3(0.);
+ for(int i=0;i<${NIGHT_LAMPS};i++){ float b=dot(NL[i],d),h2_=max(NL2[i]-b*b,.018),h=sqrt(h2_); s+=NCW[i]*(atan((D-b)/h)+atan(b/h))/(h2_+.038); }
+ float l=dot(s,vec3(.4,.35,.25)),j=(fbm(q/7.)-.5)*.28; float q_=clamp(floor(log2(max(l,.01)/3.8)+1.+j),0.,4.); return s/max(l,.001)*q_; }
 float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
  for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d); b[i]=texture(tI,u+O[i]*d); }
@@ -172,7 +180,7 @@ float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0
 void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
  vec3 c=texture(tC,u).rgb; float hot,out_; float e=edge(v,d,hot,out_); vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_); ink=mix(ink,mix(vec3(.06,.02,.11),vec3(.03,.05,.16),out_),night); ink=mix(ink,vec3(1.,.97,.7),hot);
- c=mix(c,ink,e); float g=vn(q*1.1)*.6+vn(q*.31)*.4-.5; if(night>0.) c+=haze(texture(tN,u).w)*.06*night*(1.-c*.6); c+=g*.035; o=vec4(c,1.); }`;
+ c=mix(c,ink,e); float g=vn(q*1.1)*.6+vn(q*.31)*.4-.5; if(night>0.) c+=haze(q,texture(tN,u).w)*.052*night*(1.-c*.6); c+=g*.035; o=vec4(c,1.); }`;
 export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt;
 ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points
