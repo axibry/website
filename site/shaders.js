@@ -13,8 +13,25 @@ const VORO=`
 float voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)*.8+.1-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),r=g+h22(n+g)*.8+.1-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}return md;}
 `;
-export const vert=`in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float sway,time;
-void main(){ vec4 w=modelMatrix*vec4(position,1.); 
+export const vert=`in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform vec3 sway; uniform float time;
+void main(){ vec4 w=modelMatrix*vec4(position,1.);
+ if(sway.x>0.){
+  if(sway.y>2.5){
+   // hanging banners: top rod (uv.y=0) and bottom fringe/tassels (uv.y=1) stay locked; cloth billows gently out-of-plane
+   float pin=sin(clamp(uv.y,0.,1.)*3.14159265);
+   float ph=w.x*2.2+w.y*2.4;
+   float b=sin(time*1.05+ph)+.35*sin(time*2.1+ph*1.5);
+   w.z+=b*sway.x*pin;
+  } else {
+   // outside foliage: ground fronds (mode 1, or mode 2 below sway.z) stay rooted at uv.y=1; high canopies drift softly
+   bool frond=sway.y>.5&&(sway.y<1.5||w.y<sway.z);
+   float pin=frond?clamp(1.-uv.y,0.,1.):1.;
+   float amp=frond&&sway.y>1.5?.032:sway.x;
+   float ph=frond?w.x*1.4+w.z*1.1:w.x*.65+w.z*.55;
+   float b=sin(time*1.05+ph)+.4*sin(time*2.15+ph*1.6);
+   w.x+=b*amp*pin; w.z+=cos(time*.85+ph)*amp*.5*pin;
+  }
+ }
  vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vC=color; vL=_lamp; vec4 v=viewMatrix*w; vV=v.xyz; gl_Position=projectionMatrix*v; }`;
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
@@ -116,6 +133,9 @@ void main(){
  vec3 lit=c;
 #if KIND==6 || KIND==10
  lit=c*mix(vec3(1.),outside>.5?vec3(.98,.74,.46):vec3(.62,.58,.8),night*max(outside,-gleam));
+#if KIND==6
+ if(base.r>.9&&base.g>.7&&base.b<.5) lit*=1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.);
+#endif
 #elif OUTSIDE==1
  float b=fbm(p*1.1+3.);
  if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }

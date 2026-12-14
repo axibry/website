@@ -310,15 +310,15 @@ try {
       `passes=${passes} fps=${fpsHome}`
     );
 
-    // Static station (#links in daytime) should draw 0 frames once settled
-    await fp.click('#hud a[href="#links"]');
-    const dfLinks = await fp.evaluate(() => {
+    // Static station (#colophon in daytime) should draw 0 frames once settled
+    await fp.click('#hud a[href="#colophon"]');
+    const dfStatic = await fp.evaluate(() => {
       window.__tick(80, 100);
       const a = CABIN.frames;
       window.__tick(120, 1000 / 60);
       return CABIN.frames - a;
     });
-    check("idle static station (#links) draws 0 frames", dfLinks === 0, `passes/2s=${dfLinks}`);
+    check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
 
     // Writing desk (#writing in daytime) should tick at SCREEN_MS (~8.3 fps)
     await fp.click('#hud a[href="#writing"]');

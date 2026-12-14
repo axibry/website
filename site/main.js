@@ -16,8 +16,8 @@ const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a frame longer than this many ms is slow
 const SCREEN_POS = P(-2.7, 2.88, 1.15);
 const screenNdc = new THREE.Vector3();
-const LIVE_DAY = new Set(["home", "projects", "lab"]);
-const LIVE_NIGHT = new Set(["home", "projects", "lab", "about", "colophon"]);
+const LIVE_DAY = new Set(["home", "about", "projects", "lab", "links"]);
+const LIVE_NIGHT = new Set(["home", "about", "projects", "lab", "links", "colophon"]);
 
 function idleMs() {
   const g = view.goal;

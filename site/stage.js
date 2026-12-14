@@ -65,7 +65,6 @@ export const shared = {
   NR2: { value: NIGHT.map(l => 1 / (l[2] * l[2])) },
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
-  sway: { value: 0 },
   // the box of the station being pointed at, and how strongly it glows
   hotA: { value: new THREE.Vector3() },
   hotB: { value: new THREE.Vector3() },
@@ -107,6 +106,7 @@ export function mat(name) {
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
       sheen: { value: o.sheen ?? 1 },
+      sway: { value: new THREE.Vector3(...(o.sway || [0, 0, 0])) },
       seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },
     },
