@@ -1,5 +1,5 @@
 @import "fonts.css";
-:root{--ink:#21102b;--plum:#3a1c4a;--cream:#fdebd2;--paper2:#f5dfba;--muted:#5e3e68;--amber:#ffb938;--red:#d8344a;--teal:#1f8f92;--copper:#dc5b32;--plum-hi:#6a3aa0;--gold:#e5a42e;--border:#21102b;--rule:rgba(33,16,43,.24);--shadow:#13071a;--hud:58px;--kilim:11px;
+:root{--ink:#21102b;--plum:#3a1c4a;--cream:#fdebd2;--paper2:#f5dfba;--muted:#5e3e68;--amber:#ffb938;--red:#d8344a;--teal:#1f8f92;--border:#21102b;--rule:rgba(33,16,43,.24);--shadow:#13071a;--hud:58px;--kilim:11px;
  --divider:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='22' viewBox='0 0 260 22'%3E%3Cg fill='none' stroke='%2321102b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11h72M186 11h72' stroke-opacity='.45'/%3E%3Ccircle cx='88' cy='11' r='4.2' fill='%23fdebd2'/%3E%3Cpath d='M105 6.8a4.2 4.2 0 1 0 0 8.4 3.1 3.1 0 0 1 0-8.4z' fill='%2321102b'/%3E%3Cpath d='M130 2.5L139.5 11 130 19.5 120.5 11z' fill='%23ffb938'/%3E%3Cpath d='M130 6.5L134.5 11 130 15.5 125.5 11z' fill='%23c9304a' stroke='none'/%3E%3Cpath d='M155 6.8a4.2 4.2 0 1 1 0 8.4 3.1 3.1 0 0 0 0-8.4z' fill='%2321102b'/%3E%3Ccircle cx='172' cy='11' r='4.2' fill='%231f8f92'/%3E%3C/g%3E%3C/svg%3E");
  --bullet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 1L11 6 6 11 1 6z' fill='%23ffb938' stroke='%2321102b' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='6' cy='6' r='1.7' fill='%23c9304a'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
@@ -23,21 +23,18 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 /* a station's words */
 #panel{position:fixed;z-index:2;top:calc(var(--hud) + var(--kilim));right:0;bottom:0;width:min(25rem,42vw);padding:1.05rem 1.75rem 3rem;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--cream);color:var(--ink);border-left:3px solid var(--border);box-shadow:-6px 0 0 rgba(19,7,26,.28);transform:translateX(102%);visibility:hidden;transition:transform .45s cubic-bezier(.2,.8,.2,1),visibility 0s .45s;outline:none}
 #panel.open{transform:none;visibility:visible;transition-delay:0s}
-#panel[data-station="about"]{--accent:var(--teal);--trim:url(assets/trim-about.webp)}
-#panel[data-station="projects"]{--accent:var(--amber);--accent-ink:#21102b;--trim:url(assets/trim-projects.webp)}
-#panel[data-station="writing"]{--accent:var(--red);--trim:url(assets/trim-writing.webp)}
-#panel[data-station="lab"]{--accent:var(--copper);--trim:url(assets/trim-lab.webp)}
-#panel[data-station="links"]{--accent:var(--plum-hi);--trim:url(assets/trim-links.webp)}
-#panel[data-station="colophon"]{--accent:var(--gold);--accent-ink:#21102b;--trim:url(assets/trim-colophon.webp)}
+#panel[data-station="about"]{--trim:url(assets/trim-about.webp)}
+#panel[data-station="projects"]{--trim:url(assets/trim-projects.webp)}
+#panel[data-station="writing"]{--trim:url(assets/trim-writing.webp)}
+#panel[data-station="lab"]{--trim:url(assets/trim-lab.webp)}
+#panel[data-station="links"]{--trim:url(assets/trim-links.webp)}
+#panel[data-station="colophon"]{--trim:url(assets/trim-colophon.webp)}
 #panel a{color:#a3243f;text-underline-offset:.16em;text-decoration-thickness:1.5px}#panel a:hover{color:var(--teal)}#panel a:focus-visible{outline-color:var(--red);outline-offset:2px}
 #panel .close{display:inline-flex;align-items:center;gap:.38rem;margin-bottom:1.05rem;padding:.32rem .75rem .34rem .58rem;background:var(--paper2);color:inherit;border:2px solid var(--border);box-shadow:3px 3px 0 var(--shadow);font:400 1.05rem/1 "Londrina Solid",sans-serif;text-decoration:none;transition:transform .12s,background .12s,color .12s,border-color .12s}
 #panel .close::before{content:"←";font-size:1.05em;line-height:1}
 #panel .close:hover{background:var(--amber);color:#21102b;border-color:#21102b;transform:translate(-1px,-1px)}
 #words::before{content:"";display:block;height:20px;margin:0 -1.75rem 1.25rem;border:solid var(--border);border-width:2.5px 0;background:var(--trim,none) 0 0/auto 100% repeat-x}
-#panel h2{display:flex;align-items:center;gap:.65rem;font:2.55rem/1.04 "Londrina Solid",sans-serif;margin:0 0 .85rem}
-#panel .sec-icon{display:inline-grid;place-items:center;width:38px;height:38px;flex:none;border-radius:8px;background:var(--accent,var(--teal));color:var(--accent-ink,#fdebd2);border:2.5px solid #21102b;box-shadow:3px 3px 0 var(--shadow)}
-#panel .sec-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
-#panel .sec-icon svg .f{fill:currentColor;stroke:none}
+#panel h2{font:2.75rem/1 "Londrina Solid",sans-serif;margin:0 0 .8rem}#panel .sec-icon{display:none}
 #panel h3{display:flex;align-items:baseline;gap:.42rem;font-size:1.2rem;margin:1.3rem 0 .15rem}
 #panel h3::before{content:"◆";font-size:.72em;color:var(--red);flex:none}
 #panel h3+p{margin-top:.15rem}
@@ -71,6 +68,6 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
  #hud{display:grid;grid-template:44px 60px/1fr auto;padding-left:0;padding-right:0}#hud nav{grid-area:2/1/3/3;margin:0;display:grid;grid-template-columns:repeat(6,auto)}
  #hud .brand,#hud .basic{padding:0 .65rem}#hud .brand{font-size:1.875rem}
  #hud nav a{flex-direction:column;justify-content:center;gap:.2rem;padding:0 .2rem;font-size:1rem}#hud svg{display:block;width:22px;height:22px}#hud .basic{grid-area:1/2}
- #panel{top:auto;left:0;width:auto;height:48%;border-left:0;border-top:3px solid var(--border);box-shadow:0 -6px 0 rgba(19,7,26,.28);transform:translateY(102%);padding:.85rem 1.25rem 2rem}#panel .close{margin-bottom:.75rem}#words::before{height:16px;margin:0 -1.25rem .85rem}#panel h2{font-size:2.15rem;gap:.55rem}#panel .sec-icon{width:34px;height:34px}#panel .sec-icon svg{width:20px;height:20px}}
+ #panel{top:auto;left:0;width:auto;height:48%;border-left:0;border-top:3px solid var(--border);box-shadow:0 -6px 0 rgba(19,7,26,.28);transform:translateY(102%);padding:.85rem 1.25rem 2rem}#panel .close{margin-bottom:.75rem}#words::before{height:16px;margin:0 -1.25rem .85rem}#panel h2{font-size:2.25rem}}
 @media (max-width:389px){#hud .brand,#hud .basic{padding:0 .4rem}#hud .brand{font-size:7vw}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
