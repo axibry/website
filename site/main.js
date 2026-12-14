@@ -69,13 +69,30 @@ canvas.addEventListener("pointerup", e => {
 });
 calm.addEventListener("change", () => { awake = true; });
 
-// ---- day and night
-let hour = +dark.matches; // 0 is day, 1 is night
-dark.addEventListener("change", () => { awake = true; });
+// ---- day and night (follows prefers-color-scheme by default; visitors can also toggle it from the HUD)
+let themeOverride = null; // null = follow system, true = night, false = day
+const wantNight = () => (themeOverride === null ? dark.matches : themeOverride);
+let hour = +wantNight(); // 0 is day, 1 is night
+const themeBtn = document.getElementById("theme");
+function syncTheme() {
+  const n = wantNight();
+  if (themeOverride === null) delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = n ? "night" : "day";
+  if (themeBtn) {
+    themeBtn.classList.toggle("night", n);
+    themeBtn.setAttribute("aria-pressed", String(n));
+    const label = n ? "Switch to day" : "Switch to night";
+    themeBtn.setAttribute("aria-label", label);
+    themeBtn.title = label;
+  }
+}
+syncTheme();
+themeBtn?.addEventListener("click", () => { themeOverride = !wantNight(); syncTheme(); awake = true; });
+dark.addEventListener("change", () => { themeOverride = null; syncTheme(); awake = true; });
 
 // Returns true while it is getting dark or light
 function turn(dt, snap) {
-  const to = +dark.matches;
+  const to = +wantNight();
   if (snap || calm.matches) hour = to;
   else hour += Math.max(-dt / DUSK, Math.min(dt / DUSK, to - hour));
   shared.night.value = hour * hour * (3 - 2 * hour);
