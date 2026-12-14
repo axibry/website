@@ -58,10 +58,11 @@ export const shared = {
   night: { value: 0 }, // 0 is day, 1 is night
   LP: { value: DAY.map(l => P(...l[0])) },
   LC: { value: DAY.map(l => new THREE.Vector3(...l[1])) },
-  LR: { value: DAY.map(l => l[2]) },
+  LR2: { value: DAY.map(l => 1 / (l[2] * l[2])) },
+  LW: { value: DAY.map(l => (l[1][0] + l[1][1] + l[1][2]) * 0.4) },
   NP: { value: NIGHT.map(l => P(...l[0])) },
   NC: { value: NIGHT.map(l => new THREE.Vector3(...l[1])) },
-  NR: { value: NIGHT.map(l => l[2]) },
+  NR2: { value: NIGHT.map(l => 1 / (l[2] * l[2])) },
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
   sway: { value: 0 },
