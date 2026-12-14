@@ -158,11 +158,11 @@ void main(){
  oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id+seed,lw,outside,hot);
 #endif
 }`;
-export const postFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform mat4 unproject; uniform vec3 eye,NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}];
+export const postFrag=`precision highp float; in vec2 vUv; in vec3 vRay; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform vec3 camFwd,NL[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NL2[${NIGHT_LAMPS}];
 ${NOISE}
 // lamplight hanging in the air: for each lamp, how much of its glow lies between the eye and what is seen here, in flat steps
-vec3 haze(vec2 u,float depth){ vec4 f=unproject*vec4(u*2.-1.,1.,1.),m=unproject*vec4(0.,0.,1.,1.); vec3 d=f.xyz/f.w-eye,a=normalize(m.xyz/m.w-eye); d=normalize(d); float D=min(depth/max(.2,dot(d,a)),14.); vec3 s=vec3(0.);
- for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-eye; float b=dot(L,d),h=sqrt(max(dot(L,L)-b*b,.012)); s+=NC[i]*(atan((D-b)/h)+atan(b/h))/(h*h+.02); }
+vec3 haze(float depth){ vec3 d=normalize(vRay); float D=min(depth/max(.2,dot(d,camFwd)),14.); vec3 s=vec3(0.);
+ for(int i=0;i<${NIGHT_LAMPS};i++){ float b=dot(NL[i],d),h=sqrt(max(NL2[i]-b*b,.012)); s+=NC[i]*(atan((D-b)/h)+atan(b/h))/(h*h+.02); }
  float l=dot(s,vec3(.4,.35,.25)),q=clamp(floor(log2(max(l,.01)/5.)+1.),0.,4.); return s/max(l,.001)*q; }
 float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
@@ -172,7 +172,7 @@ float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0
 void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
  vec3 c=texture(tC,u).rgb; float hot,out_; float e=edge(v,d,hot,out_); vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_); ink=mix(ink,mix(vec3(.06,.02,.11),vec3(.03,.05,.16),out_),night); ink=mix(ink,vec3(1.,.97,.7),hot);
- c=mix(c,ink,e); float g=vn(q*1.1)*.6+vn(q*.31)*.4-.5; if(night>0.) c+=haze(u,texture(tN,u).w)*.06*night*(1.-c*.6); c+=g*.035; o=vec4(c,1.); }`;
+ c=mix(c,ink,e); float g=vn(q*1.1)*.6+vn(q*.31)*.4-.5; if(night>0.) c+=haze(texture(tN,u).w)*.06*night*(1.-c*.6); c+=g*.035; o=vec4(c,1.); }`;
 export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt;
 ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points

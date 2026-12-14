@@ -128,18 +128,21 @@ const ink = {
   lw: { value: 1 },
   time: shared.time,
   night: shared.night,
-  NP: shared.NP,
+  NL: { value: NIGHT.map(() => new THREE.Vector3()) },
+  NL2: { value: new Float32Array(NIGHT.length) },
   NC: shared.NC,
+  camFwd: { value: new THREE.Vector3() },
   eye: { value: cam.position },
   unproject: { value: new THREE.Matrix4() },
 };
 const inkPass = fullscreen(new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
   depthTest: false,
-  vertexShader: "out vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
+  vertexShader: "out vec2 vUv; out vec3 vRay; uniform mat4 unproject; uniform vec3 eye; void main(){ vUv=uv; vec4 f=unproject*vec4(position.xy,1.,1.); vRay=f.xyz/f.w-eye; gl_Position=vec4(position.xy,0.,1.); }",
   fragmentShader: postFrag,
   uniforms: ink,
 }));
+const _midRay = new THREE.Vector4();
 
 let inked = null;
 const copyUniforms = { t: { value: null } };
@@ -206,6 +209,15 @@ export function coarser() {
 export function paint() {
   cam.updateProjectionMatrix();
   ink.unproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+  if (shared.night.value > 0) {
+    _midRay.set(0, 0, 1, 1).applyMatrix4(ink.unproject.value);
+    ink.camFwd.value.set(_midRay.x / _midRay.w, _midRay.y / _midRay.w, _midRay.z / _midRay.w).sub(cam.position).normalize();
+    const np = shared.NP.value, nl = ink.NL.value, nl2 = ink.NL2.value;
+    for (let i = 0; i < np.length; i++) {
+      nl[i].subVectors(np[i], cam.position);
+      nl2[i] = nl[i].lengthSq();
+    }
+  }
   renderer.setRenderTarget(targets);
   renderer.render(scene, cam);
   if (inked) {
