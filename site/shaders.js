@@ -100,7 +100,7 @@ void main(){
 #else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
 #if KIND==1
- vec2 q=vec2(vUv.x*1.1,vUv.y*13.)+id*40.; float n=fbm(q*vec2(.9,.55)+vec2(0.,fbm(q*.5)*1.6))*7.; float f=fine(q,.55);
+ vec2 q=vec2(vUv.x*1.1,vUv.y*13.)+id*40.; float n=q.x*3.2+fbm(q*vec2(.9,.4)+vec2(0.,fbm(q*.5)*1.6))*4.; /* grain runs along the board, wavering, rather than closing into rings */ float f=fine(q,.55);
  float br=step(.42,vn(vec2(vUv.x*3.+id*9.,floor(n)*3.7))); ink=ln(fract(n)-.5,w*.7)*f*br*.85;
  vec2 k=vec2(vUv.x*.9+id*7.,vUv.y*4.); vec2 kc=floor(k)+.5; if(h2(kc+3.)>.86){ float d=length((k-kc)*vec2(3.2,1.)); ink=max(ink,max(ln(d-.28,w*.7),ln(d-.14,w*.7))*f); c*=d<.28?.82:1.; }
  c*=mod(floor(n),3.)==0.?.93:1.;

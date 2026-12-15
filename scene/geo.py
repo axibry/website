@@ -11,6 +11,10 @@ def T(loc=(0,0,0), rot=(0,0,0), s=1):
     sc = Matrix.Diagonal((s,s,s,1)) if isinstance(s,(int,float)) else Matrix.Diagonal((*s,1))
     return Matrix.Translation(loc) @ Euler(rot).to_matrix().to_4x4() @ sc
 STACK=[Matrix()]
+class aside:
+    """with aside(): build details without moving R, so nothing built after them changes (lathe draws R even when given pid)"""
+    def __enter__(s): s.st=R.getstate()
+    def __exit__(s,*a): R.setstate(s.st)
 class at:
     """with at(loc,rot,scale): nested transforms"""
     def __init__(s,*a,**k): s.m=T(*a,**k)
