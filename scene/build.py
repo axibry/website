@@ -315,10 +315,12 @@ with at((-W+.025,ym,1.93),(0,.12,0)):          # local +x into room, y along wal
     box('paper',(.170,0,-.064),(.014,.009,.065),(0,-.25,0),**sk)
     ball('dark',(.108,0,-.124),.036,12,(.7,1.25,.82))
     for s in(-1,1): spike('paper',.140,s*.032,-.116,.01,.042,(pi,0,0)); [spike('paper',.122-j*.016,s*(.046+j*.004),-.112+j*.008,.008,.026,(pi,0,0)) for j in range(3)]
-with at((-W+.06,-1.02,1.95),(H90,0,H90)):      # brass armillary sphere (left of skull)
-    cyl('brass',(0,0,-.04),.024,.06,n=12); band('brass',.165,.19,.032,n=40); band('brass',.135,.152,.024,(0,0,.01),(0,.55,.25),n=36)
-    band('gold',.12,.135,.022,(0,0,.01),(.75,-.2,.4),n=36); tube('brass',[(-.19,-.19,.01),(.19,.19,.01)],.008,8,k=1); ball('gold',(0,0,.01),.03,14)
-    for s in(-1,1): ball('brass',(0,s*.215,0),.016,10); cyl('brass',(0,s*.198,0),.007,.03,(H90,0,0),8)
+# brass armillary sphere standing on a turned pedestal on the alcove mantle ledge (clear of both wall and frieze)
+lathe('brass',[(0,0),(.058,0),(.058,.010),(.046,.017),(.025,.025),(.016,.038),(.024,.048),(.026,.054),(0,.054)],(-W+.13,-1.02,NH+.159),n=24)
+with at((-W+.13,-1.02,1.930),(H90,0,H90)):
+    band('brass',.146,.168,.026,n=40); band('brass',.122,.138,.022,(0,0,0),(0,.48,.25),n=36)
+    band('gold',.105,.120,.020,(0,0,0),(.62,-.18,.4),n=36); tube('brass',[(-.165,-.165,0),(.165,.165,0)],.007,8,k=1); ball('gold',(0,0,0),.028,14)
+    cyl('brass',(0,.178,0),.007,.026,(H90,0,0),8); ball('brass',(0,.192,0),.014,10)
 with at((-W+.05,.62,1.94),(H90,0,H90)):        # brass compass-rose astrolabe (right of skull)
     cyl('brass',(0,0,-.03),.02,.05,n=12); band('brass',.112,.14,.028,n=36); band('copper',.056,.072,.034,n=28); ball('gold',(0,0,.015),.024,12)
     for i in range(4):
