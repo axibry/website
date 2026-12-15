@@ -108,7 +108,7 @@ def arch(yy,s,zf,xw):
 arch(1.6,1,1.5,3.47); arch(1.6,-1,1.5,3.47); arch(FY,1,1.5,3.47); arch(FY,-1,1.84,3.47)        # front left bolts to the wall above the nook's lintel
 for s in(-1,1):
     box('beam',(s*(W-.06),Y1-.06,H/2+.1),(.2,.2,H+.1),j=.006)
-    sheet('dark',lambda u,v:(s*u*(W+.3),Y0-1+(Y1-Y0+1.2)*v,RIDGE-u*(W+.3)*math.tan(slope)+.04),1,1,smooth=False)
+    sheet('dark',lambda u,v:(s*(1-u if s>0 else u)*(W+.3),Y0-1+(Y1-Y0+1.2)*v,RIDGE-(1-u if s>0 else u)*(W+.3)*math.tan(slope)+.04),1,1,smooth=False)
 # ---------------------------------------------------------------- window
 R.seed(21)
 with at((WC[0],Y1-.08,WC[1]),(H90,0,0)):       # local: x right, y up, z toward the room
@@ -286,7 +286,7 @@ for i in range(6):
     ball('cord2',p,.01,7); tube('cord2',[p,pe],.0035,4,k=1); ball('brass',pe,.01,8)
     if i%3==0:                                 # hanging feather charm
         fm=['paper','flagB','gold'][i//3%3]; ang=.25 if i%2 else -.22
-        sheet(fm,lambda u,v:pe+V((.014*sin(v*pi)+sin(ang)*(u-.5)*.052*sin(v**.75*pi),cos(ang)*(u-.5)*.052*sin(v**.75*pi),-v*.115)),3,6,pid=.4+i*.07,tint=.5)
+        sheet(fm,lambda u,v:pe+V((.014*sin(v*pi)+sin(ang)*(.5-u)*.052*sin(v**.75*pi),cos(ang)*(.5-u)*.052*sin(v**.75*pi),-v*.115)),3,6,pid=.4+i*.07,tint=.5)
         tube('wood2',[pe,pe+V((.01,0,-.12))],.0025,4,k=1)
     elif i%3==1:                               # faceted crystal pendant attached to brass cap
         spike(R.choice(['crystal','crystal2']),pe.x,pe.y,pe.z-.004,.019,.095,(pi,0,0))
@@ -369,7 +369,7 @@ with at((SX,SY,.06),(0,0,-2.15)):               # local +x = front
     for i in range(4):
         a=tau/8+i*tau/4; tube('iron',[(cos(a)*.36,sin(a)*.36,.3),(cos(a)*.5,sin(a)*.5,.2),(cos(a)*.46,sin(a)*.46,.07),(cos(a)*.55,sin(a)*.55,.02)],lambda t:.055-.015*t,8); ball('iron',(cos(a)*.55,sin(a)*.55,.035),.05,10)
     lathe('stove',[(0,.24),(.4,.24),(.5,.3),(.5,.36),(.46,.38),(.46,.42)],n=40); lathe('stove',[(.45,.4),(.47,.6),(.48,.85),(.45,1.06)],n=40)
-    lathe('copper',[(.46,1.02),(.53,1.04),(.53,1.11),(.46,1.13)],n=40); lathe('stove',[(.45,1.1),(.46,1.3),(.4,1.55),(.36,1.6)],n=40); lathe('copper',[(.36,1.58),(.43,1.6),(.43,1.66),(.3,1.74),(.2,1.8),(.17,1.9)],n=40)
+    lathe('copper',[(.44,1.02),(.53,1.04),(.53,1.11),(.44,1.13)],n=40); lathe('stove',[(.45,1.1),(.46,1.3),(.4,1.55),(.36,1.6)],n=40); lathe('copper',[(.36,1.58),(.43,1.6),(.43,1.66),(.3,1.74),(.2,1.8),(.17,1.9)],n=40)
     band('copper',.47,.52,.05,(0,0,.38),n=40); band('copper',.465,.515,.05,(0,0,.78),a0=.62,a1=tau-.62,n=34)
     for i in range(22): a=i*tau/22; ball('brass',(cos(a)*.535,sin(a)*.535,1.075),.018,7)
     # fire door: round, like an eye
@@ -396,7 +396,7 @@ with at((2.98,-.36,.065),(0,0,1.05)):
     tube('iron',[(-.042,0,.71),(-.042,0,.14),(-.042,.038,.08)],.008,7,k=2); cyl('brass',(-.042,0,.67),.016,.09,n=10)
     tube('iron',[(.042,0,.71),(.042,0,.16)],.008,7,k=1); cyl('brass',(.042,0,.67),.016,.09,n=10); box('iron',(.042,0,.10),(.09,.016,.13),(.08,0,0))
 for i,(dx,z) in enumerate(((0,.1),(.17,.1),(.34,.1),(.09,.24),(.26,.24),(.17,.37))):
-    with at((3.0+dx-.1,1.2,z),(H90,0,0)): lathe('wood2',[(.078,-.25),(.082,.25)],n=10,wob=.1); lathe('cutwood',[(.08,.251),(0,.251)],n=10); lathe('cutwood',[(0,-.251),(.08,-.251)],n=10)
+    with at((3.0+dx-.1,1.2,z),(H90,0,0)): lathe('wood2',[(.078,-.25),(.082,.25)],n=10,wob=.1); lathe('cutwood',[(.073,.251),(0,.251)],n=10); lathe('cutwood',[(0,-.251),(.073,-.251)],n=10)
 # ceremonial brass-hilted dagger mounted on the right wall between iron arch and wall pipes
 with at((W-.055,1.38,1.76),(0,0,0)):
     for dz in(.06,-.08): cyl('iron',(.025,0,dz),.007,.05,(0,H90,0),8)
@@ -452,7 +452,7 @@ sheet('map3',lambda u,v:((u-.5)*.26,(v-.5)*.20,.004+.012*(abs(2*u-1)**2)*(u>.5))
 with at((DX+.53,2.58,.79)):                    # faceted glass inkwell + feather quill facing the room
     lathe('glassC',[(0,0),(.032,0),(.034,.035),(.016,.05),(.018,.06),(0,.06)],n=8); band('brass',.016,.022,.014,(0,0,.055),n=12)
     tube('paper',[(0,0,.045),(.035,-.012,.135),(.078,-.025,.225)],lambda t:.004-.0015*t,5,k=3)
-    sheet('paper',lambda u,v:V((.025+.06*v,-.01-.016*v,.105+.13*v))+V((-.038*(u-.5)*sin(v**.75*pi),-.008*(u-.5),.024*(u-.5)*sin(v**.75*pi))),3,6,pid=.55,tint=.5)
+    sheet('paper',lambda u,v:V((.025+.06*v,-.01-.016*v,.105+.13*v))+V((-.038*(.5-u)*sin(v**.75*pi),-.008*(.5-u),.024*(.5-u)*sin(v**.75*pi))),3,6,pid=.55,tint=.5)
 with at((DX+.72,2.71,.79)):                    # warm brass & glass desk lantern
     lathe('brass',[(0,0),(.068,0),(.072,.02),(.058,.032)],n=20); lathe('glowwarm',[(.05,.032),(.055,.11),(.05,.175)],n=18)
     lathe('brass',[(.068,.175),(.055,.21),(.025,.245),(0,.255)],n=20); ring('brass',.024,.005,(0,0,.275),(H90,0,0),n=14,m=5)
