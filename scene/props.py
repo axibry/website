@@ -39,7 +39,15 @@ def spike(m,x,y,z,r,l,rot):
     n=6; vs=[(cos(i*tau/n)*r*q,sin(i*tau/n)*r*q,h) for q,h in((.75,0),(1,l*.68)) for i in range(n)]+[(r*.2,0,l)]
     fs=[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]+[(i+n,(i+1)%n+n,2*n) for i in range(n)]; p=R.random()
     for f in fs: emit(m,[vs[q] for q in f],[tuple(range(len(f)))],[[(vs[q][0],vs[q][2]) for q in f]],m=T((x,y,z),rot),tint=U(0,1))
-def scroll(c,l,rot,m='paper'): cyl(m,c,.028,l,rot,10); cyl('cloth1',c,.031,.03,rot,10)
+def scroll(c,l,rot,m='paper'):
+    cyl(m,c,.028,l,rot,10); cyl('cloth1',c,.031,.03,rot,10)
+    # rolled layers at each end, and the rod with its knobs, set aside from R so nothing built after a scroll moves
+    p=(c[0]*.37+c[1]*.71+c[2]*.13)%.5; t=(c[0]*.53+c[1]*.29)%1
+    with aside(), at(c,rot):
+        for s in(-1,1):
+            cyl(m,(0,0,s*(l/2+.003)),.02,.006,n=10,pid=p+.31,tint=t)
+            cyl('wood2',(0,0,s*(l/2+.017)),.008,.026,n=8,pid=p+.37,tint=t)
+            lathe('wood2',[(0,-.012),(.011,-.009),(.013,0),(.011,.009),(0,.012)],(0,0,s*(l/2+.036)),n=8,pid=p+.43,tint=t)
 def puff(u,v,w=8): return (max(0,1-abs(2*u-1)**w)*max(0,1-abs(2*v-1)**w))**.35
 def cushion(m,c,rot,s=.5,h=.2,tassels=True):
     sx,sy=s if isinstance(s,(tuple,list)) else (s,s)
