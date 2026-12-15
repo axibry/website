@@ -27,8 +27,8 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, steam |
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
-| `site/materials.js` | Material name → base colour, pattern number, options |
-| `site/shaders.js` | `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
+| `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `sway`, `two`, `lw`, `jit`, `out`, `sky`) |
+| `site/shaders.js` | `vert`: wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
@@ -48,12 +48,12 @@ python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/content.mjs                                   # compile content/*.md -> site/basic.html
 .venv-blender/bin/python scene/build.py                  # rebuild the room, ~1 min
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow or lamplight: drafts only
-.venv-blender/bin/python scene/check_geo.py              # check winding, materials and visible backfaces, ~5 s
+.venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
-node tools/art.mjs                                       # remake the art on basic.html, ~10 min
+node tools/art.mjs                                       # remake the art on basic.html, ~6-10 min
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
-node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~2 min
+node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
@@ -97,8 +97,8 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 ## Modelling notes
 
-- **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` where `seed` is per-material, so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
-- **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane.
+- **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` in the `RGBA8` `oI` buffer (`seed = ++made / 255` in `stage.js`), so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
+- **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane. Run `.venv-blender/bin/python scene/check_geo.py` after any geometry change.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
 - **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
 - **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too.
@@ -109,10 +109,11 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 Earlier reviews were mostly about physical plausibility and keeping the comic-illustrated look cohesive. Before showing work, check close up that:
 
-- nothing intersects: neighbours on a shelf, cushions and table legs, pipes and stonework;
-- everything is held up by something visible: hooks, ropes, brackets, a foot against a wall;
+- nothing intersects: neighbours on a shelf, cushions and table legs, pipes and stonework, vines and rafters/arches, wall wheels/charts and frieze trim, window medallions and stone plinths;
+- everything is held up by something visible: hooks, ropes, brackets, a foot against a wall, stalks/stems under buds and berries, gold bobs seated on pennant tips;
 - pipes and cables start and end somewhere;
 - cloth falls the way cloth does, and patterns keep their proportions;
+- vertex motion (`sway`) never detaches or clips adjacent static parts (keep cloth poles/fringes pinned, ground fronds rooted, and wind phase spatially coherent rather than per-part random);
 - textiles next to each other differ in kind, not just in colour;
 - organic subjects (animals, plants, skulls) keep grounded, illustrative proportions rather than cartoonish/chibi features (no bobbleheads, oversized round eyes or sticker-like markings);
 - surfaces feel painted, woven and lived-in rather than bare geometric primitives or regular polka dots, with silhouettes that read cleanly from both `home` and a metre away.
@@ -123,7 +124,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and the orrery's light in `lamps.js`.
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
-- **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically).
+- **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
 - **Changing the home look or `.glb` size:** run `node tools/art.mjs` for `basic.html`'s art (`cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, not remade by the deploy). `node tools/art.mjs lab,trim` makes only those. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. When refreshing `previews/home.png`, also regenerate `site/assets/og.jpg` (`1200×675` JPEG); if compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
 
 ## Writing a post
@@ -132,7 +133,7 @@ Add `content/writing/<slug>.md` and run `node tools/content.mjs`. It makes `site
 
 ## Day and night
 
-Dark mode (`prefers-color-scheme`) is night. `shared.night` goes from 0 (day) to 1 (night), over `DUSK` seconds when the visitor's system switches, at once with reduced motion. `main.js` sets it and the shaders blend by it. `basic.html` shows the `-night` pictures through `<picture>`, and the panel has dark colours in `cabin.css`.
+Dark mode (`prefers-color-scheme`) is night by default, and visitors can also toggle manually via the HUD `#theme` button (`data-theme="day"|"night"` on `<html>`; OS scheme changes clear the manual override). `shared.night` eases from 0 (day) to 1 (night) over `DUSK` seconds, or snaps at once under `prefers-reduced-motion`. `main.js` sets it and the shaders blend by it. `basic.html` shows the `-night` pictures through `<picture>`, and the panel has dark colours in `cabin.css` (driven by both `prefers-color-scheme:dark` and `[data-theme="night"]`).
 
 - Keep the two apart: anything for night sits behind `if(night>0.)` or a blend by `night`, so day renders stay byte-identical. Check with `cmp`.
 - At night each lamp lights a pool of its own (the falloff is squared). If the lamps reach too far the room turns evenly orange and stops looking like night.
@@ -143,7 +144,13 @@ Dark mode (`prefers-color-scheme`) is night. `shared.night` goes from 0 (day) to
 
 ## When frames are drawn
 
-Drawing is costly, so `main.js` does it only as needed. At full speed while `awake`: the camera, the pointer's lean or a highlight is moving, or night is falling. At 30 a second while only the steam, fire and orrery move. Not at all under `prefers-reduced-motion` once the view has settled; time is frozen there too. **Anything new that changes the picture must set `awake = true`.**
+Drawing is costly, so `main.js` does it only as needed:
+- At full speed while `awake`: the camera, the pointer's lean, a highlight or day/night dusk is moving.
+- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `lab`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer) and `LIVE_NIGHT` (adds `colophon`).
+- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen).
+- At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
+
+`stage.js` caps render targets at `MAX_PIXELS = 3840 * 2160` (unless `?ss=` is set), packs `oI` into `RGBA8`, uses an `R8` shadow target, and skips the extra `inked` copy pass when target dimensions match the canvas's physical pixels. **Anything new that changes the picture must set `awake = true`.**
 
 ## Rules
 
@@ -155,6 +162,5 @@ Drawing is costly, so `main.js` does it only as needed. At full speed while `awa
 ## Not done yet
 
 - Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when most frames take over 24 ms.
-- **Large screens:** the room is drawn at twice the window's width and height with no upper limit, about 930 MB of render targets at 3840×2160. `resize()` in `stage.js` needs a cap.
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.
