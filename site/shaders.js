@@ -166,7 +166,10 @@ void main(){
  if(night>0.){ float In; vec3 nl=nightTone(c,N,Vd,ao,sun,edge,In); dark=night<1.?mix(dark,smoothstep(.22,.1,In),night):smoothstep(.22,.1,In); lit=night<1.?mix(lit,nl,night):nl; }
 #if KIND!=9
  // hatching, along the surface, where the shadow is deepest
- if(sun<.5){ float m=dark+smoothstep(.6,.42,ao)*.9; if(m>.05){ vec2 q=p*mat2(.8,-.6,.6,.8); float hs=q.y*34.+vn(q*7.)*1.1; float br=step(.3,vn(vec2(q.x*5.,floor(hs)*2.3))); ink=max(ink,ln(fract(hs)-.5,w*.6*clamp(m,0.,1.))*step(.15,m)*br*fine(vec2(hs),.5)*.75); } }
+ if(sun<.5){ float m=dark+smoothstep(.6,.42,ao)*.9; if(m>.05){ vec2 q=p*mat2(.8,-.6,.6,.8); float hs=q.y*34.+vn(q*7.)*1.1; float br=step(.3,vn(vec2(q.x*5.,floor(hs)*2.3))); ink=max(ink,ln(fract(hs)-.5,w*.6*clamp(m,0.,1.))*step(.15,m)*br*fine(vec2(hs),.5)*.75);
+  // where it is darkest, a second set crosses the first
+  if(m>.55){ vec2 q2=p*mat2(.8,.6,-.6,.8); float hs2=q2.y*30.+vn(q2*6.+5.)*1.1; float br2=step(.35,vn(vec2(q2.x*5.+9.,floor(hs2)*2.3)));
+   ink=max(ink,ln(fract(hs2)-.5,w*.55*clamp((m-.55)*2.2,0.,1.))*br2*fine(vec2(hs2),.5)*.7); } } }
 #endif
  if(gleam>0.){ float g=kind==4.?smoothstep(.1,.25,c.r-c.b):1.; lit=mix(lit,kind==4.?vec3(1.,.8,.42):c*1.1+.08,g*night*gleam); }
 #endif
