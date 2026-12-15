@@ -95,6 +95,7 @@ URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets su
 `node tools/bench.mjs [view,view,…] [width] [height] [supersampling] [frames] [--root dir]` (defaults `home,night-home 1280 720 2 15`). Views are named as in `shot.mjs`. For each it loads `?still`, times `frames` calls of `paint()` from `stage.js`, each waited for with a 1-pixel `readPixels`, and prints the median and fastest frame in ms and how long the page took to be ready.
 
 - It runs in SwiftShader, on the CPU, so the numbers are not frame rates. Fragment shading dominates there, as it does on a real card at 2× supersampling, so it ranks changes to shaders, overdraw and render targets well. It says nothing about draw-call overhead or GPU bandwidth.
+- SwiftShader runs the fragment shader even for fragments a depth prepass has hidden, so it gives no credit for less overdraw (a prepass that cut shaded fragments per pixel from 1.81 to 1.00 measured 3% slower here). For such changes, count shaded fragments instead: additive counting materials, read back with `readRenderTargetPixels`.
 - Compare before and after on the same machine, one run at a time, with nothing else busy. Runs vary by a few percent; differences under ~5% are noise.
 - To compare against another branch without switching, check it out in a worktree and pass its `site/` with `--root`: `git worktree add /tmp/base master && node tools/bench.mjs home --root /tmp/base/site`.
 - An optimisation should change no pixels: render before and after with `shot.mjs` and `cmp` them.
