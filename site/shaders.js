@@ -195,8 +195,11 @@ vec3 haze(vec2 q,float depth){ vec3 d=normalize(vRay); float D=min(depth/max(.2,
  float l=dot(s,vec3(.4,.35,.25)),j=(fbm(q/7.)-.5)*.28; float q_=clamp(floor(log2(max(l,.01)/3.8)+1.+j),0.,4.); return s/max(l,.001)*q_; }
 float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
- for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d); b[i]=texture(tI,u+O[i]*d); }
+ // a heavy outline round each shape, light lines inside it, and both a little heavier the nearer they are
+ float nr=clamp(2.2*inversesqrt(z0),.85,1.35);
+ for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d*.8*nr); b[i]=texture(tI,u+O[i]*d*.8*nr); }
  for(int i=0;i<4;i+=2){ float l=abs(1./a[i].w+1./a[i+1].w-2./z0)*z0; e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.003,abs(b[i].x-b[i+1].x)+abs(b[i].y-b[i+1].y))); }
+ for(int i=0;i<4;i++){ float z=texture(tN,u+O[i]*d*2.*nr).w; e=max(e,smoothstep(.07,.14,abs(z-z0)/min(z,z0))); }
  float w=i0.z,zz=z0,hw=i0.w; out_=hw>.95?1.:0.; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].z; hw=b[i].w; } hot=hw>.95?0.:min(1.,hw/.9); return e*w; }
 void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
