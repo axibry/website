@@ -522,7 +522,7 @@ with at((-2.75,-2.9,0),(0,0,.35)):
     box('brass',(0,-.3,.43),(.15,.05,.17)); ball('glowcyan',(0,-.33,.43),.03,10)
 if 1:
     with at((-1.95,-1.55,.02),(-.12,.06,1.45)):      # space helmet, on the rug, turned so its visor shows in profile from home
-        ball('enamel',(0,0,.2),.23,26,(1,1,.98)); lathe('visor',[(.17,0),(.14,.06),(.07,.095),(0,.105)],(0,-.135,.22),(H90,0,0),n=28); band('gold',.165,.2,.07,(0,-.14,.22),(H90,0,0),n=32); band('copper',.17,.21,.07,(0,0,.02),n=30); [cyl('metal2',(s*.235,0,.2),.07,.05,(0,H90,0),16) for s in(-1,1)]; tube('cord',[(.2,.1,.08),(.4,.16,.03),(.55,-.05,.03),(.42,-.3,.03),(.6,-.42,.03)],.02,7)
+        ball('enamel',(0,0,.2),.23,26,(1,1,.98)); lathe('visor',[(.17,0),(.14,.06),(.07,.095),(0,.105)],(0,-.135,.22),(H90,0,0),n=28); band('gold',.165,.2,.07,(0,-.14,.22),(H90,0,0),n=32); band('copper',.17,.21,.07,(0,0,.02),n=30); [cyl('metal2',(s*.235,0,.2),.07,.05,(0,H90,0),16) for s in(-1,1)]; tube('cord',[(.2,.1,.08),(.398,.155,.07),(.548,-.053,.057),(.421,-.299,.019),(.601,-.417,.008)],.02,7)   # heights undo the helmet's tilt so the cord lies on the rug
         # an antenna and rivets round the collar, set aside from R so nothing built after them moves
         with aside(): tube('metal2',[(.06,.1,.38),(.08,.13,.5),(.1,.15,.58)],.006,6,pid=.83,tint=.4); lathe('glowcyan',[(0,-.018),(.016,0),(0,.018)],(.1,.15,.6),n=10,pid=.84,tint=.5)
         with aside():
