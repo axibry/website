@@ -1,9 +1,10 @@
-// node tools/art.mjs [name,name] : makes all the cabin art on the basic HTML pages, in site/assets/. Run it again when the room changes.
-//   cabin   cabin-<width>.webp, the wide picture at the top: the home view with the HUD hidden, trimmed above and below
+// node tools/art.mjs [name,name] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
+//   og      previews/home.png (1600x900) and site/assets/og.jpg (1200x675), the home view with the HUD visible
+//   cabin   cabin-<width>.webp, the wide picture at the top of basic.html: home with the HUD hidden, trimmed above and below
 //   about projects writing lab links colophon   pic-<name>.webp, the picture above each section
-//   Each of those is made twice: by day, and as <name>-night for dark mode
+//   Each of cabin and pic-* is made twice: by day, and as <name>-night for dark mode
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
-// With names it makes only those. Everything takes about ten minutes without a GPU, trim a few seconds
+// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds
 import { chromium } from "playwright-core";
 import http from "http";
 import fs from "fs";
@@ -22,7 +23,8 @@ const PICTURES = {
   colophon: { eye: [1.15, 0.95, 1.1],   at: [1.98, 2.4, 0.75],   top: 200 }, // the robot
 };
 
-const all = ["cabin", ...Object.keys(PICTURES), "trim"];
+const OG = { view: [1600, 900], width: 1200, quality: 0.88 };
+const all = ["og", "cabin", ...Object.keys(PICTURES), "trim"];
 const wanted = process.argv[2]?.split(",") ?? all;
 const unknown = wanted.filter(name => !all.includes(name));
 if (unknown.length) {
@@ -30,8 +32,9 @@ if (unknown.length) {
   process.exit(1);
 }
 
-const SITE = path.resolve(import.meta.dirname, "../site");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
+const ROOT = path.resolve(import.meta.dirname, "..");
+const SITE = path.join(ROOT, "site");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".glb": "model/gltf-binary", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const BLANK = `<!DOCTYPE html><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>`;
 
 const server = http.createServer((req, res) => {
@@ -54,30 +57,35 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 const desk = await browser.newPage(); // shrinks, draws and encodes, so nothing else needs installing
 desk.on("pageerror", e => console.error("PAGEERROR", e.message));
 
-function save(name, base64) {
-  const file = path.join(SITE, "assets", `${name}.webp`);
-  fs.writeFileSync(file, Buffer.from(base64, "base64"));
+function saveFile(file, buf) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, buf);
   console.log(path.relative(process.cwd(), file), Math.round(fs.statSync(file).size / 1000), "KB");
 }
+const save = (name, base64, ext = "webp") => saveFile(path.join(SITE, "assets", `${name}.${ext}`), Buffer.from(base64, "base64"));
 
-// a still of the room without the HUD, as PNG
-async function photograph([width, height], [x, y, w, h], night, query = "") {
+// a still of the room as a PNG buffer (optionally hiding the HUD and clipping)
+async function photograph([width, height], clip, night, query = "", hideHud = true) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: night ? "dark" : "light" });
   page.on("pageerror", e => console.error("PAGEERROR", e.message));
-  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
-    document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
-  }));
+  if (hideHud) {
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
+      document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
+    }));
+  }
   await page.goto(`${url}?still&ss=2${query}`);
   await page.waitForFunction("window.READY", null, { timeout: 240000 });
   await page.waitForTimeout(1000);
-  const png = await page.screenshot({ clip: { x, y, width: w, height: h }, timeout: 240000 });
+  const opts = { timeout: 240000 };
+  if (clip) opts.clip = { x: clip[0], y: clip[1], width: clip[2], height: clip[3] };
+  const png = await page.screenshot(opts);
   await page.close();
-  return png.toString("base64");
+  return png;
 }
 
-const shrink = (png, width, quality) => desk.evaluate(async ([png, width, quality]) => {
+const shrink = (png, width, quality, mime = "image/webp") => desk.evaluate(async ([b64, width, quality, mime]) => {
   const img = new Image();
-  img.src = `data:image/png;base64,${png}`;
+  img.src = `data:image/png;base64,${b64}`;
   await img.decode();
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -85,8 +93,8 @@ const shrink = (png, width, quality) => desk.evaluate(async ([png, width, qualit
   const g = canvas.getContext("2d");
   g.imageSmoothingQuality = "high";
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/webp", quality).split(",")[1];
-}, [png, width, quality]);
+  return canvas.toDataURL(mime, quality).split(",")[1];
+}, [png.toString("base64"), width, quality, mime]);
 
 const drawTrim = () => desk.evaluate(async () => {
   const { makeTextures, glyph } = await import("./textures.js");
@@ -121,6 +129,11 @@ const drawTrim = () => desk.evaluate(async () => {
 
 try {
   await desk.goto(`${url}blank`);
+  if (wanted.includes("og")) {
+    const png = await photograph(OG.view, null, false, "", false);
+    saveFile(path.join(ROOT, "previews/home.png"), png);
+    save("og", await shrink(png, OG.width, OG.quality, "image/jpeg"), "jpg");
+  }
   if (wanted.includes("trim")) for (const [name, data] of Object.entries(await drawTrim())) save(`trim-${name}`, data);
   for (const night of [false, true]) {
     const suffix = night ? "-night" : "";
