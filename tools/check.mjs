@@ -295,7 +295,7 @@ try {
     await ready(fp);
     await fp.evaluate(() => window.__park());
 
-    // Settle home, measure render passes per painted frame (2 or 3 depending on copyPass), then measure 1 s at 60 Hz
+    // Settle home, measure render passes per painted frame (depth prepass, room, ink, and copyPass when used: 3 or 4), then measure 1 s at 60 Hz
     const { passes, fpsHome } = await fp.evaluate(() => {
       window.__tick(60, 100);
       const p0 = CABIN.frames;
@@ -307,7 +307,7 @@ try {
     });
     check(
       "idle home throttles to ~30 fps",
-      (passes === 2 || passes === 3) && fpsHome >= 25 && fpsHome <= 35,
+      (passes === 3 || passes === 4) && fpsHome >= 25 && fpsHome <= 35,
       `passes=${passes} fps=${fpsHome}`
     );
 
