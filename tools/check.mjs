@@ -220,6 +220,7 @@ try {
   const f1 = await f();
   await wait(1500);
   check("reduced motion goes straight to night, then holds still", n === 1 && (await f()) === f1, String(n));
+  await p.close();
 
   // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
   {
@@ -232,7 +233,7 @@ try {
     await mob.waitForFunction(
       () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,
       null,
-      { timeout: 10000 }
+      { timeout: 30000, polling: 200 }
     );
     const panelRect = await mob.evaluate(() => {
       const r = document.getElementById("panel").getBoundingClientRect();

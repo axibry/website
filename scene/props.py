@@ -85,13 +85,15 @@ def banner(m,x,y,z,w,h,rz=0,tail=0):
 def pennants(a,b,sag,n,m=('cloth1','flagB','flagC','flagD','flagE')):
     a,b=V(a),V(b); f=lambda t:a.lerp(b,t)-V((0,0,sag*4*t*(1-t))); tube('cord',[f(i/8) for i in range(9)],.007,5,k=3); d=(b-a).normalized()
     for i in range(n):
-        p=f((i+.5)/n); w=.075; emit(m[i%len(m)],[p-d*w,p+d*w,p+V((U(-.02,.02),U(-.03,.03),-.2))],[(0,1,2)],[[(0,0),(1,0),(.5,1)]]); ball('gold',p+V((0,0,-.21)),.014,7)
+        p=f((i+.5)/n); w=.075; tip=p+V((U(-.02,.02),U(-.03,.03),-.2)); emit(m[i%len(m)],[p-d*w,p+d*w,tip],[(0,1,2)],[[(0,0),(1,0),(.5,1)]]); ball('gold',tip+V((0,0,-.008)),.014,7)
 def vine(P,n,m='leafA',r=.013):
     Q=smoothpath(P,8); tube('leafB',Q,r,5,k=1)
     for i in range(n):
         q=Q[int(i/n*(len(Q)-1))]; a=U(0,tau); l=U(.08,.15); d=V((cos(a)*.7,sin(a)*.7,U(-1,-.1))).normalized(); sd=d.cross(V((0,0,1))).normalized()
         sheet(R.choice([m,m,'leafB']),lambda u,v:q+d*l*v+sd*(u-.5)*l*.75*sin(v**.75*pi),2,4)
-    for i in range(n//7): ball(R.choice(['shroom','glowpink','gold']),Q[R.randrange(len(Q))]+V((U(-.04,.04),U(-.04,.04),-.05)),.026,8)
+    for i in range(n//7):
+        q=Q[R.randrange(len(Q))]; bp=q+V((U(-.03,.03),U(-.03,.03),-.045))
+        tube('leafB',[q,bp],.005,4,k=1); ball(R.choice(['shroom','glowpink','gold']),bp,.026,8)
 def robot(c,rz):
   """sits against the wall, legs out, hands on its knees. Faces -y"""
   with at(c,(0,0,rz)):

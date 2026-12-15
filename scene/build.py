@@ -533,9 +533,12 @@ for i in range(5): a=i*tau/5; tube('leafB',[(2.95,-1.75,.3),(2.95+cos(a)*.1,-1.7
 # ---- hanging things
 lantern(-1.35,FY,2.5,3.1); lantern(-1.95,1.6,2.45,3.2,'glowpink',.85); lantern(1.9,1.55,2.55,3.2,'glowwarm',.8); lantern(1.05,FY,2.72,3.1,'glowcyan',.7); lantern(-3.0,-3.2,2.3,3.3,'glowwarm',1)
 for x,y in((-2.25,FY),(-.75,1.55),(-1.5,1.55),(.5,FY),(1.5,1.55),(-.2,FY)):        # herb bunches
-    z=3.1 if abs(x)<2 else 2.94; tube('cord',[(x,y,z),(x,y,z-.25)],.006,5,k=1); m=R.choice(['leafA','leafB','herb'])
-    for i in range(13): a=U(0,tau); q=U(.05,.13); l=U(.25,.45); tube(R.choice([m,m,'herb']),[(x,y,z-.2),(x+cos(a)*q*.4,y+sin(a)*q*.4,z-.2-l*.5),(x+cos(a)*q,y+sin(a)*q,z-.2-l)],lambda t:.006+.016*sin(t*pi*.9),5,k=3); 
-    for i in range(4): a=U(0,tau); ball(R.choice(['shroom','glowpink','gold']),(x+cos(a)*.1,y+sin(a)*.1,z-.6-U(0,.08)),.028,8)
+    z=3.1 if abs(x)<2 else 2.94; tube('cord',[(x,y,z),(x,y,z-.25)],.006,5,k=1); m=R.choice(['leafA','leafB','herb']); tips=[]
+    for i in range(13):
+        a=U(0,tau); q=U(.05,.13); l=U(.25,.45); tip=V((x+cos(a)*q,y+sin(a)*q,z-.2-l)); tips.append((l,tip))
+        tube(R.choice([m,m,'herb']),[(x,y,z-.2),(x+cos(a)*q*.4,y+sin(a)*q*.4,z-.2-l*.5),tip],lambda t:.006+.016*sin(t*pi*.9),5,k=3)
+    for _,tip in sorted(tips,key=lambda p:-p[0])[:4]:
+        ball(R.choice(['shroom','glowpink','gold']),tip+V((0,0,-.01)),.028,8)
     band('cloth1',.02,.032,.04,(x,y,z-.21),n=10)
 cable((-1.95,FY-.05,3.1),(.1,FY-.05,3.2),.35); cable((-.2,FY-.09,3.2),(1.95,FY-.06,3.1),.25,'cable2',.02); cable((-1.95,1.5,3.1),(-.1,1.5,3.2),.22,'cable2'); cable((-1.6,FY,3.2),(-1.65,1.6,3.2),.3,'cable1',.018); cable((1.6,FY,3.2),(1.6,1.6,3.2),.35,'cable3');
 tube('cable1',[(-3.03,2.82,1.15),(-3.1,2.83,1.14),(-3.16,2.9,1.06),(-3.2,3.02,1.05),(-3.21,3.08,1.14),(-3.21,3.1,1.24)],.015,8)
