@@ -13,7 +13,7 @@ const VORO=`
 float voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)*.8+.1-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),r=g+h22(n+g)*.8+.1-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}return md;}
 `;
-export const vert=`in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform vec3 sway; uniform float time;
+export const vert=`invariant gl_Position; in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform vec3 sway; uniform float time;
 void main(){ vec4 w=modelMatrix*vec4(position,1.);
  if(sway.x>0.){
   if(sway.y>2.5){
