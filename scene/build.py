@@ -135,9 +135,9 @@ def shelf(wall,a,b,z,d=.24):
     if wall=='B': box('wood',((a+b)/2,Y1-d/2-.03,z),(b-a,d,.045),j=.006); br=[(a+.12,Y1),(b-.12,Y1)]
     else: s=1 if wall=='R' else -1; box('wood',(s*(W-d/2-.03),(a+b)/2,z),(d,b-a,.045),j=.006)
     for q in(a+.12,b-.12):
-        P=[(0,0),(d*.85,0),(d*.5,-.05),(.06,-.17),(0,-.2)]
+        P=[(0,-.2),(.06,-.17),(d*.5,-.05),(d*.85,0),(0,0)]
         if wall=='B': prism('wood2',P,.04,(q,Y1-.03,z-.02),(H90,0,-H90))
-        else: prism('wood2',P[::-1] if 0 else P,.04,(s*(W-.03),q,z-.02),(H90,0,pi if s>0 else 0))
+        else: prism('wood2',P,.04,(s*(W-.03),q,z-.02),(H90,0,pi if s>0 else 0))
 def fill(wall,a,b,z,d=.15):
     x=a+.05
     while x<b-.16:                             # each thing takes its own width, so neighbours never touch
@@ -243,9 +243,9 @@ with at((-3.86,-.52,.618),(0,0,.35)):
 for q,s in((NY[0],-1),(NY[1],1)):
     box('wood2',(-W+.04,q+s*.09,NH/2+.01),(.24,.2,NH+.02),j=.008); box('metal',(-W+.05,q+s*.09,.40),(.26,.22,.085))
     P=[(0,0),(.42,0),(.36,-.05),(.24,-.09),(.14,-.18),(.08,-.30),(0,-.36)]; P=[(-s*a,b) for a,b in P]; P=P if s>0 else P[::-1]
-    prism('wood',P[::-1],.17,(-W+.04,q,NH),(H90,0,H90))
+    prism('wood',P,.17,(-W+.04,q,NH),(H90,0,H90))
     P2=[(.05,-.04),(.24,-.04),(.20,-.08),(.12,-.13),(.05,-.22)]; P2=[(-s*a,b) for a,b in P2]; P2=P2 if s>0 else P2[::-1]
-    prism('wood2',P2[::-1],.195,(-W+.04,q,NH),(H90,0,H90))
+    prism('wood2',P2,.195,(-W+.04,q,NH),(H90,0,H90))
     ball('brass',(-W+.145,q-s*.10,NH-.09),.016,8)
 box('wood2',(-W+.04,ym,NH+.065),(.26,ly+.44,.13),j=.006); box('wood',(-W+.055,ym,NH+.142),(.29,ly+.48,.034),j=.004)
 for i in range(9): ball('brass',(-W+.175,NY[0]-.08+(ly+.16)*i/8,NH+.065),.016,8)
@@ -379,7 +379,7 @@ with at((SX,SY,.06),(0,0,-2.15)):               # local +x = front
         for i in range(8): a=i*tau/8+.2; ball('brass',(cos(a)*.21,sin(a)*.21,.06),.018,8)
         box('iron',(0,.3,.02),(.12,.05,.05)); tube('brass',[(-.03,-.27,.03),(-.03,-.33,.08),(.03,-.33,.08),(.03,-.27,.03)],.012,6)
     # upper gauge cluster (use painted dialTex on the main central pressure gauge)
-    for a,z,r in((0,1.33,.1),(.5,1.3,.065),(-.5,1.3,.065),(.95,.7,.07),(-.95,.7,.07)):
+    for a,z,r in((0,1.33,.1),(.5,1.3,.065),(-.5,1.3,.065),(.95,.59,.07),(-.95,.59,.07)):
         with at((cos(a)*(.45 if z>1 else .475),sin(a)*(.45 if z>1 else .475),z),(0,H90,a)):
             band('brass',r*.8,r,.08,n=24)
             disc_face('dial',r*.82,.024,24,pid=.51,tint=.5) if r>.08 else lathe('glowcyan',[(r*.8,.02),(0,.025)],n=20)
@@ -396,11 +396,11 @@ with at((2.98,-.36,.065),(0,0,1.05)):
     tube('iron',[(-.042,0,.71),(-.042,0,.14),(-.042,.038,.08)],.008,7,k=2); cyl('brass',(-.042,0,.67),.016,.09,n=10)
     tube('iron',[(.042,0,.71),(.042,0,.16)],.008,7,k=1); cyl('brass',(.042,0,.67),.016,.09,n=10); box('iron',(.042,0,.10),(.09,.016,.13),(.08,0,0))
 for i,(dx,z) in enumerate(((0,.1),(.17,.1),(.34,.1),(.09,.24),(.26,.24),(.17,.37))):
-    with at((3.0+dx-.1,1.2,z),(H90,0,0)): lathe('wood2',[(.078,-.25),(.082,.25)],n=10,wob=.1); lathe('cutwood',[(0,.251),(.08,.251)],n=10); lathe('cutwood',[(.08,-.251),(0,-.251)],n=10)
-# ceremonial brass-hilted dagger mounted on the right wall between bookcase and stove
-with at((W-.055,1.48,1.76),(0,0,0)):
+    with at((3.0+dx-.1,1.2,z),(H90,0,0)): lathe('wood2',[(.078,-.25),(.082,.25)],n=10,wob=.1); lathe('cutwood',[(.08,.251),(0,.251)],n=10); lathe('cutwood',[(0,-.251),(.08,-.251)],n=10)
+# ceremonial brass-hilted dagger mounted on the right wall between iron arch and wall pipes
+with at((W-.055,1.38,1.76),(0,0,0)):
     for dz in(.06,-.08): cyl('iron',(.025,0,dz),.007,.05,(0,H90,0),8)
-    prism('metal2',[(-.022,0),(.022,0),(0,-.26)],.014,(-.012,0,-.02),(H90,0,H90))
+    prism('metal2',[(0,-.26),(.022,0),(-.022,0)],.014,(-.012,0,-.008),(H90,0,H90))
     box('brass',(-.012,0,.0),(.026,.13,.022)); cyl('wood2',(-.012,0,.065),.016,.11,n=12); ball('gold',(-.012,0,.13),.024,10)
 # ---- low table with a star-map projector
 TX,TY=.75,-.75
