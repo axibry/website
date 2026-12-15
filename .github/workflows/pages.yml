@@ -29,6 +29,7 @@ jobs:
           cache-dependency-path: tools/package-lock.json
       - run: npm --prefix tools ci
       - run: node tools/content.mjs
+      - run: node tools/lint.mjs
       # don't publish a site whose navigation is broken
       - run: npx --prefix tools playwright-core install --with-deps chromium-headless-shell
       - run: node tools/check.mjs

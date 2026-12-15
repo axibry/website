@@ -1,28 +1,386 @@
-// node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links, dark mode, reduced motion). Exits 1 if anything fails. Takes a minute or two without a GPU
-import {chromium} from "playwright-core"; import http from "http"; import fs from "fs"; import path from "path";
-const root=path.resolve(import.meta.dirname,"../site"), MT={".html":"text/html",".js":"text/javascript",".css":"text/css",".glb":"model/gltf-binary",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml"};
-const srv=http.createServer((q,r)=>{ const f=path.join(root,path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/,"/index.html")); fs.readFile(f,(e,b)=>{ r.writeHead(e?404:200,{"content-type":MT[path.extname(f)]||"application/octet-stream"}); r.end(b); }); }).listen(0,"127.0.0.1"); await new Promise(r=>srv.once("listening",r));
-const b=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]}), U=`http://127.0.0.1:${srv.address().port}/`; let bad=0;
-const p=await b.newPage({viewport:{width:800,height:450}}); p.on("pageerror",e=>{ bad++; console.log("FAIL page error:",e.message); });
-const ready=()=>p.waitForFunction("window.CABIN&&CABIN.frames>6",null,{timeout:120000}), wait=ms=>p.waitForTimeout(ms);
+// node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
+// dark mode, #theme toggle, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
+// Exits 1 if anything fails. Takes ~2 minutes without a GPU.
+import { chromium } from "playwright-core";
+import http from "http";
+import fs from "fs";
+import path from "path";
+
+const root = path.resolve(import.meta.dirname, "../site");
+const MT = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".glb": "model/gltf-binary",
+  ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+};
+
+const notFound = [];
+const srv = http
+  .createServer((q, r) => {
+    const clean = path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/, "/index.html");
+    const f = path.join(root, clean);
+    fs.readFile(f, (e, b) => {
+      if (e) notFound.push(q.url);
+      r.writeHead(e ? 404 : 200, { "content-type": MT[path.extname(f)] || "application/octet-stream" });
+      r.end(b);
+    });
+  })
+  .listen(0, "127.0.0.1");
+await new Promise(r => srv.once("listening", r));
+
+const b = await chromium.launch({
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+});
+const U = `http://127.0.0.1:${srv.address().port}/`;
+let bad = 0;
+const consoleIssues = [];
+
+const check = (what, ok, detail = "") => {
+  if (!ok) bad++;
+  console.log(ok ? "ok  " : "FAIL", what, ok ? "" : detail);
+};
+
+function watch(page, tag) {
+  page.on("pageerror", e => {
+    bad++;
+    console.log("FAIL", `${tag} pageerror:`, e.message);
+  });
+  page.on("requestfailed", req => {
+    // Navigations to about:blank intentionally abort in-flight subresources; ignore net::ERR_ABORTED
+    const reason = req.failure()?.errorText || "";
+    if (reason === "net::ERR_ABORTED") return;
+    bad++;
+    console.log("FAIL", `${tag} requestfailed:`, req.url(), reason);
+  });
+  page.on("console", msg => {
+    const t = msg.type();
+    if (t === "error" || t === "warning") consoleIssues.push(`${tag} console.${t}: ${msg.text()}`);
+  });
+}
+
+const p = await b.newPage({ viewport: { width: 800, height: 450 } });
+watch(p, "desktop");
+const ready = (page = p) => page.waitForFunction("window.CABIN&&CABIN.frames>6", null, { timeout: 120000 });
+const wait = ms => p.waitForTimeout(ms);
+
 // a place is right when the camera's goal, the address, the panel and its heading (as written in basic.html) all agree
-const headings=await (async()=>{ await p.goto(U+"basic.html"); return p.evaluate(()=>Object.fromEntries([...document.querySelectorAll("main>section")].map(s=>[s.id,s.querySelector("h2")?.textContent]))); })();
-async function expect(what,goal,hash=goal==="home"?"":"#"+goal){ const s=await p.evaluate(()=>({goal:CABIN.goal,hash:location.hash,open:document.querySelector("#panel").classList.contains("open"),h2:document.querySelector("#words h2")?.textContent}));
-  const ok=s.goal===goal&&s.hash===hash&&s.open===(goal!=="home")&&(goal==="home"||s.h2===headings[goal]); if(!ok) bad++; console.log(ok?"ok  ":"FAIL",what,ok?"":JSON.stringify(s)); }
-const middle=k=>p.evaluate(k=>{ const b=CABIN.places[k].box, v=b.getCenter(b.min.clone()).project(CABIN.cam); return [(v.x*.5+.5)*innerWidth,(.5-v.y*.5)*innerHeight]; },k);
-try{
-  await p.goto(U+"?ss=.25"); await ready(); await expect("load","home");
-  for(const k of await p.evaluate(()=>Object.keys(CABIN.places).filter(k=>k!=="home"))){ const [x,y]=await middle(k); await p.mouse.click(Math.max(4,x),y); await wait(300); await expect("click "+k,k);
-    await p.keyboard.press("Escape"); await p.waitForFunction(()=>CABIN.places.home.eye.toArray().every((v,i)=>Math.abs(CABIN.now[i]-v)<.1),null,{timeout:120000}); }
-  await expect("escape","home"); await p.click('#hud a[href="#lab"]'); await p.click('#hud a[href="#writing"]'); await wait(300); await expect("nav","writing"); await p.goBack(); await wait(300); await expect("back","lab"); await p.click("#panel .close"); await wait(300); await expect("close link","home");
-  await p.goto("about:blank"); await p.goto(U+"?ss=.25#links"); await ready(); await expect("deep link","links"); await p.goto("about:blank"); await p.goto(U+"?ss=.25#nonsense"); await ready(); await expect("unknown link","home","#nonsense");
-  await p.goto("about:blank"); await p.goto(U+"?ss=.25#constructor"); await ready(); await expect("a link named like a JavaScript built-in","home","#constructor");
-  // dark mode is night. Switching while the page is open turns it gradually, and back
-  const turns=async(colorScheme,to)=>{ await p.emulateMedia({colorScheme}); const seen=await p.evaluate(to=>new Promise(done=>{ const all=[], t0=performance.now(), look=()=>{ all.push(CABIN.night); all.at(-1)===to||performance.now()-t0>60000?done(all):requestAnimationFrame(look); }; look(); }),to); const ok=seen.at(-1)===to&&seen.some(n=>n>0&&n<1); if(!ok) bad++; console.log(ok?"ok  ":"FAIL",colorScheme+" mode",ok?"":seen.slice(-3)); };
-  await turns("dark",1); await turns("light",0);
-  // with reduced motion nothing is drawn while nothing changes, and a click still gets there
-  await p.emulateMedia({reducedMotion:"reduce"}); await p.goto("about:blank"); await p.goto(U+"?ss=.25"); await p.waitForFunction("window.CABIN&&CABIN.frames>3",null,{timeout:120000}); await wait(3000);
-  const f=()=>p.evaluate("CABIN.frames"), f0=await f(); await wait(2000); const still=await f()===f0; if(!still) bad++; console.log(still?"ok  ":"FAIL","reduced motion holds still"); await p.click('#hud a[href="#lab"]'); await wait(1500); await expect("reduced motion nav","lab");
-  await p.emulateMedia({colorScheme:"dark"}); await wait(3000); const n=await p.evaluate("CABIN.night"), f1=await f(); await wait(1500); const set=n===1&&await f()===f1; if(!set) bad++; console.log(set?"ok  ":"FAIL","reduced motion goes straight to night, then holds still",set?"":n);
-}catch(e){ bad++; console.log("FAIL",e.message.split("\n")[0]); }
-await b.close(); srv.close(); console.log(bad?`${bad} failed`:"all ok"); process.exit(bad?1:0);
+const headings = await (async () => {
+  await p.goto(U + "basic.html");
+  return p.evaluate(() =>
+    Object.fromEntries([...document.querySelectorAll("main>section")].map(s => [s.id, s.querySelector("h2")?.textContent]))
+  );
+})();
+
+async function expect(what, goal, hash = goal === "home" ? "" : "#" + goal, page = p) {
+  const s = await page.evaluate(() => ({
+    goal: CABIN.goal,
+    hash: location.hash,
+    open: document.querySelector("#panel").classList.contains("open"),
+    h2: document.querySelector("#words h2")?.textContent,
+  }));
+  const ok =
+    s.goal === goal &&
+    s.hash === hash &&
+    s.open === (goal !== "home") &&
+    (goal === "home" || s.h2 === headings[goal]);
+  check(what, ok, JSON.stringify(s));
+}
+
+const middle = k =>
+  p.evaluate(k => {
+    const b = CABIN.places[k].box;
+    const v = b.getCenter(b.min.clone()).project(CABIN.cam);
+    return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+  }, k);
+
+const waitNight = async (to, trigger) => {
+  await trigger();
+  return p.evaluate(
+    to =>
+      new Promise(done => {
+        const all = [];
+        const t0 = performance.now();
+        const look = () => {
+          all.push(CABIN.night);
+          all.at(-1) === to || performance.now() - t0 > 60000 ? done(all) : requestAnimationFrame(look);
+        };
+        look();
+      }),
+    to
+  );
+};
+
+try {
+  // 1. Desktop load, click every station, Escape, HUD nav, Back, Close, deep links
+  await p.goto(U + "?ss=.25");
+  await ready();
+  await expect("load", "home");
+  for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
+    const [x, y] = await middle(k);
+    await p.mouse.click(Math.max(4, x), y);
+    await wait(300);
+    await expect("click " + k, k);
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(
+      () => CABIN.places.home.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.1),
+      null,
+      { timeout: 120000 }
+    );
+  }
+  await expect("escape", "home");
+  await p.click('#hud a[href="#lab"]');
+  await p.click('#hud a[href="#writing"]');
+  await wait(300);
+  await expect("nav", "writing");
+  await p.goBack();
+  await wait(300);
+  await expect("back", "lab");
+  await p.click("#panel .close");
+  await wait(300);
+  await expect("close link", "home");
+  await p.goto("about:blank");
+  await p.goto(U + "?ss=.25#links");
+  await ready();
+  await expect("deep link", "links");
+  await p.goto("about:blank");
+  await p.goto(U + "?ss=.25#nonsense");
+  await ready();
+  await expect("unknown link", "home", "#nonsense");
+  await p.goto("about:blank");
+  await p.goto(U + "?ss=.25#constructor");
+  await ready();
+  await expect("a link named like a JavaScript built-in", "home", "#constructor");
+
+  // 2. OS dark/light mode smooth transitions
+  for (const [colorScheme, to] of [
+    ["dark", 1],
+    ["light", 0],
+  ]) {
+    const seen = await waitNight(to, () => p.emulateMedia({ colorScheme }));
+    check(colorScheme + " mode", seen.at(-1) === to && seen.some(n => n > 0 && n < 1), String(seen.slice(-3)));
+  }
+
+  // 3. HUD #theme manual toggle + OS scheme change clears manual override
+  {
+    const toNight = await waitNight(1, () => p.click("#theme"));
+    const stN = await p.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
+    }));
+    check(
+      "#theme toggle to night",
+      toNight.at(-1) === 1 && toNight.some(n => n > 0 && n < 1) && stN.theme === "night" && stN.pressed === "true",
+      JSON.stringify({ tail: toNight.slice(-3), ...stN })
+    );
+
+    const toDay = await waitNight(0, () => p.click("#theme"));
+    const stD = await p.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
+    }));
+    check(
+      "#theme toggle to day",
+      toDay.at(-1) === 0 && toDay.some(n => n > 0 && n < 1) && stD.theme === "day" && stD.pressed === "false",
+      JSON.stringify({ tail: toDay.slice(-3), ...stD })
+    );
+
+    // We're in manual "day" override while OS is "light"; switching OS to "dark" should clear the override and follow OS
+    const osDark = await waitNight(1, () => p.emulateMedia({ colorScheme: "dark" }));
+    const cleared = await p.evaluate(() => document.documentElement.dataset.theme === undefined);
+    check(
+      "#theme yields to OS scheme change",
+      cleared && osDark.at(-1) === 1,
+      JSON.stringify({ cleared, tail: osDark.slice(-3) })
+    );
+    await p.emulateMedia({ colorScheme: "light" });
+  }
+
+  // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.goto("about:blank");
+  await p.goto(U + "?ss=.25");
+  await p.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
+  await wait(3000);
+  const f = () => p.evaluate("CABIN.frames");
+  const f0 = await f();
+  await wait(2000);
+  check("reduced motion holds still", (await f()) === f0);
+  await p.click('#hud a[href="#lab"]');
+  await wait(1500);
+  await expect("reduced motion nav", "lab");
+  await p.emulateMedia({ colorScheme: "dark" });
+  await wait(3000);
+  const n = await p.evaluate("CABIN.night");
+  const f1 = await f();
+  await wait(1500);
+  check("reduced motion goes straight to night, then holds still", n === 1 && (await f()) === f1, String(n));
+
+  // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
+  {
+    const mob = await b.newPage({ viewport: { width: 390, height: 800 } });
+    watch(mob, "mobile");
+    await mob.goto(U + "?ss=.25");
+    await ready(mob);
+    const noOverflow = await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await mob.click('#hud a[href="#projects"]');
+    await mob.waitForFunction(
+      () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,
+      null,
+      { timeout: 10000 }
+    );
+    const panelRect = await mob.evaluate(() => {
+      const r = document.getElementById("panel").getBoundingClientRect();
+      return { width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+    await expect("mobile nav to projects", "projects", "#projects", mob);
+    check(
+      "mobile layout & bottom-sheet panel",
+      noOverflow && panelRect.width >= 380 && panelRect.top > 150 && panelRect.bottom <= 802,
+      JSON.stringify({ noOverflow, panelRect })
+    );
+    await mob.click("#panel .close");
+    await mob.waitForTimeout(300);
+    await expect("mobile close panel", "home", "", mob);
+    await mob.close();
+  }
+
+  // 6. Idle frame throttling with a deterministic fake rAF clock
+  {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 450 } });
+    await ctx.addInitScript(() => {
+      const realRAF = window.requestAnimationFrame.bind(window);
+      let manual = false,
+        clock = 0,
+        pending = [],
+        onParked = null;
+      window.requestAnimationFrame = cb => {
+        if (!manual) {
+          return realRAF(t => {
+            clock = t;
+            cb(t);
+            if (manual && onParked && pending.length) {
+              const r = onParked;
+              onParked = null;
+              r();
+            }
+          });
+        }
+        pending.push(cb);
+        return pending.length;
+      };
+      window.__park = () =>
+        new Promise(res => {
+          manual = true;
+          if (pending.length) res();
+          else onParked = res;
+        });
+      window.__tick = (steps, dt = 1000 / 60) => {
+        for (let i = 0; i < steps; i++) {
+          clock += dt;
+          const q = pending.splice(0);
+          for (const cb of q) cb(clock);
+        }
+      };
+    });
+    const fp = await ctx.newPage();
+    watch(fp, "clock");
+    await fp.goto(U + "?ss=.25");
+    await ready(fp);
+    await fp.evaluate(() => window.__park());
+
+    // Settle home, measure render passes per painted frame (2 or 3 depending on copyPass), then measure 1 s at 60 Hz
+    const { passes, fpsHome } = await fp.evaluate(() => {
+      window.__tick(60, 100);
+      const p0 = CABIN.frames;
+      window.__tick(1, 1000);
+      const passes = CABIN.frames - p0;
+      const a = CABIN.frames;
+      window.__tick(60, 1000 / 60);
+      return { passes, fpsHome: (CABIN.frames - a) / Math.max(1, passes) };
+    });
+    check(
+      "idle home throttles to ~30 fps",
+      (passes === 2 || passes === 3) && fpsHome >= 25 && fpsHome <= 35,
+      `passes=${passes} fps=${fpsHome}`
+    );
+
+    // Static station (#links in daytime) should draw 0 frames once settled
+    await fp.click('#hud a[href="#links"]');
+    const dfLinks = await fp.evaluate(() => {
+      window.__tick(80, 100);
+      const a = CABIN.frames;
+      window.__tick(120, 1000 / 60);
+      return CABIN.frames - a;
+    });
+    check("idle static station (#links) draws 0 frames", dfLinks === 0, `passes/2s=${dfLinks}`);
+
+    // Writing desk (#writing in daytime) should tick at SCREEN_MS (~8.3 fps)
+    await fp.click('#hud a[href="#writing"]');
+    const fpsWriting = await fp.evaluate(passes => {
+      window.__tick(80, 100);
+      const a = CABIN.frames;
+      window.__tick(60, 1000 / 60);
+      return (CABIN.frames - a) / Math.max(1, passes);
+    }, passes);
+    check("idle writing desk throttles to ~8 fps", fpsWriting >= 6 && fpsWriting <= 11, `fps=${fpsWriting}`);
+    await ctx.close();
+  }
+
+  // 7. No-JS basic.html & compiled writing posts
+  {
+    const nojsCtx = await b.newContext({ viewport: { width: 1200, height: 800 }, javaScriptEnabled: false });
+    const np = await nojsCtx.newPage();
+    watch(np, "basic-nojs");
+    await np.goto(U + "basic.html", { waitUntil: "networkidle" });
+    // Scroll every lazy image into view so Chromium actually fetches it
+    const imgStatus = await np.evaluate(async () => {
+      const imgs = [...document.querySelectorAll("img")];
+      for (const img of imgs) {
+        img.scrollIntoView();
+        if (!img.complete) {
+          await new Promise(res => {
+            img.addEventListener("load", res, { once: true });
+            img.addEventListener("error", res, { once: true });
+            setTimeout(res, 5000);
+          });
+        }
+      }
+      return {
+        total: imgs.length,
+        broken: imgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute("src")),
+        posts: [...document.querySelectorAll('#writing a[href^="writing/"]')].map(a => a.getAttribute("href")),
+      };
+    });
+    check(
+      "basic.html (no JS) images load",
+      imgStatus.total > 0 && imgStatus.broken.length === 0,
+      JSON.stringify(imgStatus)
+    );
+    let postOk = true;
+    for (const href of imgStatus.posts) {
+      await np.goto(U + href, { waitUntil: "networkidle" });
+      const hasArticle = await np.evaluate(() => (document.querySelector("article")?.textContent?.trim().length || 0) > 20);
+      if (!hasArticle) postOk = false;
+    }
+    check(`writing posts (no JS, ${imgStatus.posts.length} page(s))`, postOk);
+    await nojsCtx.close();
+  }
+
+  // 8. Clean console & zero 404s across all pages
+  check("zero HTTP 404s", notFound.length === 0, notFound.join(", "));
+  check("zero console warnings/errors", consoleIssues.length === 0, consoleIssues.slice(0, 5).join(" | "));
+} catch (e) {
+  bad++;
+  console.log("FAIL", e.message.split("\n")[0]);
+}
+
+await b.close();
+srv.close();
+console.log(bad ? `${bad} failed` : "all ok");
+process.exit(bad ? 1 : 0);

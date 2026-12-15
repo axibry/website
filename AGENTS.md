@@ -19,7 +19,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
 | `scene/lamplight.py` | Bakes the night lamps' light, and the shadows they cast, into the vertices |
-| `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, and single-sided backfaces across all station cameras |
+| `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, single-sided backfaces, camera clearance, click boxes and lamp bounds |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
@@ -34,8 +34,8 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
-| `tools/` | `content.mjs` compiles Markdown to HTML, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `art.mjs` makes the pictures and woven bands on `basic.html`, `check.mjs` tests navigation |
-| `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `check.mjs` and, if it passes, deploys `site/` to GitHub Pages on push to `master` |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `art.mjs` makes the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
+| `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
 
@@ -52,7 +52,8 @@ node tools/content.mjs                                   # compile content/*.md 
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/art.mjs                                       # remake the art on basic.html, ~10 min
-node tools/check.mjs                                     # navigation test, 1-2 min
+node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
+node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~2 min
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.

@@ -9,6 +9,10 @@ Checks:
   3. Every emitted material name exists in site/materials.js.
   4. Multi-camera BVH raycast from home and all station cameras flags any single-sided face
      whose first-hit normal faces away from the camera (backface visible).
+  5. Camera clearance & line-of-sight: no camera stands inside/grazing geometry or blocked within 35 cm.
+  6. Station click boxes: positive extents, clickable screen coverage from desktop home,
+     and non-overlapping along rays from home to each clamped box center.
+  7. Lamps in site/lamps.js sit inside the cabin envelope with positive reach.
 """
 import collections
 import math
@@ -38,17 +42,75 @@ def parse_materials():
     return mats
 
 
-def parse_cameras():
+def parse_stations():
     text = open(os.path.join(ROOT, "site/stations.js"), encoding="utf-8").read()
     cams = {"home": (V((-0.1, -5.0, 1.75)), V((0.12, 0.0, 1.62)), 50.0)}
+    boxes = {}
     num = r"[-+]?(?:\d+\.?\d*|\.\d+)"
     vec = rf"\[\s*({num})\s*,\s*({num})\s*,\s*({num})\s*\]"
-    pat = rf"(\w+)\s*:\s*\{{[^}}]*eye\s*:\s*{vec}[^}}]*at\s*:\s*{vec}"
+    pat = rf"(\w+)\s*:\s*\{{[^}}]*eye\s*:\s*{vec}[^}}]*at\s*:\s*{vec}[^}}]*box\s*:\s*\[\s*{vec}\s*,\s*{vec}\s*\]"
     for m in re.finditer(pat, text):
-        eye = V((float(m.group(2)), float(m.group(3)), float(m.group(4))))
-        at = V((float(m.group(5)), float(m.group(6)), float(m.group(7))))
-        cams[m.group(1)] = (eye, at, 52.0)
-    return cams
+        g = m.groups()
+        name = g[0]
+        eye = V((float(g[1]), float(g[2]), float(g[3])))
+        at = V((float(g[4]), float(g[5]), float(g[6])))
+        p0 = V((float(g[7]), float(g[8]), float(g[9])))
+        p1 = V((float(g[10]), float(g[11]), float(g[12])))
+        cams[name] = (eye, at, 52.0)
+        boxes[name] = (p0, p1)
+    return cams, boxes
+
+
+def parse_lamps():
+    text = re.sub(r"//[^\n]*", "", open(os.path.join(ROOT, "site/lamps.js"), encoding="utf-8").read())
+    num = r"[-+]?(?:\d+\.?\d*|\.\d+)"
+    vec = rf"\[\s*({num})\s*,\s*({num})\s*,\s*({num})\s*\]"
+    col = rf"(?:\[\s*{num}\s*,\s*{num}\s*,\s*{num}\s*\]|[A-Z_]+)"
+    entry = rf"\[\s*{vec}\s*,\s*{col}\s*,\s*({num})\s*\]"
+    out = {}
+    for label in ("DAY", "NIGHT"):
+        m = re.search(rf"export\s+const\s+{label}\s*=\s*\[([\s\S]*?)\];", text)
+        lamps = []
+        if m:
+            for e in re.finditer(entry, m.group(1)):
+                lamps.append((V((float(e.group(1)), float(e.group(2)), float(e.group(3)))), float(e.group(4))))
+        out[label] = lamps
+    return out
+
+
+def ray_aabb(origin, direction, bmin, bmax):
+    """Slab intersection distance t >= 0, or None if no hit (matching THREE.Ray.intersectBox)."""
+    tmin, tmax = -1e30, 1e30
+    for i in range(3):
+        d = direction[i]
+        if abs(d) < 1e-12:
+            if origin[i] < bmin[i] or origin[i] > bmax[i]:
+                return None
+        else:
+            t1 = (bmin[i] - origin[i]) / d
+            t2 = (bmax[i] - origin[i]) / d
+            if t1 > t2:
+                t1, t2 = t2, t1
+            tmin = max(tmin, t1)
+            tmax = min(tmax, t2)
+            if tmin > tmax:
+                return None
+    if tmax < 0.0:
+        return None
+    return max(tmin, 0.0)
+
+
+def project_ndc(pt, eye, at, fov_deg, aspect):
+    fwd = (at - eye).normalized()
+    right = fwd.cross(V((0.0, 0.0, 1.0))).normalized()
+    up = right.cross(fwd).normalized()
+    rel = pt - eye
+    z = rel.dot(fwd)
+    if z <= 0.1:
+        return None
+    half_h = math.tan(math.radians(fov_deg) * 0.5)
+    half_w = half_h * aspect
+    return (rel.dot(right) / (z * half_w), rel.dot(up) / (z * half_h))
 
 
 def caller_loc():
@@ -165,7 +227,8 @@ ALLOW_BACKFACE = {
 def main():
     t0 = time.time()
     mats = parse_materials()
-    cams = parse_cameras()
+    cams, boxes = parse_stations()
+    lamps = parse_lamps()
     issues = []
 
     emitted = []       # list of (mat, pid, loc, world_verts, local_faces)
@@ -293,6 +356,72 @@ def main():
 
     for (mat, loc), (cnt, pt, cset) in sorted(bf_hits.items(), key=lambda kv: -kv[1][0]):
         issues.append(f"BACKFACE_RAY   {mat:10s} hits={cnt:4d}  cams={','.join(sorted(cset))}  at {loc}  sample={pt}")
+
+    # 5. Camera eye clearance & line-of-sight
+    for cname, (eye, at, _fov) in cams.items():
+        _loc, _nor, idx, dist = bvh.find_nearest(eye, 0.25)
+        if idx is not None and dist < 0.08:
+            mat, _n, loc = tri_meta[idx]
+            issues.append(f"CAM_TOO_CLOSE  {cname:10s} dist={dist:.3f}m to {mat} at {loc}")
+        d = (at - eye).normalized()
+        hit, _hn, idx, dist = bvh.ray_cast(eye, d, 0.35)
+        if idx is not None:
+            mat, _n, loc = tri_meta[idx]
+            issues.append(f"CAM_BLOCKED    {cname:10s} hit {mat} at {dist:.3f}m ({loc})")
+
+    # 6. Station click-box extents, desktop home clickable area, and non-overlap (matching view.js pick())
+    home_eye, home_at, home_fov = cams["home"]
+    fwd = (home_at - home_eye).normalized()
+    right = fwd.cross(V((0.0, 0.0, 1.0))).normalized()
+    up = right.cross(fwd).normalized()
+    half_h = math.tan(math.radians(home_fov) * 0.5)
+    half_w = half_h * (16.0 / 9.0)
+
+    def pick_home(ray_dir):
+        best_name, best_t = None, 1e30
+        for other, (ob0, ob1) in boxes.items():
+            t = ray_aabb(home_eye, ray_dir, ob0, ob1)
+            if t is not None and t < best_t:
+                best_t, best_name = t, other
+        return best_name
+
+    # Measure clickable screen coverage on 16:9 desktop home (skip top ~8% HUD strip)
+    hit_counts = collections.Counter()
+    GW, GH = 64, 36
+    for iy in range(3, GH):
+        sy = (1.0 - 2.0 * (iy + 0.5) / GH) * half_h
+        for ix in range(GW):
+            sx = (2.0 * (ix + 0.5) / GW - 1.0) * half_w
+            got = pick_home((fwd + right * sx + up * sy).normalized())
+            if got is not None:
+                hit_counts[got] += 1
+
+    for name, (p0, p1) in boxes.items():
+        if any(p1[i] <= p0[i] for i in range(3)):
+            issues.append(f"BOX_INVALID    {name:10s} min={tuple(p0)} max={tuple(p1)}")
+            continue
+        if hit_counts[name] < 12:
+            issues.append(f"BOX_UNCLICKABLE {name:9s} only {hit_counts[name]} visible pick cells on 16:9 home")
+        # Also verify the clamped box-center click target (used by check.mjs) hits this station first
+        ctr = (p0 + p1) * 0.5
+        ndc = project_ndc(ctr, home_eye, home_at, home_fov, 16.0 / 9.0)
+        if ndc is not None:
+            cx = max(-0.99, min(0.99, ndc[0]))
+            cy = max(-0.99, min(0.99, ndc[1]))
+            got = pick_home((fwd + right * (cx * half_w) + up * (cy * half_h)).normalized())
+            if got != name:
+                issues.append(f"BOX_OCCLUDED   {name:10s} home click ray hits {got} first (ndc=({cx:.2f},{cy:.2f}))")
+
+    # 7. Lamps in site/lamps.js sit inside the cabin envelope with positive reach
+    for label, llist in lamps.items():
+        if not llist:
+            issues.append(f"LAMPS_EMPTY    {label}")
+        for idx, (pos, reach) in enumerate(llist):
+            if reach <= 0:
+                issues.append(f"LAMP_REACH     {label}[{idx}] reach={reach}")
+            roof_z = 4.5 - abs(pos.x) * 0.5 + 0.1 if pos.x > -3.6 else 2.6
+            if not (-5.2 <= pos.x <= 3.7 and -5.2 <= pos.y <= 3.3 and 0.0 <= pos.z <= roof_z):
+                issues.append(f"LAMP_BOUNDS    {label}[{idx}] pos=({pos.x:.2f},{pos.y:.2f},{pos.z:.2f}) outside cabin")
 
     dt = time.time() - t0
     print(f"CHECKED {len(emitted)} emits, {len(all_tris)} tris across {len(cams)} cameras in {dt:.2f}s")
