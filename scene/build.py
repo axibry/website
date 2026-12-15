@@ -122,6 +122,7 @@ with at((WC[0],Y1-.08,WC[1]),(H90,0,0)):       # local: x right, y up, z toward 
             ball('brass',(.975,0,.07),.05,12); ball('brass',(WR-.02,0,.1),.045,12)
             tube('metal2',[(1.04,.02,0),(1.15,.13,0),(1.32,.16,0),(1.36,.08,0),(1.28,.06,0)],.014,6); tube('metal2',[(1.04,-.02,0),(1.15,-.13,0),(1.32,-.16,0),(1.36,-.08,0),(1.28,-.06,0)],.014,6)
     for i in range(16):
+        if i==12: continue                     # bottom of the window frame seats into the stone plinth
         a=i*tau/16
         if i%4==0: 
             with at((cos(a)*(WR+.33),sin(a)*(WR+.33),0),(0,0,a)): prism('metal',[(-.06,-.2),(.06,-.13),(.16,0),(.06,.13),(-.06,.2)],.22); lathe('glowcyan',[(.06,0),(.05,.03),(0,.05)],(.03,0,.11),n=14); band('brass',.06,.085,.06,(.03,0,.12),n=18)
