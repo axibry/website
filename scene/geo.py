@@ -129,8 +129,8 @@ def band(mat,r0,r1,d,c=(0,0,0),rot=(0,0,0),a0=0,a1=tau,n=64,uvn=None,**k):
     rm=(r0+r1)/2*(a1-a0)
     for i in range(n):
         for e in range(4):
-            p,q=i*4+e,i*4+(e+1)%4; fs.append((p,p+4,q+4,q)[::-1]); u0,u1=[(x/n*(uvn or rm)) for x in(i,i+1)]; w=1 if uvn else r1-r0
-            us.append([(u0,0),(u1,0),(u1,w),(u0,w)][::-1] if e!=2 else [(u0,w),(u1,w),(u1,0),(u0,0)][::-1]); sm.append(e in(1,3))
+            p,q=i*4+e,i*4+(e+1)%4; fs.append((p,p+4,q+4,q)); u0,u1=[(x/n*(uvn or rm)) for x in(i,i+1)]; w=1 if uvn else r1-r0
+            us.append([(u0,0),(u1,0),(u1,w),(u0,w)] if e!=2 else [(u0,w),(u1,w),(u1,0),(u0,0)]); sm.append(e in(1,3))
     if abs(a1-a0-tau)>1e-4: fs+= [(0,1,2,3),(n*4+3,n*4+2,n*4+1,n*4)]; us+=[[(0,0),(.1,0),(.1,.1),(0,.1)]]*2; sm+=[False]*2
     emit(mat,vs,fs,us,sm,m=T(c,rot),**k)
 def prism(mat,poly,d,c=(0,0,0),rot=(0,0,0),s=1,**k):
