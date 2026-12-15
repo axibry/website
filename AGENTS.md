@@ -34,7 +34,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
-| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg` and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg` and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -51,6 +51,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
+node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min
 node tools/art.mjs                                       # remake previews/home.png, og.jpg and basic.html art, ~6-10 min
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
@@ -88,6 +89,15 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
 URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
+
+## Benchmarking
+
+`node tools/bench.mjs [view,view,…] [width] [height] [supersampling] [frames] [--root dir]` (defaults `home,night-home 1280 720 2 15`). Views are named as in `shot.mjs`. For each it loads `?still`, times `frames` calls of `paint()` from `stage.js`, each waited for with a 1-pixel `readPixels`, and prints the median and fastest frame in ms and how long the page took to be ready.
+
+- It runs in SwiftShader, on the CPU, so the numbers are not frame rates. Fragment shading dominates there, as it does on a real card at 2× supersampling, so it ranks changes to shaders, overdraw and render targets well. It says nothing about draw-call overhead or GPU bandwidth.
+- Compare before and after on the same machine, one run at a time, with nothing else busy. Runs vary by a few percent; differences under ~5% are noise.
+- To compare against another branch without switching, check it out in a worktree and pass its `site/` with `--root`: `git worktree add /tmp/base master && node tools/bench.mjs home --root /tmp/base/site`.
+- An optimisation should change no pixels: render before and after with `shot.mjs` and `cmp` them.
 
 ## Coordinates
 
