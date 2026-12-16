@@ -41,6 +41,11 @@ uniform float night,gleam,sheen; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMP
 ${NOISE}
 #if KIND==2
 ${VORO}
+// the plaster's cracks, both scales, drawn once by crackFrag into a texture over the plaster's extent (crackBox: corner, 1/size)
+uniform sampler2D crack; uniform vec4 crackBox;
+vec2 cracks(vec2 p,bool big,bool small){ vec2 u=(p-crackBox.xy)*crackBox.zw;
+ if(all(greaterThanEqual(u,vec2(0.)))&&all(lessThanEqual(u,vec2(1.)))) return texture(crack,u).rg;
+ vec2 q=p*1.25+vec2(fbm(p*3.),fbm(p*3.+9.))*.32; return vec2(big?voro(q):1.,small?voro(q*3.1):1.); }
 #endif
 // a constant-width ink line where d (any field) crosses 0; gone once the pattern is too fine to read
 float ln(float d,float w){float f=max(fwidth(d),1e-6);return (1.-smoothstep(w-.6,w+.6,abs(d)/f));}
@@ -107,9 +112,9 @@ void main(){
 #elif KIND==2
  float fm1=fbm(p*.75+4.),fm2=fbm(p*.9+14.);
  if(fm1>.44||fm2>.56){
-  vec2 q=p*1.25+vec2(fbm(p*3.),fbm(p*3.+9.))*.32;
-  if(fm1>.44){ float v=voro(q); ink=ln(v-.012,w*.8)*smoothstep(.5,.56,fm1); }
-  if(fm2>.56){ float v2=voro(q*3.1); ink=max(ink,ln(v2-.02,w*.6)*smoothstep(.62,.66,fm2)); }
+  vec2 v=cracks(p,fm1>.44,fm2>.56);
+  if(fm1>.44) ink=ln(v.x-.012,w*.8)*smoothstep(.5,.56,fm1);
+  if(fm2>.56) ink=max(ink,ln(v.y-.02,w*.6)*smoothstep(.62,.66,fm2));
  }
  float fp=fbm(p*.8+31.); c=mix(c,c*vec3(.9,.78,.92),step(.64,fp)); ink=max(ink,ln(fp-.64,w*.8)*.9);
  c=mix(c,c*vec3(1.04,.9,.86),step(.55,fbm(p*.5+2.)));
@@ -218,3 +223,9 @@ void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b
   float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.);
   c=night<1.?mix(c,n,night):n; }
  oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,0.,1.); }`;
+
+// the plaster's two crack fields for p over crackBox: what frag would work out at every pixel, worked out once per texel
+export const crackFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform vec4 crackBox;
+${NOISE}
+${VORO}
+void main(){ vec2 p=crackBox.xy+vUv/crackBox.zw, q=p*1.25+vec2(fbm(p*3.),fbm(p*3.+9.))*.32; o=vec4(voro(q),voro(q*3.1),0.,1.); }`;

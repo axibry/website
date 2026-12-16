@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { P, query, sorry } from "./common.js";
 import { MATS } from "./materials.js";
 import { DAY, NIGHT } from "./lamps.js";
-import { vert, frag, postFrag } from "./shaders.js";
+import { vert, frag, postFrag, crackFrag } from "./shaders.js";
 import { makeTextures } from "./textures.js";
 import { makeScreen } from "./screen.js";
 
@@ -48,6 +48,32 @@ export function castSun(without) {
   without.forEach(o => (o.visible = true));
 }
 
+// The plaster's cracks cost two voronoi searches (9 then 25 cells, twice) per pixel, on the biggest surfaces in the room.
+// They depend only on where the pixel is on its wall, so they are drawn once, here, into a texture covering every wall
+// coordinate the plaster can have: each of p's two axes is one of x, y or z, so one square spans them all
+const CRACK = 2048;
+export function bakeCracks(room) {
+  const box = new THREE.Box3();
+  room.traverse(o => { if (o.isMesh && o.material.name === "plaster") box.expandByObject(o); });
+  if (box.isEmpty()) return;
+  const lo = Math.min(box.min.x, box.min.y, box.min.z) - 0.05, hi = Math.max(box.max.x, box.max.y, box.max.z) + 0.05;
+  const rt = new THREE.WebGLRenderTarget(CRACK, CRACK, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  const crackBox = { value: new THREE.Vector4(lo, lo, 1 / (hi - lo), 1 / (hi - lo)) };
+  const pass = fullscreen(new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    depthTest: false,
+    vertexShader: "out vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
+    fragmentShader: crackFrag,
+    uniforms: { crackBox },
+  }));
+  renderer.setRenderTarget(rt);
+  renderer.render(pass, flat);
+  renderer.setRenderTarget(null);
+  pass.children[0].material.dispose();
+  shared.crack.value = rt.texture;
+  shared.crackBox.value.copy(crackBox.value);
+}
+
 // ---- materials
 // Uniforms every material shares
 export const shared = {
@@ -69,6 +95,8 @@ export const shared = {
   hotA: { value: new THREE.Vector3() },
   hotB: { value: new THREE.Vector3() },
   hotK: { value: 0 },
+  crack: { value: null },
+  crackBox: { value: new THREE.Vector4(1e6, 1e6, 1, 1) }, // far away: until bakeCracks runs, frag works the cracks out itself
 };
 
 export let screen = null; // the desk terminal, initialised while cabin.glb downloads

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, resize, coarser, paint } from "./stage.js";
+import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, resize, coarser, paint } from "./stage.js";
 import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
@@ -169,6 +169,7 @@ async function start() {
   const castNothing = [sky, steam]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
+  bakeCracks(room);
 
   // Compile every program and upload every texture now, while the loading text still shows. With KHR_parallel_shader_compile
   // the compiling happens off the main thread; without this it all lands in the first frame, which stalls for a moment.
