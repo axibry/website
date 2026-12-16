@@ -169,9 +169,11 @@ async function start() {
   castSun(castNothing);
 
   // Compile every program and upload every texture now, while the loading text still shows. With KHR_parallel_shader_compile
-  // the compiling happens off the main thread; without this it all lands in the first frame, which stalls for a moment
+  // the compiling happens off the main thread; without this it all lands in the first frame, which stalls for a moment.
+  // Without the extension compileAsync() is compile() and a short wait, but it warns: do the same quietly
   room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) renderer.initTexture(t); });
-  await renderer.compileAsync(scene, cam);
+  if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(scene, cam);
+  else { renderer.compile(scene, cam); await new Promise(r => setTimeout(r, 10)); }
 
   if (!STILL) {
     load.style.opacity = 0;

@@ -60,8 +60,6 @@ function watch(page, tag) {
   });
   page.on("console", msg => {
     const t = msg.type();
-    // three.js says so when compileAsync() can't compile in parallel: true of the headless test browser, harmless anywhere
-    if (t === "warning" && msg.text().includes("KHR_parallel_shader_compile extension not supported")) return;
     if (t === "error" || t === "warning") consoleIssues.push(`${tag} console.${t}: ${msg.text()}`);
   });
 }
