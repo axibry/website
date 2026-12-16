@@ -31,6 +31,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/shaders.js` | `vert`: wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
+| `site/sound.js` | Optional 3D ambient soundscape: CC0/Public Domain loops in `site/assets/audio/` + subtle Web Audio hums, lazy-loaded via `#sound` |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
@@ -55,7 +56,8 @@ node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graph
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
 node tools/art.mjs                                       # remake previews/home.png, og.jpg and basic.html art, ~6-10 min
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
-node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
+node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
+node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~3 min
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.

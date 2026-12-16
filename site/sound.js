@@ -1,0 +1,618 @@
+// Ambient sound for the cabin: CC0 / Public Domain field recordings placed in the room,
+// paired with subtle Web Audio hums for the stove boiler, orrery, desk terminal and dozing robot.
+// Nothing is fetched until the visitor turns sound on. The listener rides on the camera,
+// and day/night forest ambience cross-fades with shared.night.
+import * as THREE from "three";
+import { P } from "./common.js";
+
+// Where each sound stands, in Blender coordinates (x right, y toward window, z up)
+export const AT = {
+  window:   [0.35,  3.80, 2.00], // outside the great round window
+  stove:    [2.55,  0.15, 0.74], // red reactor-stove firebox (Lab)
+  kettle:   [1.35, -0.58, 0.68], // steaming brass tea kettle on the low table (Projects)
+  orrery:   [0.64, -0.62, 0.95], // floating holographic star-map projector (Projects)
+  terminal: [-2.70, 2.88, 1.15], // round survey terminal on the desk (Writing)
+  robot:    [1.95,  2.35, 0.65], // old robot dozing by its charging box (Colophon)
+  cat:      [-1.05, 2.54, 1.15], // driftwood cat tree beside the window (About)
+};
+
+export const FILES = {
+  fire:         "assets/audio/fire.mp3",
+  kettle:       "assets/audio/kettle.mp3",
+  purr:         "assets/audio/purr.mp3",
+  forestDay:    "assets/audio/forest-day.mp3",
+  forestNight:  "assets/audio/forest-night.mp3",
+  space:        "assets/audio/space.mp3",
+};
+
+const STORE = "cabin-sound";
+const FADE_IN = 0.9;
+const FADE_OUT = 0.45;
+const SMOOTH = 0.06;
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smoothstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// Strip MP3 encoder padding from both ends and crossfade the tail onto the head so loops never click
+function seamless(ctx, raw, trimSec = 0.06, xfadeSec = 0.35) {
+  const sr = raw.sampleRate;
+  const trim = Math.min(Math.floor(trimSec * sr), Math.floor(raw.length * 0.05));
+  const usable = raw.length - trim * 2;
+  const xf = Math.min(Math.floor(xfadeSec * sr), Math.floor(usable * 0.25));
+  const len = Math.max(1, usable - xf);
+  const out = ctx.createBuffer(raw.numberOfChannels, len, sr);
+  for (let c = 0; c < raw.numberOfChannels; c++) {
+    const src = raw.getChannelData(c);
+    const dst = out.getChannelData(c);
+    for (let i = 0; i < len; i++) dst[i] = src[trim + i];
+    for (let i = 0; i < xf; i++) {
+      const t = i / xf;
+      dst[i] = src[trim + i] * Math.sin(t * Math.PI * 0.5) + src[trim + len + i] * Math.cos(t * Math.PI * 0.5);
+    }
+  }
+  return out;
+}
+
+// Soft warm pink-ish noise buffer for subtle timber room air
+function makeRoomAir(ctx, seconds = 6) {
+  const sr = ctx.sampleRate, len = sr * seconds;
+  const buf = ctx.createBuffer(2, len, sr);
+  let seed = 1337;
+  const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = rand();
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + w * 0.5362) * 0.045;
+    }
+  }
+  return seamless(ctx, buf, 0.05, 0.8);
+}
+
+function setParam(param, val, now, instant) {
+  if (instant) {
+    param.setValueAtTime(val, now);
+  } else {
+    param.setTargetAtTime(val, now, SMOOTH);
+  }
+}
+
+function makePanner(ctx, pos, refDistance, rolloffFactor) {
+  const p = ctx.createPanner();
+  p.panningModel = "HRTF";
+  p.distanceModel = "inverse";
+  p.refDistance = refDistance;
+  p.maxDistance = 20;
+  p.rolloffFactor = rolloffFactor;
+  const v = P(...pos);
+  p.positionX.value = v.x;
+  p.positionY.value = v.y;
+  p.positionZ.value = v.z;
+  return p;
+}
+
+function loopNode(ctx, buf, rate = 1, offset = 0) {
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  s.loop = true;
+  s.playbackRate.value = rate;
+  s.start(0, offset % buf.duration);
+  return s;
+}
+
+// Build the full cabin audio graph onto any BaseAudioContext (live AudioContext or OfflineAudioContext)
+function buildGraph(ctx, buffers, only = null) {
+  const want = name => !only || only.includes(name);
+
+  // Master bus with gentle warm glue and safety limiter
+  const master = ctx.createGain();
+  master.gain.value = 1;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -10;
+  comp.knee.value = 12;
+  comp.ratio.value = 3;
+  comp.attack.value = 0.02;
+  comp.release.value = 0.25;
+  master.connect(comp).connect(ctx.destination);
+
+  const timers = [];
+  const winPos = P(...AT.window);
+  const camPos = new THREE.Vector3();
+  const fwd = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const toSrc = new THREE.Vector3();
+  const focused = []; // { pos: THREE.Vector3, gain: GainNode, base: number, floor: number, nightBoost?: number }
+
+  function addFocus(pos, base, floor = 0.35, nightBoost = 0) {
+    const g = ctx.createGain();
+    g.gain.value = base;
+    focused.push({ pos: P(...pos), gain: g, base, floor, nightBoost });
+    return g;
+  }
+
+  // ---- 1. Room-wide cabin warmth (subtle interior air so quiet nooks still breathe)
+  if (want("room")) {
+    const air = loopNode(ctx, makeRoomAir(ctx, 7));
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 320;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 55;
+    const g = ctx.createGain();
+    g.gain.value = 0.065;
+    air.connect(hp).connect(lp).connect(g).connect(master);
+  }
+
+  // ---- 2. Alien forest outside the great round window (stereo, day/night crossfade + glass filter)
+  let winDayGain = null, winNightGain = null, winDayLp = null, winNightLp = null, winPan = null, winBus = null;
+  if (want("window")) {
+    winBus = ctx.createGain();
+    winBus.gain.value = 0.24;
+    winPan = ctx.createStereoPanner();
+    winPan.pan.value = 0;
+
+    winDayLp = ctx.createBiquadFilter();
+    winDayLp.type = "lowpass";
+    winDayLp.frequency.value = 1200;
+    winDayLp.Q.value = 0.55;
+    winDayGain = ctx.createGain();
+    winDayGain.gain.value = 0.34;
+    loopNode(ctx, buffers.forestDay, 1, 1.3).connect(winDayLp).connect(winDayGain).connect(winPan);
+
+    winNightLp = ctx.createBiquadFilter();
+    winNightLp.type = "lowpass";
+    winNightLp.frequency.value = 2600;
+    winNightLp.Q.value = 0.55;
+    winNightGain = ctx.createGain();
+    winNightGain.gain.value = 0;
+    loopNode(ctx, buffers.forestNight, 1, 0.7).connect(winNightLp).connect(winNightGain).connect(winPan);
+
+    winPan.connect(winBus).connect(master);
+  }
+
+  // ---- 3. Red reactor-stove (hearth crackle sample + warm low boiler hum)
+  if (want("stove")) {
+    const pan = makePanner(ctx, AT.stove, 1.65, 1.1);
+    const foc = addFocus(AT.stove, 1.0, 0.42);
+    foc.connect(pan).connect(master);
+
+    const fg = ctx.createGain();
+    fg.gain.value = 1.05;
+    loopNode(ctx, buffers.fire, 1, 2.1).connect(fg).connect(foc);
+
+    // Subtle low metallic reactor/boiler warmth beneath the fire crackle
+    const humBus = ctx.createGain();
+    humBus.gain.value = 0.072;
+    const humLp = ctx.createBiquadFilter();
+    humLp.type = "lowpass";
+    humLp.frequency.value = 210;
+    for (const [hz, amp] of [[61, 0.75], [122.4, 0.28], [183, 0.1]]) {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      o.connect(g).connect(humLp);
+      o.start(0);
+    }
+    // Very slow breathing pressure swell on the reactor
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.016;
+    lfo.connect(lfoG).connect(humBus.gain);
+    lfo.start(0);
+    humLp.connect(humBus).connect(foc);
+  }
+
+  // ---- 4. Steaming brass tea kettle on the low table (Projects)
+  if (want("kettle")) {
+    const pan = makePanner(ctx, AT.kettle, 1.15, 1.55);
+    const foc = addFocus(AT.kettle, 1.0, 0.35);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 4600;
+    const g = ctx.createGain();
+    g.gain.value = 0.65;
+    loopNode(ctx, buffers.kettle, 1, 0.5).connect(lp).connect(g).connect(foc).connect(pan).connect(master);
+  }
+
+  // ---- 5. Holographic star-map orrery (slowed NASA Cassini plasma waves + delicate glassy fifth shimmer)
+  if (want("orrery")) {
+    const pan = makePanner(ctx, AT.orrery, 1.0, 1.8);
+    const foc = addFocus(AT.orrery, 1.0, 0.18, 0.25);
+    foc.connect(pan).connect(master);
+
+    // Slowed Cassini plasma waves — warm celestial texture
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 920;
+    bp.Q.value = 0.85;
+    const sg = ctx.createGain();
+    sg.gain.value = 0.48;
+    loopNode(ctx, buffers.space, 0.52, 3.4).connect(bp).connect(sg).connect(foc);
+
+    // Delicate crystalline harmonic shimmer (D5 + A5 + E6 softly breathing as the rings spin)
+    const chord = ctx.createGain();
+    chord.gain.value = 0.068;
+    const clp = ctx.createBiquadFilter();
+    clp.type = "lowpass";
+    clp.frequency.value = 2600;
+    for (const [hz, amp, rate] of [[587.33, 0.55, 0.17], [880.0, 0.35, 0.23], [1318.5, 0.16, 0.11]]) {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = rate;
+      const lg = ctx.createGain();
+      lg.gain.value = amp * 0.42;
+      lfo.connect(lg).connect(g.gain);
+      o.connect(g).connect(clp);
+      o.start(0);
+      lfo.start(0);
+    }
+    clp.connect(chord).connect(foc);
+  }
+
+  // ---- 6. Desk survey terminal (analog CRT hum + faint Cassini telemetry + soft radar ping)
+  if (want("terminal")) {
+    const pan = makePanner(ctx, AT.terminal, 1.0, 1.9);
+    const foc = addFocus(AT.terminal, 1.0, 0.2);
+    foc.connect(pan).connect(master);
+
+    // Quiet warm CRT/power-supply hum
+    const hum = ctx.createGain();
+    hum.gain.value = 0.075;
+    for (const [hz, amp] of [[118, 0.72], [236, 0.22], [354, 0.08]]) {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      o.connect(g).connect(hum);
+      o.start(0);
+    }
+    hum.connect(foc);
+
+    // Barely-there alien survey telemetry from NASA Cassini
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 1280;
+    bp.Q.value = 1.4;
+    const tg = ctx.createGain();
+    tg.gain.value = 0.34;
+    loopNode(ctx, buffers.space, 0.88, 9.2).connect(bp).connect(tg).connect(foc);
+
+    // Soft muted survey ping every ~3.33 s (matching screen.js `s * 0.3 % 1`)
+    const triggerPing = at => {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.setValueAtTime(1046.5, at);
+      o.frequency.exponentialRampToValueAtTime(987.8, at + 0.18);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, at);
+      env.gain.linearRampToValueAtTime(0.052, at + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
+      o.connect(env).connect(foc);
+      o.start(at);
+      o.stop(at + 0.4);
+    };
+    if (ctx instanceof OfflineAudioContext) {
+      const dur = ctx.length / ctx.sampleRate;
+      for (let t = 1.1; t < dur - 0.5; t += 1 / 0.3) triggerPing(t);
+    } else {
+      const id = setInterval(() => {
+        if (ctx.state === "running") triggerPing(ctx.currentTime + 0.03);
+      }, 3333);
+      timers.push(id);
+    }
+  }
+
+  // ---- 7. Old robot dozing by its charging box (Colophon) — sleepy low-voltage charging purr
+  if (want("robot")) {
+    const pan = makePanner(ctx, AT.robot, 0.9, 2.0);
+    const foc = addFocus(AT.robot, 1.0, 0.2, 0.25);
+    foc.connect(pan).connect(master);
+
+    const robotGain = ctx.createGain();
+    robotGain.gain.value = 0.15;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 380;
+
+    // Gentle sleepy fifth drone (82.4 Hz E2 + 164.8 Hz E3 + 247 Hz B3)
+    for (const [hz, amp] of [[82.4, 0.65], [164.8, 0.3], [247.2, 0.1]]) {
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      o.connect(g).connect(lp);
+      o.start(0);
+    }
+    // Slow breathing pulse as the robot dozes on charge
+    const breathe = ctx.createOscillator();
+    breathe.frequency.value = 0.21;
+    const bg = ctx.createGain();
+    bg.gain.value = 0.04;
+    breathe.connect(bg).connect(robotGain.gain);
+    breathe.start(0);
+    lp.connect(robotGain).connect(foc);
+  }
+
+  // ---- 8. Cats on the driftwood cat tree beside the window (About)
+  if (want("cat")) {
+    const pan = makePanner(ctx, AT.cat, 0.95, 1.85);
+    const foc = addFocus(AT.cat, 1.0, 0.25);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1800;
+    const g = ctx.createGain();
+    g.gain.value = 0.85;
+    loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(g).connect(foc).connect(pan).connect(master);
+  }
+
+  // Update AudioListener orientation/position, directional gaze focus, window glass occlusion, and day/night crossfade
+  function update(eye, at, night = 0, instant = false) {
+    const now = ctx.currentTime;
+    camPos.copy(eye);
+    fwd.copy(at).sub(eye).normalize();
+    up.set(0, 1, 0);
+    right.crossVectors(fwd, up).normalize();
+
+    const L = ctx.listener;
+    if (L.positionX) {
+      setParam(L.positionX, camPos.x, now, instant);
+      setParam(L.positionY, camPos.y, now, instant);
+      setParam(L.positionZ, camPos.z, now, instant);
+      setParam(L.forwardX, fwd.x, now, instant);
+      setParam(L.forwardY, fwd.y, now, instant);
+      setParam(L.forwardZ, fwd.z, now, instant);
+      setParam(L.upX, 0, now, instant);
+      setParam(L.upY, 1, now, instant);
+      setParam(L.upZ, 0, now, instant);
+    } else if (L.setPosition) {
+      L.setPosition(camPos.x, camPos.y, camPos.z);
+      L.setOrientation(fwd.x, fwd.y, fwd.z, 0, 1, 0);
+    }
+
+    const n = clamp(night, 0, 1);
+
+    // Gentle gaze focus: what the camera faces comes warmly forward; things beneath or behind recede
+    for (const s of focused) {
+      toSrc.copy(s.pos).sub(camPos).normalize();
+      const align = smoothstep(0.15, 0.94, toSrc.dot(fwd));
+      const gain = s.base * (s.floor + (1 - s.floor) * align) * (1 + s.nightBoost * n);
+      setParam(s.gain.gain, gain, now, instant);
+    }
+
+    if (winBus) {
+      const d = camPos.distanceTo(winPos);
+      toSrc.copy(winPos).sub(camPos).normalize();
+      const facing = smoothstep(0.35, 0.96, toSrc.dot(fwd));
+      const near = clamp((9.0 - d) / 5.0, 0, 1);
+      // Opening the glass: strongest when actually close to AND facing the round window (About)
+      const open = near * facing;
+      setParam(winDayLp.frequency, 1050 + open * 2800, now, instant);
+      setParam(winNightLp.frequency, 2200 + open * 3000, now, instant);
+      setParam(winBus.gain, 0.16 + open * 0.28 + facing * 0.05, now, instant);
+      // Equal-power day <-> night crossfade balanced for perceived loudness
+      setParam(winDayGain.gain, Math.cos(n * Math.PI * 0.5) * 0.34, now, instant);
+      setParam(winNightGain.gain, Math.sin(n * Math.PI * 0.5) * 0.66, now, instant);
+      // Gentle stereo pan toward the window without collapsing stereo width
+      setParam(winPan.pan, clamp(toSrc.dot(right) * 0.45, -0.45, 0.45), now, instant);
+    }
+  }
+
+  return { master, update, timers };
+}
+
+async function loadBuffers(ctx, only = null, base = "./") {
+  const need = new Set();
+  const want = name => !only || only.includes(name);
+  if (want("stove")) need.add("fire");
+  if (want("kettle")) need.add("kettle");
+  if (want("cat")) need.add("purr");
+  if (want("window")) { need.add("forestDay"); need.add("forestNight"); }
+  if (want("orrery") || want("terminal")) need.add("space");
+
+  const entries = await Promise.all(
+    [...need].map(async key => {
+      const res = await fetch(base + FILES[key]);
+      if (!res.ok) throw new Error(`audio ${FILES[key]}: ${res.status}`);
+      const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
+      return [key, seamless(ctx, decoded)];
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+// Live cabin sound controller wired to the HUD #sound button
+export function makeSound(button) {
+  let ctx = null, graph = null, ready = null, fadeTimer = null;
+  let want = false, loading = false;
+  let lastEye = P(-0.1, -5.0, 1.75), lastAt = P(0.12, 0, 1.62), lastNight = 0;
+  const tmpAt = new THREE.Vector3();
+
+  // Check if visitor previously opted in
+  let saved = false;
+  try { saved = localStorage.getItem(STORE) === "1"; } catch {}
+
+  function save(v) {
+    try { localStorage.setItem(STORE, v ? "1" : "0"); } catch {}
+  }
+
+  function syncBtn() {
+    if (!button) return;
+    const on = want && !loading;
+    button.classList.toggle("on", want);
+    button.classList.toggle("busy", loading);
+    button.setAttribute("aria-pressed", String(want));
+    button.setAttribute("aria-busy", String(loading));
+    const label = loading ? "Loading cabin sound" : on ? "Turn sound off" : "Turn sound on";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  }
+
+  function initCtx() {
+    if (ctx) return ctx;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error("Web Audio unsupported");
+    ctx = new AudioCtx();
+    return ctx;
+  }
+
+  async function ensure() {
+    if (ready) return ready;
+    loading = true;
+    syncBtn();
+    const ac = initCtx();
+    ready = loadBuffers(ac).then(buffers => {
+      graph = buildGraph(ac, buffers);
+      graph.master.gain.setValueAtTime(0.0001, ac.currentTime);
+      graph.update(lastEye, lastAt, lastNight, true);
+      loading = false;
+      syncBtn();
+      return graph;
+    }).catch(err => {
+      loading = false;
+      want = false;
+      ready = null;
+      ac.close().catch(() => {});
+      ctx = null;
+      syncBtn();
+      console.error("sound", err);
+      throw err;
+    });
+    return ready;
+  }
+
+  async function fadeIn() {
+    clearTimeout(fadeTimer);
+    if (!ctx) return;
+    if (ctx.state === "suspended") await ctx.resume();
+    if (!want || document.hidden || !graph) return;
+    graph.update(lastEye, lastAt, lastNight, true);
+    const now = ctx.currentTime;
+    graph.master.gain.cancelScheduledValues(now);
+    graph.master.gain.setValueAtTime(Math.max(0.0001, graph.master.gain.value), now);
+    graph.master.gain.linearRampToValueAtTime(1, now + FADE_IN);
+  }
+
+  function fadeOut(suspend = true) {
+    clearTimeout(fadeTimer);
+    if (!ctx || !graph) return;
+    const now = ctx.currentTime;
+    graph.master.gain.cancelScheduledValues(now);
+    graph.master.gain.setValueAtTime(Math.max(0.0001, graph.master.gain.value), now);
+    graph.master.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
+    if (suspend) {
+      fadeTimer = setTimeout(() => {
+        if (!want || document.hidden) ctx?.suspend().catch(() => {});
+      }, FADE_OUT * 1000 + 60);
+    }
+  }
+
+  async function turnOn() {
+    want = true;
+    save(true);
+    syncBtn();
+    try {
+      // Unlock AudioContext synchronously within the user gesture (required by iOS Safari)
+      const ac = initCtx();
+      if (ac.state === "suspended") ac.resume().catch(() => {});
+      await ensure();
+      if (want && !document.hidden) await fadeIn();
+    } catch {}
+  }
+
+  function turnOff() {
+    want = false;
+    save(false);
+    syncBtn();
+    fadeOut(true);
+  }
+
+  if (button) {
+    syncBtn();
+    button.addEventListener("click", () => {
+      clearWake();
+      if (want) turnOff();
+      else turnOn();
+    });
+  }
+
+  // If the visitor left sound on in a previous visit, resume gracefully on their first gesture
+  let wake = null;
+  function clearWake() {
+    if (!wake) return;
+    removeEventListener("pointerdown", wake, true);
+    removeEventListener("keydown", wake, true);
+    wake = null;
+  }
+  if (button && saved) {
+    want = true;
+    syncBtn();
+    wake = e => {
+      if (e.target?.closest?.("#sound")) return; // let the button's own click handler toggle it off
+      clearWake();
+      if (want) turnOn();
+    };
+    addEventListener("pointerdown", wake, { capture: true, passive: true });
+    addEventListener("keydown", wake, { capture: true, passive: true });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!want || !graph) return;
+    if (document.hidden) fadeOut(true);
+    else fadeIn();
+  });
+
+  return {
+    get state() {
+      if (!want) return "off";
+      if (loading) return "loading";
+      if (wake) return "waiting";
+      return ctx?.state === "running" ? "on" : "suspended";
+    },
+    listen(cam, night) {
+      lastEye.copy(cam.position);
+      cam.getWorldDirection(tmpAt);
+      lastAt.copy(cam.position).add(tmpAt);
+      lastNight = night;
+      if (graph && ctx?.state === "running") {
+        graph.update(lastEye, lastAt, night, false);
+      }
+    },
+  };
+}
+
+// Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
+export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./") {
+  const sr = 44100;
+  const ctx = new OfflineAudioContext(2, Math.round(sr * seconds), sr);
+  const buffers = await loadBuffers(ctx, only, base);
+  const graph = buildGraph(ctx, buffers, only);
+  graph.update(P(...eye), P(...at), night, true);
+  // Gentle 0.4 s fade-in and fade-out for clean WAV auditioning
+  const m = graph.master.gain;
+  m.setValueAtTime(0.0001, 0);
+  m.linearRampToValueAtTime(1, Math.min(0.4, seconds * 0.1));
+  m.setValueAtTime(1, Math.max(0.4, seconds - 0.4));
+  m.linearRampToValueAtTime(0.0001, seconds);
+  return ctx.startRendering();
+}

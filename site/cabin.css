@@ -16,12 +16,16 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #hud svg{width:24px;height:24px;fill:none;stroke:var(--amber);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex:none}#hud svg .f{fill:var(--amber);stroke:none}
 #hud a:hover,#hud nav a.hot{background:var(--plum)}
 #hud nav a[aria-current]{background:var(--amber);color:var(--ink)}#hud nav a[aria-current] svg{stroke:var(--ink)}#hud nav a[aria-current] .f{fill:var(--ink)}
-#hud .basic,#theme{display:flex;align-items:center;justify-content:center;align-self:center;height:34px;background:#311842;border:1.5px solid rgba(255,185,56,.45);box-shadow:2px 2px 0 #0d0414;color:var(--cream);font:400 1.0625rem/1 "Londrina Solid",sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .12s}
-#hud .basic:hover,#theme:hover{background:var(--plum);border-color:var(--amber);transform:translate(-1px,-1px)}
-#hud .basic:focus-visible,#theme:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-#theme{width:34px;padding:0;margin:0 .45rem 0 .25rem}
+#hud .basic,#theme,#sound{display:flex;align-items:center;justify-content:center;align-self:center;height:34px;background:#311842;border:1.5px solid rgba(255,185,56,.45);box-shadow:2px 2px 0 #0d0414;color:var(--cream);font:400 1.0625rem/1 "Londrina Solid",sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .12s,opacity .15s}
+#hud .basic:hover,#theme:hover,#sound:hover{background:var(--plum);border-color:var(--amber);transform:translate(-1px,-1px)}
+#hud .basic:focus-visible,#theme:focus-visible,#sound:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#sound{width:34px;padding:0;margin:0 .2rem 0 .25rem}
+#sound.on{border-color:var(--amber)}
+#sound.busy{opacity:.65}
+#theme{width:34px;padding:0;margin:0 .45rem 0 .2rem}
 #hud .basic{padding:0 .65rem;margin-right:.35rem}
-#theme svg{width:20px;height:20px}
+#theme svg,#sound svg{width:20px;height:20px}
+#sound .waves,#sound.on .mute{display:none}#sound.on .waves{display:inline}
 #theme .sun{display:none}#theme.night .moon{display:none}#theme.night .sun{display:block}
 /* the name of what's under the pointer */
 #label{position:fixed;left:0;top:0;z-index:1;padding:.3rem .8rem .35rem;background:var(--amber);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:1.375rem/1.1 "Londrina Solid",sans-serif;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
@@ -59,7 +63,7 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #nojs{position:fixed;inset:40% 1rem auto;text-align:center}#nojs a{color:var(--amber)}
 /* the bar gives up its icons, then some size, before it runs out of room */
 @media (max-width:1180px){#hud nav svg{display:none}#hud nav a,#hud .brand{padding:0 .65rem}}
-@media (max-width:900px){#hud nav a,#hud .brand{padding:0 .35rem}#hud .brand{font-size:1.5rem}#hud nav a{font-size:1.1875rem}#theme{width:32px;height:32px;margin:0 .35rem 0 .2rem}#hud .basic{height:32px;padding:0 .5rem;font-size:1rem;margin-right:.2rem}}
+@media (max-width:900px){#hud nav a,#hud .brand{padding:0 .35rem}#hud .brand{font-size:1.5rem}#hud nav a{font-size:1.1875rem}#sound{width:32px;height:32px;margin:0 .15rem 0 .2rem}#theme{width:32px;height:32px;margin:0 .35rem 0 .15rem}#hud .basic{height:32px;padding:0 .5rem;font-size:1rem;margin-right:.2rem}}
 /* dark mode, when it is night in the cabin: the panel is dark too */
 @media (prefers-color-scheme:dark){
  :root:not([data-theme="day"]){--paper2:#2f1940;--muted:#c9afd4;--border:#7e5499;--rule:rgba(249,236,214,.22);--shadow:#08020c;
@@ -78,13 +82,14 @@ html[data-theme="night"] #panel a{color:#ffc14d}html[data-theme="night"] #panel 
 html[data-theme="night"] #panel .close:hover{color:#21102b;border-color:#08020c}
 html[data-theme="night"] #panel h3::before,html[data-theme="night"] #panel ol>li::marker{color:var(--amber)}
 html[data-theme="night"] #panel blockquote{border-left-color:var(--amber)}
-/* small screens: name, theme toggle and basic page on top, the stations as a row of icons, words from below */
+/* small screens: name, sound/theme toggles and basic page on top, the stations as a row of icons, words from below */
 @media (max-width:760px){:root{--hud:104px}
- #hud{display:grid;grid-template:44px 60px/1fr auto auto;padding-left:0;padding-right:0}#hud nav{grid-area:2/1/3/4;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
- #hud .brand{padding:0 .55rem;font-size:clamp(1.3rem,6vw,1.875rem);min-width:0}
+ #hud{display:grid;grid-template:44px 60px/1fr auto auto auto;padding-left:0;padding-right:0}#hud nav{grid-area:2/1/3/5;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ #hud .brand{padding:0 .55rem;font-size:clamp(1.2rem,5.2vw,1.875rem);min-width:0}
  #hud nav a{flex-direction:column;justify-content:center;gap:.2rem;padding:0 .15rem;font-size:1rem}#hud nav svg{display:block;width:22px;height:22px}
- #theme{grid-area:1/2;width:30px;height:30px;margin:0 .35rem 0 0}#theme svg{width:18px;height:18px}
- #hud .basic{grid-area:1/3;height:30px;padding:0 .5rem;margin:0 .5rem 0 0;font-size:.95rem}
+ #sound{grid-area:1/2;width:30px;height:30px;margin:0 .3rem 0 0}#sound svg{width:18px;height:18px}
+ #theme{grid-area:1/3;width:30px;height:30px;margin:0 .35rem 0 0}#theme svg{width:18px;height:18px}
+ #hud .basic{grid-area:1/4;height:30px;padding:0 .5rem;margin:0 .5rem 0 0;font-size:.95rem}
  #panel{top:auto;left:0;width:auto;height:48%;border-left:0;border-top:3px solid var(--border);box-shadow:0 -6px 0 rgba(19,7,26,.28);transform:translateY(102%);padding:0 1.25rem 2rem}#panel::before{height:18px;margin:0 -1.25rem .9rem;border-bottom-width:2.5px}#panel .close{width:32px;height:32px;margin:.08rem .6rem 0 0}#panel .close svg{width:18px;height:18px}#panel h2{font-size:2.25rem}}
-@media (max-width:389px){#hud .brand{padding:0 .35rem;font-size:6vw}#hud .basic{padding:0 .4rem;margin-right:.35rem;font-size:.875rem}}
+@media (max-width:389px){#hud .brand{padding:0 .35rem;font-size:5.2vw}#hud .basic{padding:0 .4rem;margin-right:.35rem;font-size:.875rem}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
