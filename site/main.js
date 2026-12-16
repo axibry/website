@@ -51,7 +51,9 @@ function point(name) {
 
 let down = null;
 addEventListener("resize", () => { ui.measure(); resize(); awake = true; });
+// a still is a fixed picture: a real pointer over a visible window (shot.mjs on the GPU) must not lean the camera or highlight
 canvas.addEventListener("pointermove", e => {
+  if (STILL) return;
   view.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   awake = true;
   if (e.pointerType === "mouse") point(view.pick(e));
