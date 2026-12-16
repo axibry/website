@@ -83,7 +83,7 @@ export const steam = new THREE.Mesh(
     defines: { KIND: 6, OUTSIDE: 0, IS_SKY: 0 },
     side: THREE.DoubleSide,
     fragmentShader: frag,
-    vertexShader: `in vec4 color; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float time,ht;
+    vertexShader: `invariant gl_Position; in vec4 color; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float time,ht;
       void main(){
         float t=uv.y;
         float x=sin(t*7.-time*1.3)*.10*t+sin(t*13.-time*2.)*.03*t;

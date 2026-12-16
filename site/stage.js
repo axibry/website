@@ -208,6 +208,43 @@ export function coarser() {
   return true;
 }
 
+// ---- depth first. three.js orders opaque draws by material before distance, and every mesh has its own material, so
+// without this about 1.8 fragments per pixel run the costly `frag`. The room's depth is drawn first by twins of each
+// material that share its vertex shader (so swaying cloth lands on the same pixels; `invariant gl_Position` keeps the
+// depths equal) and colour nothing. Then the real materials draw only where they are the nearest surface.
+const twins = []; // [mesh, its material, its depth twin]
+let twinned = 0;
+function twin(m) {
+  return new THREE.ShaderMaterial({
+    glslVersion: m.glslVersion,
+    defines: m.defines,
+    uniforms: m.uniforms,
+    vertexShader: m.vertexShader,
+    fragmentShader: "void main(){}",
+    side: m.side,
+    colorWrite: false,
+  });
+}
+function prepass() {
+  let n = 0;
+  scene.traverse(o => { if (o.isMesh) n++; });
+  if (n !== twinned) { // something was added: twin whatever draws into the depth buffer
+    scene.traverse(o => {
+      const m = o.material;
+      if (!o.isMesh || !m.isShaderMaterial || m.userData.twin === false || twins.some(t => t[0] === o)) return;
+      if (!m.depthWrite || m.transparent) { m.userData.twin = false; return; }
+      twins.push([o, m, twin(m)]);
+      m.depthWrite = false; // its depth is already there
+      m.depthFunc = THREE.LessEqualDepth;
+    });
+    twinned = n;
+  }
+  for (const [mesh, , depth] of twins) mesh.material = depth;
+  renderer.render(scene, cam); // clears, then lays down depth
+  for (const [mesh, main] of twins) mesh.material = main;
+  renderer.autoClear = false;
+}
+
 export function paint() {
   cam.updateProjectionMatrix();
   ink.unproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
@@ -221,7 +258,9 @@ export function paint() {
     }
   }
   renderer.setRenderTarget(targets);
+  prepass();
   renderer.render(scene, cam);
+  renderer.autoClear = true;
   if (inked) {
     renderer.setRenderTarget(inked);
     renderer.render(inkPass, flat);
