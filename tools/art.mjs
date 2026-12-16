@@ -1,11 +1,11 @@
-// node tools/art.mjs [name,name] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
+// node tools/art.mjs [name,name] [--gpu] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
 //   og      previews/home.png (1600x900) and site/assets/og.jpg (1200x675), the home view with the HUD visible
 //   cabin   cabin-<width>.webp, the wide picture at the top of basic.html: home with the HUD hidden, trimmed above and below
 //   about projects writing lab links colophon   pic-<name>.webp, the picture above each section
 //   Each of cabin and pic-* is made twice: by day, and as <name>-night for dark mode
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
-// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds
-import { chromium } from "playwright-core";
+// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds; --gpu renders on the graphics card (browser.mjs)
+import { launch, argv } from "./browser.mjs";
 import http from "http";
 import fs from "fs";
 import path from "path";
@@ -25,7 +25,7 @@ const PICTURES = {
 
 const OG = { view: [1600, 900], width: 1200, quality: 0.88 };
 const all = ["og", "cabin", ...Object.keys(PICTURES), "trim"];
-const wanted = process.argv[2]?.split(",") ?? all;
+const wanted = argv[2]?.split(",") ?? all;
 const unknown = wanted.filter(name => !all.includes(name));
 if (unknown.length) {
   console.error(`Unknown: ${unknown.join(", ")}. Choose from ${all.join(", ")}`);
@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => {
 await new Promise(ready => server.once("listening", ready));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await launch();
 const desk = await browser.newPage(); // shrinks, draws and encodes, so nothing else needs installing
 desk.on("pageerror", e => console.error("PAGEERROR", e.message));
 

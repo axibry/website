@@ -51,6 +51,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
+node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graphics card, 4-5x faster (also art.mjs)
 node tools/art.mjs                                       # remake previews/home.png, og.jpg and basic.html art, ~6-10 min
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
@@ -68,7 +69,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 
 ## Rendering previews
 
-`node tools/shot.mjs <out-dir> <view,view,…> [width] [height] [supersampling]`. It runs its own server and creates the folder if needed.
+`node tools/shot.mjs <out-dir> <view,view,…> [width] [height] [supersampling] [--gpu]`. It runs its own server and creates the folder if needed.
 
 | View | Shows |
 | --- | --- |
@@ -79,15 +80,16 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
+- **`--gpu`** (on `shot.mjs` and `art.mjs`, set up in `tools/browser.mjs`) renders in a visible window of full Chromium, which reaches the graphics card; headless Chromium falls back to SwiftShader even when there is one. Install it once with `npx playwright-core install chromium` in `tools/`. It prints the renderer and stops if it got SwiftShader or llvmpipe. On a ChromeOS Linux container, turn on GPU support for Linux first (`/dev/dri` appears). A 1400×800 home took 4 s instead of 18 s on an Intel UHD laptop. Its pictures differ from SwiftShader's along edges, so compare renders made the same way, and on rare runs a pixel or two differ by 1/255. `check.mjs` and the deploy stay on SwiftShader.
 - Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. Don't run two large `shot.mjs` renders in parallel — CPU contention can trigger the screenshot timeout; if a single large shot times out, lower the supersampling.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - Put scratch renders outside the repo. In `previews/` only `home.png` is committed: refresh it when the look changes.
-- `shot.mjs` is repeatable, byte for byte. After a refactor, compare renders from before and after with `cmp`.
+- `shot.mjs` is repeatable, byte for byte (on SwiftShader; see `--gpu`). After a refactor, compare renders from before and after with `cmp`.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
 
 ## Coordinates
 
