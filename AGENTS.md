@@ -34,7 +34,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
-| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg` and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -53,7 +53,8 @@ node tools/compress.mjs                                  # Draco-compress cabin.
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graphics card, 4-5x faster (also art.mjs)
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
-node tools/art.mjs                                       # remake previews/home.png, og.jpg and basic.html art, ~6-10 min
+node tools/art.mjs                                       # remake previews/home.png, og.jpg, load-window*.webp & basic.html art, ~6-10 min
+node tools/art.mjs load                                  # remake only the loading WebPs (needs ffmpeg with libwebp_anim), ~30 s
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
 ```
@@ -66,7 +67,7 @@ node tools/check.mjs                                     # browser test (nav, th
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
 - Every committed version of a binary stays in the history for good: about 2.4 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
 
-Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`; then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
+Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`, `ffmpeg` (with `libwebp_anim`, for `tools/art.mjs load`); then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
 ## Rendering previews
 
@@ -139,7 +140,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs lab,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
 
 ## Writing a post
 
@@ -155,6 +156,14 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 - To tune lamps without rebuilding, edit `NIGHT` and open the page with `?lamps` in dark mode. It has no lamp shadows, so it looks a little brighter. A `--no-ao` draft always works this way.
 - `gleam` in `materials.js` makes a material glow at night: the window's script, crystals, the forest's mushrooms.
 - The moon moves to a gap in the trees that shows from `home` and `about` (`MOON` in `extras.js`). Its light on the floor is the sun's shadow map in another colour.
+
+## Loading
+
+`#load` shows a prerendered circular medallion of the round runic window (`site/assets/load-window*.webp`, 320×320, 8 frames at 3 fps) selected declaratively via `<picture>` for day/night (`prefers-color-scheme`) and static single-frame fallbacks (`prefers-reduced-motion`), paired with a compositor-only breathing aura and a thin `--p` hairline progress bar. Because WebP animation advances off the main thread in Chromium and uses a calm 3 fps cadence, any brief driver stall during shader compilation stays unobtrusive.
+
+- **HUD & deep links:** `index.html` starts with `class="loading"` on `<html>`, hiding `#hud nav` and `#theme` until reveal. `ui.js` holds off acting on the address hash until `ui.start()` runs at reveal (or immediately in `?still`), so deep links open and fly in from home rather than over the loading screen.
+- **Shader warmup & setup:** `warmup()` in `stage.js` precompiles every unique `MATS` variant, the 3 depth-prepass twins (without unused `defines`), `sky`, `steam`, `inkPass` and `copyPass` while `cabin.glb` downloads — concurrently with `KHR_parallel_shader_compile`, or finalizing one program per frame via `getUniforms()` without it. When loading live, `bakeCracks()` slices its 2048×2048 Voronoi bake into 8 scissor strips, textures upload in batches of 8, and the first full frame paints behind `#load` before it fades out. `CABIN.frames` excludes startup bake passes so `check.mjs` waits for real frames.
+- **Regenerating the medallion:** run `node tools/art.mjs load` (supports `--gpu`; requires `ffmpeg` with `libwebp_anim`).
 
 ## When frames are drawn
 

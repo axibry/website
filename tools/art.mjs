@@ -4,10 +4,13 @@
 //   about projects writing lab links colophon   pic-<name>.webp, the picture above each section
 //   Each of cabin and pic-* is made twice: by day, and as <name>-night for dark mode
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
+//   load    load-window*.webp, the animated & reduced-motion loading vignette (uses ffmpeg)
 // With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds; --gpu renders on the graphics card (browser.mjs)
 import { launch, argv } from "./browser.mjs";
+import { execFileSync } from "child_process";
 import http from "http";
 import fs from "fs";
+import os from "os";
 import path from "path";
 
 // Camera positions are Blender's, as in site/stations.js. tools/content.mjs has the finished widths and heights too
@@ -24,7 +27,16 @@ const PICTURES = {
 };
 
 const OG = { view: [1600, 900], width: 1200, quality: 0.88 };
-const all = ["og", "cabin", ...Object.keys(PICTURES), "trim"];
+const LOAD = {
+  name: "load-window",
+  eye: [0.35, -1.25, 2.0],
+  at: [0.35, 3.12, 2.0],
+  fov: 44.5,
+  size: 320,
+  fps: 3,
+  times: Array.from({ length: 8 }, (_, i) => 3.2 + 1.4 * Math.sin((i / 8) * 2 * Math.PI)),
+};
+const all = ["og", "cabin", ...Object.keys(PICTURES), "trim", "load"];
 const wanted = argv[2]?.split(",") ?? all;
 const unknown = wanted.filter(name => !all.includes(name));
 if (unknown.length) {
@@ -34,7 +46,7 @@ if (unknown.length) {
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE = path.join(ROOT, "site");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".glb": "model/gltf-binary", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".glb": "model/gltf-binary", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp" };
 const BLANK = `<!DOCTYPE html><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>`;
 
 const server = http.createServer((req, res) => {
@@ -135,6 +147,59 @@ try {
     save("og", await shrink(png, OG.width, OG.quality, "image/jpeg"), "jpg");
   }
   if (wanted.includes("trim")) for (const [name, data] of Object.entries(await drawTrim())) save(`trim-${name}`, data);
+  if (wanted.includes("load")) {
+    const view = 540, page = await browser.newPage({ viewport: { width: view, height: view } });
+    page.on("pageerror", e => console.error("PAGEERROR", e.message));
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
+      document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
+    }));
+    await page.goto(`${url}?still&ss=1.5`);
+    await page.waitForFunction("window.READY", null, { timeout: 240000 });
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cabin-load-"));
+    try {
+      for (const night of [false, true]) {
+        const suffix = night ? "-night" : "";
+        for (let i = 0; i < LOAD.times.length; i++) {
+          const t = LOAD.times[i];
+          await page.evaluate(async ([spec, night, t]) => {
+            const { P } = await import("./common.js");
+            const { cam, shared, paint } = await import("./stage.js");
+            const { animate } = await import("./extras.js");
+            cam.clearViewOffset();
+            cam.fov = spec.fov;
+            cam.aspect = 1;
+            cam.position.copy(P(...spec.eye));
+            cam.lookAt(P(...spec.at));
+            cam.updateMatrixWorld();
+            shared.night.value = night ? 1 : 0;
+            shared.time.value = t;
+            animate(t);
+            paint();
+          }, [LOAD, night, t]);
+          await page.screenshot({ path: path.join(tmp, `f_${String(i).padStart(3, "0")}.png`) });
+        }
+        const outAnim = path.join(SITE, "assets", `${LOAD.name}${suffix}.webp`);
+        const outStill = path.join(SITE, "assets", `${LOAD.name}${suffix}-still.webp`);
+        execFileSync("ffmpeg", [
+          "-y", "-hide_banner", "-loglevel", "error",
+          "-framerate", String(LOAD.fps), "-i", path.join(tmp, "f_%03d.png"),
+          "-vf", `scale=${LOAD.size}:${LOAD.size}:flags=lanczos`,
+          "-c:v", "libwebp_anim", "-quality", "70", "-compression_level", "6", "-loop", "0", outAnim,
+        ]);
+        execFileSync("ffmpeg", [
+          "-y", "-hide_banner", "-loglevel", "error",
+          "-i", path.join(tmp, "f_000.png"),
+          "-vf", `scale=${LOAD.size}:${LOAD.size}:flags=lanczos`,
+          "-c:v", "libwebp", "-quality", "76", "-compression_level", "6", outStill,
+        ]);
+        console.log(path.relative(process.cwd(), outAnim), Math.round(fs.statSync(outAnim).size / 1000), "KB");
+        console.log(path.relative(process.cwd(), outStill), Math.round(fs.statSync(outStill).size / 1000), "KB");
+      }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      await page.close();
+    }
+  }
   for (const night of [false, true]) {
     const suffix = night ? "-night" : "";
     if (wanted.includes("cabin")) {

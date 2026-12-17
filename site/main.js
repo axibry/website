@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, resize, coarser, paint } from "./stage.js";
+import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, coarser, paint } from "./stage.js";
 import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
@@ -143,19 +143,32 @@ function run() {
 
 // ---- loading
 const load = document.getElementById("load");
+const setProgress = p => load?.style.setProperty("--p", String(Math.max(0, Math.min(1, p))));
 const progress = e => {
-  const total = e.total || 2.4e6;
-  load.textContent = `Lighting the stove ${Math.min(99, Math.round((e.loaded / total) * 100))}%`;
+  const got = Math.min(1, e.loaded / (e.total || 2.4e6));
+  setProgress(got * 0.68);
 };
 
+let baseFrames = null; // passes from castSun / bakeCracks don't count as live cabin frames
 async function start() {
+  if (STILL) {
+    document.documentElement.classList.remove("loading");
+    ui.start();
+  }
+  const step = STILL ? null : () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   const draco = new DRACOLoader().setDecoderPath("./vendor/addons/libs/draco/gltf/");
   draco.preload();
   const loading = new GLTFLoader().setDRACOLoader(draco).loadAsync("./assets/cabin.glb", progress);
   await new Promise(r => setTimeout(r, 0)); // let network requests flush before painting 34 procedural canvases
+  // Start compiling shaders while cabin.glb downloads: in parallel on GPUs with KHR_parallel_shader_compile, or one
+  // unique program per frame without it so the loading view never freezes in one long stall
+  const warm = warmup(step);
+  if (step) await step();
   initTextures();
   const { scene: room } = await loading;
   draco.dispose();
+  setProgress(0.76);
+  if (step) await step();
   room.traverse(o => {
     if (!o.isMesh) return;
     o.material = mat(o.material.name);
@@ -169,17 +182,29 @@ async function start() {
   const castNothing = [sky, steam]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
-  bakeCracks(room);
+  setProgress(0.84);
+  if (step) await step();
+  await bakeCracks(room, step);
+  setProgress(0.92);
 
-  // Compile every program and upload every texture now, while the loading text still shows. With KHR_parallel_shader_compile
-  // the compiling happens off the main thread; without this it all lands in the first frame, which stalls for a moment.
-  // Without the extension compileAsync() is compile() and a short wait, but it warns: do the same quietly
-  room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) renderer.initTexture(t); });
-  if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(scene, cam);
-  else { renderer.compile(scene, cam); await new Promise(r => setTimeout(r, 10)); }
+  // Upload procedural textures in small slices so the page stays responsive, then bind all precompiled shaders
+  const upload = [];
+  room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) upload.push(t); });
+  for (let i = 0; i < upload.length; i++) {
+    renderer.initTexture(upload[i]);
+    if (step && i % 8 === 7) await step();
+  }
+  await warm.finish();
+  setProgress(1);
 
   if (!STILL) {
-    load.style.opacity = 0;
+    // Draw the first frame while the loading cover is still opaque so the reveal fades cleanly into a painted room
+    baseFrames = renderer.info.render.frame;
+    draw(performance.now() / 1000, true);
+    await new Promise(r => requestAnimationFrame(r));
+    load.classList.add("gone");
+    document.documentElement.classList.replace("loading", "shown");
+    ui.start(); // deep links (#about) open and fly in from home once the room is revealed
     run();
     return;
   }
@@ -189,6 +214,7 @@ async function start() {
     view.light(query.get("lit"));
     ui.mark(query.get("lit"));
   }
+  baseFrames = renderer.info.render.frame;
   draw(MOMENT, true);
   draw(MOMENT, true);
   window.READY = true;
@@ -202,7 +228,7 @@ window.CABIN = {
   get goal() { return view.goal; },
   get lit() { return view.lit; },
   get night() { return shared.night.value; },
-  get frames() { return renderer.info.render.frame; },
+  get frames() { return baseFrames === null ? 0 : renderer.info.render.frame - baseFrames; },
 };
 
 start().catch(e => {

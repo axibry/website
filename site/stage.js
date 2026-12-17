@@ -43,6 +43,7 @@ export function castSun(without) {
   scene.overrideMaterial = depthMat;
   renderer.setRenderTarget(shadowRT);
   renderer.render(scene, sunCam);
+  renderer.setRenderTarget(null);
   scene.overrideMaterial = null;
   depthMat.dispose();
   without.forEach(o => (o.visible = true));
@@ -52,7 +53,7 @@ export function castSun(without) {
 // They depend only on where the pixel is on its wall, so they are drawn once, here, into a texture covering every wall
 // coordinate the plaster can have: each of p's two axes is one of x, y or z, so one square spans them all
 const CRACK = 2048;
-export function bakeCracks(room) {
+export async function bakeCracks(room, step) {
   const box = new THREE.Box3();
   room.traverse(o => { if (o.isMesh && o.material.name === "plaster") box.expandByObject(o); });
   if (box.isEmpty()) return;
@@ -66,9 +67,21 @@ export function bakeCracks(room) {
     fragmentShader: crackFrag,
     uniforms: { crackBox },
   }));
-  renderer.setRenderTarget(rt);
-  renderer.render(pass, flat);
-  renderer.setRenderTarget(null);
+  // Slice the 2048x2048 Voronoi bake into strips when loading live so a single draw call never monopolises the GPU
+  const strips = step ? 8 : 1, h = CRACK / strips;
+  for (let i = 0; i < strips; i++) {
+    renderer.setRenderTarget(rt);
+    if (strips > 1) {
+      rt.scissorTest = true;
+      rt.scissor.set(0, i * h, CRACK, h);
+      renderer.autoClear = i === 0;
+    }
+    renderer.render(pass, flat);
+    renderer.autoClear = true;
+    rt.scissorTest = false;
+    renderer.setRenderTarget(null);
+    if (step && i + 1 < strips) await step();
+  }
   pass.children[0].material.dispose();
   shared.crack.value = rt.texture;
   shared.crackBox.value.copy(crackBox.value);
@@ -245,7 +258,6 @@ let twinned = 0;
 function twin(m) {
   return new THREE.ShaderMaterial({
     glslVersion: m.glslVersion,
-    defines: m.defines,
     uniforms: m.uniforms,
     vertexShader: m.vertexShader,
     fragmentShader: "void main(){}",
@@ -253,24 +265,123 @@ function twin(m) {
     colorWrite: false,
   });
 }
-function prepass() {
+function syncTwins() {
   let n = 0;
   scene.traverse(o => { if (o.isMesh) n++; });
-  if (n !== twinned) { // something was added: twin whatever draws into the depth buffer
-    scene.traverse(o => {
-      const m = o.material;
-      if (!o.isMesh || !m.isShaderMaterial || m.userData.twin === false || twins.some(t => t[0] === o)) return;
-      if (!m.depthWrite || m.transparent) { m.userData.twin = false; return; }
-      twins.push([o, m, twin(m)]);
-      m.depthWrite = false; // its depth is already there
-      m.depthFunc = THREE.LessEqualDepth;
-    });
-    twinned = n;
-  }
+  if (n === twinned) return; // something was added: twin whatever draws into the depth buffer
+  scene.traverse(o => {
+    const m = o.material;
+    if (!o.isMesh || !m.isShaderMaterial || m.userData.twin === false || twins.some(t => t[0] === o)) return;
+    if (!m.depthWrite || m.transparent) { m.userData.twin = false; return; }
+    twins.push([o, m, twin(m)]);
+    m.depthWrite = false; // its depth is already there
+    m.depthFunc = THREE.LessEqualDepth;
+  });
+  twinned = n;
+}
+function prepass() {
+  syncTwins();
   for (const [mesh, , depth] of twins) mesh.material = depth;
   renderer.render(scene, cam); // clears, then lays down depth
   for (const [mesh, main] of twins) mesh.material = main;
   renderer.autoClear = false;
+}
+
+// Precompile every unique shader program (room variants, depth twins, sky, steam, ink and copy passes) while cabin.glb
+// downloads. With KHR_parallel_shader_compile all of them compile concurrently off the main thread; without it, each
+// unique program compiles on its own turn so the browser stays responsive instead of freezing in one long stall.
+export function warmup(step) {
+  const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const temps = [];
+  const seen = new Set();
+  const jobs = []; // [object, camera, targetScene]
+
+  const add = (material, cam_ = cam, target = scene) => {
+    const mesh = new THREE.Mesh(geo, material);
+    temps.push(material);
+    jobs.push([mesh, cam_, target]);
+  };
+  for (const [, kind, o = {}] of Object.values(MATS)) {
+    const side = o.two || kind === 4 ? THREE.DoubleSide : THREE.FrontSide;
+    const key = `${kind}|${o.out ? 1 : 0}|${o.sky ? 1 : 0}|${side}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    add(new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      defines: { KIND: kind, OUTSIDE: o.out ? 1 : 0, IS_SKY: o.sky ? 1 : 0 },
+      vertexShader: vert,
+      fragmentShader: frag,
+      side,
+      uniforms: shared,
+    }));
+  }
+  for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
+    add(new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: vert,
+      fragmentShader: "void main(){}",
+      side,
+      colorWrite: false,
+      uniforms: shared,
+    }));
+  }
+  // sky, steam and orrery are already in scene; inkPass and copyPass live in their own fullscreen scenes
+  scene.traverse(o => {
+    const m = o.isMesh && o.material;
+    if (!m?.isShaderMaterial) return;
+    const key = `s|${m.vertexShader}|${m.fragmentShader}|${m.side}|${JSON.stringify(m.defines || {})}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    jobs.push([o, cam, scene]);
+    if (m.depthWrite && !m.transparent && m.vertexShader !== vert) add(twin(m));
+  });
+  jobs.push([inkPass, flat, inkPass], [copyPass, flat, copyPass]);
+
+  const kick = ([obj, c, target]) => {
+    const before = renderer.info.programs.length;
+    renderer.compile(obj, c, target);
+    return renderer.info.programs.slice(before);
+  };
+  const run = (async () => {
+    if (parallel) {
+      for (const j of jobs) kick(j);
+      return;
+    }
+    // Without KHR_parallel_shader_compile, compile() only queues shader links into the GPU command buffer; the first
+    // draw would then stall for every shader at once. Finalising one program per frame via getUniforms() drains each
+    // shader on its own turn so the browser can still paint between them
+    for (const j of jobs) {
+      if (step) await step();
+      const added = kick(j);
+      if (step) for (const p of added) p.getUniforms?.();
+    }
+  })();
+
+  // After room is in scene: bind cached programs to every real mesh & depth twin, wait for parallel compiles, then drop dummies
+  return {
+    async finish() {
+      await run;
+      syncTwins();
+      for (const [mesh, , depth] of twins) mesh.material = depth;
+      renderer.compile(scene, cam);
+      for (const [mesh, main] of twins) mesh.material = main;
+      renderer.compile(scene, cam);
+      renderer.compile(inkPass, flat);
+      renderer.compile(copyPass, flat);
+      if (parallel) {
+        await renderer.compileAsync(scene, cam);
+        await renderer.compileAsync(inkPass, flat);
+        await renderer.compileAsync(copyPass, flat);
+        // ensure depth twin programs have finished parallel link too
+        for (const [mesh, , depth] of twins) mesh.material = depth;
+        await renderer.compileAsync(scene, cam);
+        for (const [mesh, main] of twins) mesh.material = main;
+      }
+      for (const m of temps) m.dispose();
+      geo.dispose();
+    },
+  };
 }
 
 export function paint() {

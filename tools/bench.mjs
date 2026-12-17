@@ -5,7 +5,7 @@
 import {launch, argv} from "./browser.mjs"; import http from "http"; import fs from "fs"; import path from "path";
 const args=argv.slice(2), ri=args.indexOf("--root"), rootArg=ri>=0?args.splice(ri,2)[1]:null;
 const root=path.resolve(rootArg||path.resolve(import.meta.dirname,"../site")), [views="home,night-home",w=1280,h=720,ss=2,N=15]=args;
-const MT={".html":"text/html",".js":"text/javascript",".glb":"model/gltf-binary",".css":"text/css",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml",".jpg":"image/jpeg"};
+const MT={".html":"text/html",".js":"text/javascript",".glb":"model/gltf-binary",".css":"text/css",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml",".jpg":"image/jpeg",".webp":"image/webp"};
 const srv=http.createServer((q,r)=>{ const f=path.join(root,path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/,"/index.html")); fs.readFile(f,(e,b)=>{ r.writeHead(e?404:200,{"content-type":MT[path.extname(f)]||"application/octet-stream"}); r.end(b); }); }).listen(0,"127.0.0.1"); await new Promise(r=>srv.once("listening",r));
 const b=await launch();
 console.log(`${root}  ${w}x${h} ss=${ss}  ${N} frames`);
