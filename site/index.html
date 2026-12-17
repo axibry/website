@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="loading">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alexei Bendebury</title>
@@ -40,8 +40,19 @@
 </header>
 <div id="label" aria-hidden="true"></div>
 <aside id="panel" tabindex="-1" aria-label="Station" inert><a class="close" href="#" aria-label="Back to the cabin" title="Back to the cabin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a><div id="words"></div></aside>
-<div id="load" role="status">Lighting the stove</div>
-<noscript><p id="nojs">The cabin needs JavaScript. <a href="basic.html">The basic HTML page</a> has everything in it.</p></noscript>
+<div id="load" role="status">
+  <div class="plate">
+    <picture>
+      <source media="(prefers-color-scheme:dark) and (prefers-reduced-motion:reduce)" srcset="assets/load-window-night-still.webp">
+      <source media="(prefers-reduced-motion:reduce)" srcset="assets/load-window-still.webp">
+      <source media="(prefers-color-scheme:dark)" srcset="assets/load-window-night.webp">
+      <img src="assets/load-window.webp" alt="" width="320" height="320" fetchpriority="high" decoding="async">
+    </picture>
+  </div>
+  <p>Entering the cabin</p>
+  <span class="bar" aria-hidden="true"><i></i></span>
+</div>
+<noscript><style>#load{display:none}</style><p id="nojs">The cabin needs JavaScript. <a href="basic.html">The basic HTML page</a> has everything in it.</p></noscript>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

@@ -143,13 +143,18 @@ function run() {
 
 // ---- loading
 const load = document.getElementById("load");
+const setProgress = p => load?.style.setProperty("--p", String(Math.max(0, Math.min(1, p))));
 const progress = e => {
-  const total = e.total || 2.4e6;
-  load.textContent = `Lighting the stove ${Math.min(99, Math.round((e.loaded / total) * 100))}%`;
+  const got = Math.min(1, e.loaded / (e.total || 2.4e6));
+  setProgress(got * 0.68);
 };
 
 let baseFrames = null; // passes from castSun / bakeCracks don't count as live cabin frames
 async function start() {
+  if (STILL) {
+    document.documentElement.classList.remove("loading");
+    ui.start();
+  }
   const step = STILL ? null : () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   const draco = new DRACOLoader().setDecoderPath("./vendor/addons/libs/draco/gltf/");
   draco.preload();
@@ -162,6 +167,7 @@ async function start() {
   initTextures();
   const { scene: room } = await loading;
   draco.dispose();
+  setProgress(0.76);
   if (step) await step();
   room.traverse(o => {
     if (!o.isMesh) return;
@@ -176,8 +182,10 @@ async function start() {
   const castNothing = [sky, steam]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
+  setProgress(0.84);
   if (step) await step();
   await bakeCracks(room, step);
+  setProgress(0.92);
 
   // Upload procedural textures in small slices so the page stays responsive, then bind all precompiled shaders
   const upload = [];
@@ -187,13 +195,16 @@ async function start() {
     if (step && i % 8 === 7) await step();
   }
   await warm.finish();
+  setProgress(1);
 
   if (!STILL) {
     // Draw the first frame while the loading cover is still opaque so the reveal fades cleanly into a painted room
     baseFrames = renderer.info.render.frame;
     draw(performance.now() / 1000, true);
     await new Promise(r => requestAnimationFrame(r));
-    load.style.opacity = 0;
+    load.classList.add("gone");
+    document.documentElement.classList.replace("loading", "shown");
+    ui.start(); // deep links (#about) open and fly in from home once the room is revealed
     run();
     return;
   }

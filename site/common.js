@@ -16,6 +16,7 @@ export const calm = matchMedia("(prefers-reduced-motion:reduce)");
 export const dark = matchMedia("(prefers-color-scheme:dark)");
 
 export function sorry() {
-  document.getElementById("load").innerHTML =
-    '<p>The cabin couldn’t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>';
+  const load = document.getElementById("load");
+  load.className = "sorry";
+  load.innerHTML = '<p>The cabin couldn’t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>';
 }

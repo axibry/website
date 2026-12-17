@@ -66,7 +66,8 @@ function watch(page, tag) {
 
 const p = await b.newPage({ viewport: { width: 800, height: 450 } });
 watch(p, "desktop");
-const ready = (page = p) => page.waitForFunction("window.CABIN&&CABIN.frames>6", null, { timeout: 120000 });
+// ready: drawing, and past the loading screen
+const ready = (page = p) => page.waitForFunction("window.CABIN&&CABIN.frames>6&&!document.documentElement.classList.contains(\"loading\")", null, { timeout: 120000 });
 const wait = ms => p.waitForTimeout(ms);
 
 // a place is right when the camera's goal, the address, the panel and its heading (as written in basic.html) all agree
