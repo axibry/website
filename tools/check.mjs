@@ -229,6 +229,33 @@ try {
       JSON.stringify({ ...onSt, fetched: audioHits.length })
     );
 
+    // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25");
+    await ready();
+    const waitSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound reload while opted in stays visually off until gesture",
+      waitSt.state === "waiting" && waitSt.pressed === "false" && !waitSt.cls,
+      JSON.stringify(waitSt)
+    );
+    await p.click("#sound");
+    await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+    const resumeSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound resumes on a single click after reload",
+      resumeSt.state === "on" && resumeSt.pressed === "true" && resumeSt.cls,
+      JSON.stringify(resumeSt)
+    );
+
     await p.click("#sound");
     await wait(600);
     const offSt = await p.evaluate(() => ({

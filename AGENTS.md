@@ -57,6 +57,7 @@ node tools/bench.mjs home,night-home                     # time a frame (median 
 node tools/art.mjs                                       # remake previews/home.png, og.jpg and basic.html art, ~6-10 min
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
+node tools/listen.mjs --matrix all 10 --geom             # print view x source RMS/peak dBFS matrix & spatial geometry (~12 s)
 node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~3 min
 ```
 
@@ -92,7 +93,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`;
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,kettle` loads only those sound sources when audio is turned on. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
 
 ## Benchmarking
 
@@ -136,9 +137,9 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 ## Values that must change together
 
-- **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
-- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and the orrery's light in `lamps.js`.
-- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
+- **Moving furniture:** update its eye, target and click box in `stations.js` and its sound position in `AT` (`site/sound.js`), then run `check.mjs`. Click boxes must not cover each other from the home view.
+- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, the orrery's light in `lamps.js`, and `AT.kettle`/`AT.orrery` in `sound.js`.
+- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too. Update `AT` in `sound.js` if the window, stove, terminal, robot or cat tree moves.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
 - **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`. Moved furniture may need a new camera or crop in `PICTURES` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
@@ -157,6 +158,16 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 - To tune lamps without rebuilding, edit `NIGHT` and open the page with `?lamps` in dark mode. It has no lamp shadows, so it looks a little brighter. A `--no-ao` draft always works this way.
 - `gleam` in `materials.js` makes a material glow at night: the window's script, crystals, the forest's mushrooms.
 - The moon moves to a gap in the trees that shows from `home` and `about` (`MOON` in `extras.js`). Its light on the floor is the sun's shadow map in another colour.
+
+## Sound
+
+`site/sound.js` places eight ambient sources (`room`, `window`, `stove`, `kettle`, `orrery`, `terminal`, `robot`, `cat`) in the room using Web Audio HRTF panners, gaze-alignment focus (`addFocus`), and a `-10 dBFS` master compressor. Nothing is fetched until the visitor clicks `#sound`.
+
+- **Check every station, not just `home` and the source's own view.** Run `node tools/listen.mjs --matrix all 10 --geom` to see per-source RMS/peak dBFS and camera-to-source distance/gaze alignment across all views. Camera sightlines create non-obvious proximity (`colophon` sits 1.7 m off-axis from the stove; `lab` sits 1.6 m from the kettle vs. 2.8 m from the stove), so a wide `refDistance`, low `rolloffFactor`, or high `addFocus` `floor` easily makes an off-axis source drown out a neighbour.
+- **Watch peaks and frequency bands, not just RMS.** Transient-heavy samples (like `fire.mp3`, ~22 dB crest factor) sound louder than their RMS and can cross the `-10 dBFS` master compressor threshold (marked `*` in `--matrix`), ducking quieter sources. Raw field recordings can also carry sub-150 Hz rumble that masks `purr`, `robot` and `terminal`; inspect bands with `ffmpeg -i <file> -af "highpass=…,volumedetect" -f null -` and shape them with `BiquadFilterNode`s in `sound.js`.
+- **Scale paired layers together.** Multi-layer sources (`orrery` plasma + harmonic chord, `terminal` CRT hum + telemetry + ping) lose their balance if you adjust only the sample gain without scaling the companion synth bus.
+- **Check both day and night mixes.** `orrery` and `robot` get a `nightBoost`, and `window` crossfades to `forest-night.mp3`. Render offline WAVs to a scratch folder outside the repo with `node tools/listen.mjs /tmp/audio all 15` (add `--only stove,kettle` to isolate sources).
+- **Tune live in the browser:** open the cabin with `?solo=stove,kettle` to load only those sources, or turn sound on and use `CABIN.audio` in DevTools (`CABIN.audio.solo("stove")`, `CABIN.audio.mute("kettle")`, `CABIN.audio.unmute()`, `CABIN.audio.mix.stove.gain.value = 0.5`, `CABIN.audio.levels()`, `CABIN.audio.reduction`).
 
 ## When frames are drawn
 

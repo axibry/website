@@ -40,7 +40,8 @@ const ui = makeUI({
 });
 resize();
 const view = makeView(ui);
-const sound = makeSound(STILL ? null : document.getElementById("sound"));
+const solo = query.get("solo")?.split(",").map(s => s.trim()).filter(Boolean);
+const sound = makeSound(STILL ? null : document.getElementById("sound"), solo?.length ? solo : null);
 
 function point(name) {
   if (name !== view.lit) {
@@ -207,6 +208,7 @@ window.CABIN = {
   get night() { return shared.night.value; },
   get frames() { return renderer.info.render.frame; },
   get sound() { return sound.state; },
+  audio: sound.debug,
 };
 
 start().catch(e => {

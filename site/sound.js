@@ -1,5 +1,5 @@
 // Ambient sound for the cabin: CC0 / Public Domain field recordings placed in the room,
-// paired with subtle Web Audio hums for the stove boiler, orrery, desk terminal and dozing robot.
+// paired with subtle Web Audio hums for the orrery, desk terminal and dozing robot.
 // Nothing is fetched until the visitor turns sound on. The listener rides on the camera,
 // and day/night forest ambience cross-fades with shared.night.
 import * as THREE from "three";
@@ -15,6 +15,9 @@ export const AT = {
   robot:    [1.95,  2.35, 0.65], // old robot dozing by its charging box (Colophon)
   cat:      [-1.05, 2.54, 1.15], // driftwood cat tree beside the window (About)
 };
+
+export const SOURCES = ["room", "window", "stove", "kettle", "orrery", "terminal", "robot", "cat"];
+export const COMP_THRESHOLD = -10;
 
 export const FILES = {
   fire:         "assets/audio/fire.mp3",
@@ -118,12 +121,22 @@ function buildGraph(ctx, buffers, only = null) {
   const master = ctx.createGain();
   master.gain.value = 1;
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -10;
+  comp.threshold.value = COMP_THRESHOLD;
   comp.knee.value = 12;
   comp.ratio.value = 3;
   comp.attack.value = 0.02;
   comp.release.value = 0.25;
   master.connect(comp).connect(ctx.destination);
+
+  // Per-source trim buses (unity gain by default; exposed via CABIN.audio for live mixing/soloing)
+  const mix = {};
+  function addBus(name) {
+    const g = ctx.createGain();
+    g.gain.value = 1;
+    g.connect(master);
+    mix[name] = g;
+    return g;
+  }
 
   const timers = [];
   const winPos = P(...AT.window);
@@ -152,7 +165,7 @@ function buildGraph(ctx, buffers, only = null) {
     hp.frequency.value = 55;
     const g = ctx.createGain();
     g.gain.value = 0.065;
-    air.connect(hp).connect(lp).connect(g).connect(master);
+    air.connect(hp).connect(lp).connect(g).connect(addBus("room"));
   }
 
   // ---- 2. Alien forest outside the great round window (stereo, day/night crossfade + glass filter)
@@ -179,42 +192,19 @@ function buildGraph(ctx, buffers, only = null) {
     winNightGain.gain.value = 0;
     loopNode(ctx, buffers.forestNight, 1, 0.7).connect(winNightLp).connect(winNightGain).connect(winPan);
 
-    winPan.connect(winBus).connect(master);
+    winPan.connect(winBus).connect(addBus("window"));
   }
 
-  // ---- 3. Red reactor-stove (hearth crackle sample + warm low boiler hum)
+  // ---- 3. Red wood-burning stove (cozy enclosed hearth crackle)
   if (want("stove")) {
-    const pan = makePanner(ctx, AT.stove, 1.65, 1.1);
-    const foc = addFocus(AT.stove, 1.0, 0.42);
-    foc.connect(pan).connect(master);
-
+    const pan = makePanner(ctx, AT.stove, 1.3, 1.45);
+    const foc = addFocus(AT.stove, 1.0, 0.24);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 4200;
     const fg = ctx.createGain();
-    fg.gain.value = 1.05;
-    loopNode(ctx, buffers.fire, 1, 2.1).connect(fg).connect(foc);
-
-    // Subtle low metallic reactor/boiler warmth beneath the fire crackle
-    const humBus = ctx.createGain();
-    humBus.gain.value = 0.072;
-    const humLp = ctx.createBiquadFilter();
-    humLp.type = "lowpass";
-    humLp.frequency.value = 210;
-    for (const [hz, amp] of [[61, 0.75], [122.4, 0.28], [183, 0.1]]) {
-      const o = ctx.createOscillator();
-      o.type = "sine";
-      o.frequency.value = hz;
-      const g = ctx.createGain();
-      g.gain.value = amp;
-      o.connect(g).connect(humLp);
-      o.start(0);
-    }
-    // Very slow breathing pressure swell on the reactor
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.13;
-    const lfoG = ctx.createGain();
-    lfoG.gain.value = 0.016;
-    lfo.connect(lfoG).connect(humBus.gain);
-    lfo.start(0);
-    humLp.connect(humBus).connect(foc);
+    fg.gain.value = 0.72;
+    loopNode(ctx, buffers.fire, 1, 2.1).connect(lp).connect(fg).connect(foc).connect(pan).connect(addBus("stove"));
   }
 
   // ---- 4. Steaming brass tea kettle on the low table (Projects)
@@ -226,14 +216,14 @@ function buildGraph(ctx, buffers, only = null) {
     lp.frequency.value = 4600;
     const g = ctx.createGain();
     g.gain.value = 0.65;
-    loopNode(ctx, buffers.kettle, 1, 0.5).connect(lp).connect(g).connect(foc).connect(pan).connect(master);
+    loopNode(ctx, buffers.kettle, 1, 0.5).connect(lp).connect(g).connect(foc).connect(pan).connect(addBus("kettle"));
   }
 
   // ---- 5. Holographic star-map orrery (slowed NASA Cassini plasma waves + delicate glassy fifth shimmer)
   if (want("orrery")) {
     const pan = makePanner(ctx, AT.orrery, 1.0, 1.8);
     const foc = addFocus(AT.orrery, 1.0, 0.18, 0.25);
-    foc.connect(pan).connect(master);
+    foc.connect(pan).connect(addBus("orrery"));
 
     // Slowed Cassini plasma waves — warm celestial texture
     const bp = ctx.createBiquadFilter();
@@ -272,7 +262,7 @@ function buildGraph(ctx, buffers, only = null) {
   if (want("terminal")) {
     const pan = makePanner(ctx, AT.terminal, 1.0, 1.9);
     const foc = addFocus(AT.terminal, 1.0, 0.2);
-    foc.connect(pan).connect(master);
+    foc.connect(pan).connect(addBus("terminal"));
 
     // Quiet warm CRT/power-supply hum
     const hum = ctx.createGain();
@@ -326,7 +316,7 @@ function buildGraph(ctx, buffers, only = null) {
   if (want("robot")) {
     const pan = makePanner(ctx, AT.robot, 0.9, 2.0);
     const foc = addFocus(AT.robot, 1.0, 0.2, 0.25);
-    foc.connect(pan).connect(master);
+    foc.connect(pan).connect(addBus("robot"));
 
     const robotGain = ctx.createGain();
     robotGain.gain.value = 0.15;
@@ -363,7 +353,7 @@ function buildGraph(ctx, buffers, only = null) {
     lp.frequency.value = 1800;
     const g = ctx.createGain();
     g.gain.value = 0.85;
-    loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(g).connect(foc).connect(pan).connect(master);
+    loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(g).connect(foc).connect(pan).connect(addBus("cat"));
   }
 
   // Update AudioListener orientation/position, directional gaze focus, window glass occlusion, and day/night crossfade
@@ -418,10 +408,10 @@ function buildGraph(ctx, buffers, only = null) {
     }
   }
 
-  return { master, update, timers };
+  return { master, comp, mix, update, timers };
 }
 
-async function loadBuffers(ctx, only = null, base = "./") {
+async function loadBuffers(ctx, only = null, base = "./", cache = null) {
   const need = new Set();
   const want = name => !only || only.includes(name);
   if (want("stove")) need.add("fire");
@@ -432,19 +422,23 @@ async function loadBuffers(ctx, only = null, base = "./") {
 
   const entries = await Promise.all(
     [...need].map(async key => {
-      const res = await fetch(base + FILES[key]);
+      const url = base + FILES[key];
+      if (cache?.has(url)) return [key, cache.get(url)];
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`audio ${FILES[key]}: ${res.status}`);
       const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
-      return [key, seamless(ctx, decoded)];
+      const buf = seamless(ctx, decoded);
+      cache?.set(url, buf);
+      return [key, buf];
     }),
   );
   return Object.fromEntries(entries);
 }
 
 // Live cabin sound controller wired to the HUD #sound button
-export function makeSound(button) {
+export function makeSound(button, only = null) {
   let ctx = null, graph = null, ready = null, fadeTimer = null;
-  let want = false, loading = false;
+  let want = false, loading = false, wake = null;
   let lastEye = P(-0.1, -5.0, 1.75), lastAt = P(0.12, 0, 1.62), lastNight = 0;
   const tmpAt = new THREE.Vector3();
 
@@ -458,12 +452,14 @@ export function makeSound(button) {
 
   function syncBtn() {
     if (!button) return;
-    const on = want && !loading;
-    button.classList.toggle("on", want);
+    // Never show the button as "on" while silently waiting for a user gesture after reload
+    const active = want && !wake;
+    const on = active && !loading;
+    button.classList.toggle("on", active);
     button.classList.toggle("busy", loading);
-    button.setAttribute("aria-pressed", String(want));
+    button.setAttribute("aria-pressed", String(active));
     button.setAttribute("aria-busy", String(loading));
-    const label = loading ? "Loading cabin sound" : on ? "Turn sound off" : "Turn sound on";
+    const label = loading ? "Loading cabin sound" : on ? "Turn sound off" : wake ? "Resume cabin sound" : "Turn sound on";
     button.setAttribute("aria-label", label);
     button.title = label;
   }
@@ -481,8 +477,8 @@ export function makeSound(button) {
     loading = true;
     syncBtn();
     const ac = initCtx();
-    ready = loadBuffers(ac).then(buffers => {
-      graph = buildGraph(ac, buffers);
+    ready = loadBuffers(ac, only).then(buffers => {
+      graph = buildGraph(ac, buffers, only);
       graph.master.gain.setValueAtTime(0.0001, ac.currentTime);
       graph.update(lastEye, lastAt, lastNight, true);
       loading = false;
@@ -550,14 +546,14 @@ export function makeSound(button) {
   if (button) {
     syncBtn();
     button.addEventListener("click", () => {
+      const resuming = !!wake;
       clearWake();
-      if (want) turnOff();
+      if (want && !resuming) turnOff();
       else turnOn();
     });
   }
 
-  // If the visitor left sound on in a previous visit, resume gracefully on their first gesture
-  let wake = null;
+  // If the visitor left sound on in a previous visit, resume on their first gesture (or a single #sound click)
   function clearWake() {
     if (!wake) return;
     removeEventListener("pointerdown", wake, true);
@@ -566,12 +562,13 @@ export function makeSound(button) {
   }
   if (button && saved) {
     want = true;
-    syncBtn();
     wake = e => {
-      if (e.target?.closest?.("#sound")) return; // let the button's own click handler toggle it off
+      if (e.target?.closest?.("#sound")) return; // let the button's own click handler start sound in one click
+      if (e.type === "keydown" && (e.key === "Escape" || e.key === "Shift" || e.key === "Control" || e.key === "Alt" || e.key === "Meta")) return;
       clearWake();
       if (want) turnOn();
     };
+    syncBtn();
     addEventListener("pointerdown", wake, { capture: true, passive: true });
     addEventListener("keydown", wake, { capture: true, passive: true });
   }
@@ -582,7 +579,41 @@ export function makeSound(button) {
     else fadeIn();
   });
 
+  // DevTools console helpers (exposed on window.CABIN.audio) for live soloing, muting & level tweaks
+  const parseNames = args => args.flatMap(a => String(a).split(",")).map(s => s.trim()).filter(Boolean);
+  function rampBus(node, value) {
+    const now = ctx.currentTime;
+    node.gain.cancelScheduledValues(now);
+    node.gain.setValueAtTime(node.gain.value, now);
+    node.gain.linearRampToValueAtTime(value, now + 0.02);
+  }
+  const debug = {
+    sources: SOURCES,
+    get mix() { return graph?.mix || null; },
+    get reduction() { return graph?.comp.reduction ?? 0; },
+    levels() {
+      if (!graph) return null;
+      return Object.fromEntries(Object.entries(graph.mix).map(([k, g]) => [k, Number(g.gain.value.toFixed(3))]));
+    },
+    solo(...args) {
+      if (!graph) return;
+      const keep = new Set(parseNames(args));
+      for (const [k, g] of Object.entries(graph.mix)) rampBus(g, keep.size === 0 || keep.has(k) ? 1 : 0);
+    },
+    mute(...args) {
+      if (!graph) return;
+      const names = parseNames(args);
+      for (const k of names.length ? names : Object.keys(graph.mix)) if (graph.mix[k]) rampBus(graph.mix[k], 0);
+    },
+    unmute(...args) {
+      if (!graph) return;
+      const names = parseNames(args);
+      for (const k of names.length ? names : Object.keys(graph.mix)) if (graph.mix[k]) rampBus(graph.mix[k], 1);
+    },
+  };
+
   return {
+    debug,
     get state() {
       if (!want) return "off";
       if (loading) return "loading";
@@ -602,10 +633,11 @@ export function makeSound(button) {
 }
 
 // Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
+const offlineCache = new Map();
 export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./") {
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.round(sr * seconds), sr);
-  const buffers = await loadBuffers(ctx, only, base);
+  const buffers = await loadBuffers(ctx, only, base, offlineCache);
   const graph = buildGraph(ctx, buffers, only);
   graph.update(P(...eye), P(...at), night, true);
   // Gentle 0.4 s fade-in and fade-out for clean WAV auditioning
