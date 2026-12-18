@@ -49,7 +49,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py                  # rebuild the room, ~1 min
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow or lamplight: drafts only
 .venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
-node tools/compress.mjs                                  # Draco-compress cabin.glb (~22 MB -> ~2.4 MB, ~2 s)
+node tools/compress.mjs                                  # Draco-compress cabin.glb (~23 MB -> ~2.6 MB, ~2 s)
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graphics card, 4-5x faster (also art.mjs)
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
@@ -65,7 +65,7 @@ node tools/check.mjs                                     # browser test (nav, th
 - The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
-- Every committed version of a binary stays in the history for good: about 2.4 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
+- Every committed version of a binary stays in the history for good: about 2.6 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
 
 Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`, `ffmpeg` (with `libwebp_anim`, for `tools/art.mjs load`); then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
@@ -113,6 +113,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 ## Modelling notes
 
 - **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` in the `RGBA8` `oI` buffer (`seed = ++made / 255` in `stage.js`), so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
+- **Long fur reads through its outline.** `fur()` (in the cat tree section of `build.py`) lays pointed locks on any surface function, flush with it at the root and lifted at the tip, so ink lands only on the tips. Each is painted with the coat beneath it, so stripes run on. Curl and fan them (the ginger cat's bib parts down the middle) or they read as feathers.
 - **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane. Run `.venv-blender/bin/python scene/check_geo.py` after any geometry change.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
 - **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
@@ -140,7 +141,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs lab,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.4e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs lab,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
 
 ## Writing a post
 
