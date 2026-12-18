@@ -145,7 +145,7 @@ function run() {
 const load = document.getElementById("load");
 const setProgress = p => load?.style.setProperty("--p", String(Math.max(0, Math.min(1, p))));
 const progress = e => {
-  const got = Math.min(1, e.loaded / (e.total || 2.4e6));
+  const got = Math.min(1, e.loaded / (e.total || 2.6e6));
   setProgress(got * 0.68);
 };
 
