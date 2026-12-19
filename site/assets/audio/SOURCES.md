@@ -4,7 +4,7 @@ All ambient audio files in `site/assets/audio/` are derived exclusively from ver
 
 | File | Role in the cabin | Source | Author | License |
 | --- | --- | --- | --- | --- |
-| `fire.mp3` | Cozy wood crackle inside the red wood-burning stove (`Lab`) | [Wood heater](https://freesound.org/people/danieldouch/sounds/163996/) (Freesound) | danieldouch | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fire.mp3` | Wood hearth crackle inside the red reactor-stove (`Lab`) | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) (OpenGameArt) | PagDev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `kettle.mp3` | Gentle simmering and steam whisper of the brass tea kettle (`Projects`) | [Electric kettle and a gastherme.ogg](https://commons.wikimedia.org/wiki/File:Electric_kettle_and_a_gastherme.ogg) (Wikimedia Commons / PDSounds) | thore | Public Domain |
 | `purr.mp3` | Soft purring of the cats on the driftwood cat tree (`About`) | [Whiskers' purr edit.ogg](https://commons.wikimedia.org/wiki/File:Whiskers%27_purr_edit.ogg) (Wikimedia Commons Featured Sound) | Adam Cuerden (edited by X!) | Public Domain |
 | `forest-day.mp3` | Sunlit alien mushroom forest outside the round window by day (`About`, room bed) | [20090610 0 ambience.ogg](https://commons.wikimedia.org/wiki/File:20090610_0_ambience.ogg) (Wikimedia Commons / PDSounds) | nille | Public Domain |

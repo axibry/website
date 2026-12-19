@@ -1,5 +1,5 @@
 // Ambient sound for the cabin: CC0 / Public Domain field recordings placed in the room,
-// paired with subtle Web Audio hums for the orrery, desk terminal and dozing robot.
+// paired with subtle Web Audio hums for the stove boiler, orrery, desk terminal and dozing robot.
 // Nothing is fetched until the visitor turns sound on. The listener rides on the camera,
 // and day/night forest ambience cross-fades with shared.night.
 import * as THREE from "three";
@@ -195,16 +195,39 @@ function buildGraph(ctx, buffers, only = null) {
     winPan.connect(winBus).connect(addBus("window"));
   }
 
-  // ---- 3. Red wood-burning stove (cozy enclosed hearth crackle)
+  // ---- 3. Red reactor-stove (hearth crackle sample + warm low boiler hum)
   if (want("stove")) {
-    const pan = makePanner(ctx, AT.stove, 1.3, 1.45);
-    const foc = addFocus(AT.stove, 1.0, 0.24);
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 4200;
+    const pan = makePanner(ctx, AT.stove, 1.65, 1.1);
+    const foc = addFocus(AT.stove, 1.0, 0.42);
+    foc.connect(pan).connect(addBus("stove"));
+
     const fg = ctx.createGain();
-    fg.gain.value = 0.72;
-    loopNode(ctx, buffers.fire, 1, 2.1).connect(lp).connect(fg).connect(foc).connect(pan).connect(addBus("stove"));
+    fg.gain.value = 1.05;
+    loopNode(ctx, buffers.fire, 1, 2.1).connect(fg).connect(foc);
+
+    // Subtle low metallic reactor/boiler warmth beneath the fire crackle
+    const humBus = ctx.createGain();
+    humBus.gain.value = 0.072;
+    const humLp = ctx.createBiquadFilter();
+    humLp.type = "lowpass";
+    humLp.frequency.value = 210;
+    for (const [hz, amp] of [[61, 0.75], [122.4, 0.28], [183, 0.1]]) {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      o.connect(g).connect(humLp);
+      o.start(0);
+    }
+    // Very slow breathing pressure swell on the reactor
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.016;
+    lfo.connect(lfoG).connect(humBus.gain);
+    lfo.start(0);
+    humLp.connect(humBus).connect(foc);
   }
 
   // ---- 4. Steaming brass tea kettle on the low table (Projects)
