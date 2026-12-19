@@ -225,7 +225,7 @@ try {
     }));
     check(
       "#sound loads assets and turns on",
-      onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 6,
+      onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
       JSON.stringify({ ...onSt, fetched: audioHits.length })
     );
 

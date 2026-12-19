@@ -9,19 +9,17 @@ import { P } from "./common.js";
 export const AT = {
   window:   [0.35,  3.80, 2.00], // outside the great round window
   stove:    [2.55,  0.15, 0.74], // red reactor-stove firebox (Lab)
-  kettle:   [1.35, -0.58, 0.68], // steaming brass tea kettle on the low table (Projects)
   orrery:   [0.64, -0.62, 0.95], // floating holographic star-map projector (Projects)
   terminal: [-2.70, 2.88, 1.15], // round survey terminal on the desk (Writing)
   robot:    [1.95,  2.35, 0.65], // old robot dozing by its charging box (Colophon)
   cat:      [-1.05, 2.54, 1.15], // driftwood cat tree beside the window (About)
 };
 
-export const SOURCES = ["room", "window", "stove", "kettle", "orrery", "terminal", "robot", "cat"];
+export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat"];
 export const COMP_THRESHOLD = -10;
 
 export const FILES = {
   fire:         "assets/audio/fire.mp3",
-  kettle:       "assets/audio/kettle.mp3",
   purr:         "assets/audio/purr.mp3",
   forestDay:    "assets/audio/forest-day.mp3",
   forestNight:  "assets/audio/forest-night.mp3",
@@ -230,19 +228,7 @@ function buildGraph(ctx, buffers, only = null) {
     humLp.connect(humBus).connect(foc);
   }
 
-  // ---- 4. Steaming brass tea kettle on the low table (Projects)
-  if (want("kettle")) {
-    const pan = makePanner(ctx, AT.kettle, 1.15, 1.55);
-    const foc = addFocus(AT.kettle, 1.0, 0.35);
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 4600;
-    const g = ctx.createGain();
-    g.gain.value = 0.65;
-    loopNode(ctx, buffers.kettle, 1, 0.5).connect(lp).connect(g).connect(foc).connect(pan).connect(addBus("kettle"));
-  }
-
-  // ---- 5. Holographic star-map orrery (slowed NASA Cassini plasma waves + delicate glassy fifth shimmer)
+  // ---- 4. Holographic star-map orrery (slowed NASA Cassini plasma waves + delicate glassy fifth shimmer)
   if (want("orrery")) {
     const pan = makePanner(ctx, AT.orrery, 1.0, 1.8);
     const foc = addFocus(AT.orrery, 1.0, 0.18, 0.25);
@@ -281,7 +267,7 @@ function buildGraph(ctx, buffers, only = null) {
     clp.connect(chord).connect(foc);
   }
 
-  // ---- 6. Desk survey terminal (analog CRT hum + faint Cassini telemetry + soft radar ping)
+  // ---- 5. Desk survey terminal (analog CRT hum + faint Cassini telemetry + soft radar ping)
   if (want("terminal")) {
     const pan = makePanner(ctx, AT.terminal, 1.0, 1.9);
     const foc = addFocus(AT.terminal, 1.0, 0.2);
@@ -335,7 +321,7 @@ function buildGraph(ctx, buffers, only = null) {
     }
   }
 
-  // ---- 7. Old robot dozing by its charging box (Colophon) — sleepy low-voltage charging purr
+  // ---- 6. Old robot dozing by its charging box (Colophon) — sleepy low-voltage charging purr
   if (want("robot")) {
     const pan = makePanner(ctx, AT.robot, 0.9, 2.0);
     const foc = addFocus(AT.robot, 1.0, 0.2, 0.25);
@@ -367,7 +353,7 @@ function buildGraph(ctx, buffers, only = null) {
     lp.connect(robotGain).connect(foc);
   }
 
-  // ---- 8. Cats on the driftwood cat tree beside the window (About)
+  // ---- 7. Cats on the driftwood cat tree beside the window (About)
   if (want("cat")) {
     const pan = makePanner(ctx, AT.cat, 0.95, 1.85);
     const foc = addFocus(AT.cat, 1.0, 0.25);
@@ -438,7 +424,6 @@ async function loadBuffers(ctx, only = null, base = "./", cache = null) {
   const need = new Set();
   const want = name => !only || only.includes(name);
   if (want("stove")) need.add("fire");
-  if (want("kettle")) need.add("kettle");
   if (want("cat")) need.add("purr");
   if (want("window")) { need.add("forestDay"); need.add("forestNight"); }
   if (want("orrery") || want("terminal")) need.add("space");

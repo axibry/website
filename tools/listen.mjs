@@ -4,7 +4,7 @@
 //
 // Renders the cabin's ambient sound (site/sound.js) offline from each view to 16-bit stereo WAVs
 // and prints RMS and peak dBFS levels. Views are home, a station name, optional night- prefix, or "all".
-// --only isolates specific sources (room, window, stove, kettle, orrery, terminal, robot, cat).
+// --only isolates specific sources (room, window, stove, orrery, terminal, robot, cat).
 // --matrix prints a view × source RMS & peak dBFS table across views without writing WAVs.
 // --geom prints distance (m) and gaze dot(fwd, toSrc) from each view to each spatial source in AT.
 import { chromium } from "playwright-core";
