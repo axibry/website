@@ -138,13 +138,13 @@ try {
     );
   }
   await expect("escape", "home");
-  await p.click('#hud a[href="#lab"]');
+  await p.click('#hud a[href="#links"]');
   await p.click('#hud a[href="#writing"]');
   await wait(300);
   await expect("nav", "writing");
   await p.goBack();
   await wait(300);
-  await expect("back", "lab");
+  await expect("back", "links");
   await p.click("#panel .close");
   await wait(300);
   await expect("close link", "home");
@@ -281,9 +281,9 @@ try {
   const f0 = await f();
   await wait(2000);
   check("reduced motion holds still", (await f()) === f0);
-  await p.click('#hud a[href="#lab"]');
+  await p.click('#hud a[href="#links"]');
   await wait(1500);
-  await expect("reduced motion nav", "lab");
+  await expect("reduced motion nav", "links");
   await p.emulateMedia({ colorScheme: "dark" });
   await wait(3000);
   const n = await p.evaluate("CABIN.night");

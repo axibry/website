@@ -79,9 +79,9 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 | View | Shows |
 | --- | --- |
 | `home` | The whole room |
-| `about` `projects` `writing` `lab` `links` `colophon` | A station with its panel open |
+| `about` `projects` `writing` `links` `colophon` | A station with its panel open |
 | `lit-projects` | The home view with that station highlighted |
-| `night-home`, `night-lab`, … | Any of these in dark mode, when it is night |
+| `night-home`, `night-links`, … | Any of these in dark mode, when it is night |
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
@@ -146,7 +146,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Adding or removing an audio file:** list it in `FILES` in `sound.js` (`lint.mjs` checks that the files exist and stay under 2.5 MB in all) and credit it in `site/assets/audio/SOURCES.md`; use only CC0 or Public Domain recordings. Name a new source site in `content/colophon.md` and run `node tools/content.mjs`, and change how many audio fetches `check.mjs` expects (`audioHits.length >= 5`).
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs lab,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
 
 ## Writing a post
 
@@ -175,7 +175,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 `site/sound.js` places seven ambient sources (`room`, `window`, `stove`, `orrery`, `terminal`, `robot`, `cat`) in the room using Web Audio HRTF panners, gaze-alignment focus (`addFocus`), and a `-10 dBFS` master compressor. Nothing is fetched until the visitor clicks `#sound`.
 
-- **Check every station, not just `home` and the source's own view.** Run `node tools/listen.mjs --matrix all 10 --geom` to see per-source RMS/peak dBFS and camera-to-source distance/gaze alignment across all views. Camera sightlines create non-obvious proximity (`colophon` sits 1.7 m off-axis from the stove; `lab` sits 1.4 m from the orrery vs. 2.8 m from the stove), so a wide `refDistance`, low `rolloffFactor`, or high `addFocus` `floor` easily makes an off-axis source drown out a neighbour. A station's camera can also be farther from its own source than a neighbour's is (`projects` stands 2.1 m from the orrery): rather than raising the gain, set `refDistance` to reach the station's camera and pass `sharp` to `addFocus` (3 for the orrery) so the source comes forward only when faced head-on.
+- **Check every station, not just `home` and the source's own view.** Run `node tools/listen.mjs --matrix all 10 --geom` to see per-source RMS/peak dBFS and camera-to-source distance/gaze alignment across all views. Camera sightlines create non-obvious proximity (`colophon` sits 1.7 m off-axis from the stove; `about` stands 1.0 m from the orrery, side-on), so a wide `refDistance`, low `rolloffFactor`, or high `addFocus` `floor` easily makes an off-axis source drown out a neighbour. A station's camera can also be farther from its own source than a neighbour's is (`projects` stands 2.1 m from the orrery): rather than raising the gain, set `refDistance` to reach the station's camera and pass `sharp` to `addFocus` (3 for the orrery) so the source comes forward only when faced head-on.
 - **Watch peaks and frequency bands, not just RMS.** Transient-heavy samples (like `fire.mp3`, ~22 dB crest factor) sound louder than their RMS and can cross the `-10 dBFS` master compressor threshold (marked `*` in `--matrix`), ducking quieter sources. Raw field recordings can also carry sub-150 Hz rumble that masks `purr`, `robot` and `terminal`; inspect bands with `ffmpeg -i <file> -af "highpass=…,volumedetect" -f null -` and shape them with `BiquadFilterNode`s in `sound.js`. To compare alternatives fairly, match loudness in LUFS (`ffmpeg -i <wav> -af ebur128 -f null -`), not RMS: a sparse chime or tick and a steady drone at the same RMS sound nothing alike.
 - **Scale paired layers together.** Multi-layer sources (`orrery` glass strikes + sun glow, `terminal` CRT hum + telemetry + ping) lose their balance if you adjust only the sample gain without scaling the companion synth bus.
 - **Build repeating synthesised sounds as loop buffers.** The orrery's chimes are drawn into buffers one orbit long (`synthLoop`), so they play the same live and in `listen.mjs`'s `OfflineAudioContext`. Anything on `setInterval` (the terminal's ping) needs its own offline schedule as well.
@@ -186,7 +186,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake`: the camera, the pointer's lean, a highlight or day/night dusk is moving.
-- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `lab`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer) and `LIVE_NIGHT` (adds `colophon`).
+- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer) and `LIVE_NIGHT` (adds `colophon`).
 - At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen).
 - At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
 

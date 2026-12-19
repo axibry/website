@@ -8,7 +8,7 @@ import { P } from "./common.js";
 // Where each sound stands, in Blender coordinates (x right, y toward window, z up)
 export const AT = {
   window:   [0.35,  3.80, 2.00], // outside the great round window
-  stove:    [2.55,  0.15, 0.74], // red reactor-stove firebox (Lab)
+  stove:    [2.55,  0.15, 0.74], // red reactor-stove firebox
   orrery:   [0.64, -0.62, 0.95], // floating holographic star-map projector (Projects)
   terminal: [-2.70, 2.88, 1.15], // round survey terminal on the desk (Writing)
   robot:    [1.95,  2.35, 0.65], // old robot dozing by its charging box (Colophon)
@@ -235,7 +235,7 @@ function buildGraph(ctx, buffers, only = null) {
 
   // ---- 4. Holographic star-map orrery: each planet strikes one soft glass note per orbit, so the
   // three periods (7.0, 10.5, 15.7 s) drift through a slow polyrhythm that follows the rings, over a
-  // faint D3/A3 glow from the sun. Its focus is narrow: clear from the table, faint from the stove beside it.
+  // faint D3/A3 glow from the sun. Its focus is narrow: clear from the table, faint from the side.
   if (want("orrery")) {
     const pan = makePanner(ctx, AT.orrery, 2.2, 3);
     const foc = addFocus(AT.orrery, 1.0, 0.15, 0.25, 3);
