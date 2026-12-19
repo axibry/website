@@ -33,7 +33,7 @@ const onlyArg = takeOpt("--only");
 const only = onlyArg ? onlyArg.split(",").map(s => s.trim()).filter(Boolean) : null;
 
 const HOME = { eye: [-0.1, -5.0, 1.75], at: [0.12, 0, 1.62] };
-const ALL_VIEWS = ["home", "night-home", "about", "night-about", "projects", "writing", "lab", "links", "colophon"];
+const ALL_VIEWS = ["home", "night-home", "about", "night-about", "projects", "writing", "links", "colophon"];
 const ALL_PLACES = ["home", ...Object.keys(STATIONS)];
 
 function expandViews(spec, fallback) {

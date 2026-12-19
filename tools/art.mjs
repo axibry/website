@@ -1,11 +1,11 @@
 // node tools/art.mjs [name,name] [--gpu] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
 //   og      previews/home.png (1600x900) and site/assets/og.jpg (1200x675), the home view with the HUD visible
 //   cabin   cabin-<width>.webp, the wide picture at the top of basic.html: home with the HUD hidden, trimmed above and below
-//   about projects writing lab links colophon   pic-<name>.webp, the picture above each section
+//   about projects writing links colophon   pic-<name>.webp, the picture above each section
 //   Each of cabin and pic-* is made twice: by day, and as <name>-night for dark mode
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
 //   load    load-window*.webp, the animated & reduced-motion loading vignette (uses ffmpeg)
-// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs lab,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds; --gpu renders on the graphics card (browser.mjs)
+// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs about,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds; --gpu renders on the graphics card (browser.mjs)
 import { launch, argv } from "./browser.mjs";
 import { execFileSync } from "child_process";
 import http from "http";
@@ -21,7 +21,6 @@ const PICTURES = {
   about:    { eye: [-0.1, 0.35, 1.45],  at: [-0.72, 2.8, 1.13],  top: 92 },  // the cats at the window
   projects: { eye: [0.55, -1.75, 1.25], at: [0.62, -0.6, 0.5],   top: 215 }, // tea and charts
   writing:  { eye: [-1.9, 1.0, 1.4],    at: [-2.62, 2.9, 1.12],  top: 170 }, // the terminal
-  lab:      { eye: [0.9, -1.5, 1.3],    at: [2.75, -0.05, 1.15], top: 200 }, // the stove
   links:    { eye: [-2.3, -0.9, 1.35],  at: [-4.0, 0.1, 0.95],   top: 150 }, // the bed
   colophon: { eye: [1.15, 0.95, 1.1],   at: [1.98, 2.4, 0.75],   top: 200 }, // the robot
 };
@@ -132,7 +131,6 @@ const drawTrim = () => desk.evaluate(async () => {
   });
   cut("projects", "apron", 128, 0, 256, 128);
   cut("writing", "sash", 0, 0, 256, 64);
-  cut("lab", "rugD", 220, 420, 220, 150);
   cut("links", "cushB", 512 / 3, 160, 512 / 3, 192);
   cut("colophon", "cushC", 128, 128, 256, 128);
   cut("foot", "frieze", 128, 0, 256, 256, 120);

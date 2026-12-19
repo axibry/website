@@ -163,7 +163,6 @@ section:first-child::before{border-top-width:0}
 #about{--trim:url(assets/trim-about.webp)}
 #projects{--trim:url(assets/trim-projects.webp)}
 #writing{--trim:url(assets/trim-writing.webp)}
-#lab{--trim:url(assets/trim-lab.webp)}
 #links{--trim:url(assets/trim-links.webp)}
 #colophon{--trim:url(assets/trim-colophon.webp)}
 
@@ -216,7 +215,6 @@ main h2{
 #about{--accent:var(--teal)}
 #projects{--accent:var(--amber)}#projects .sec-icon{color:#21102b}
 #writing{--accent:var(--red)}
-#lab{--accent:var(--copper)}
 #links{--accent:var(--plum)}
 #colophon{--accent:var(--gold)}#colophon .sec-icon{color:#21102b}
 
