@@ -2,8 +2,14 @@
 
 The cabin is modelled by a Python script in Blender and drawn live in the browser with Three.js. The flat colour, hatching and ink lines are shaders; the rugs, banners and alien script are drawn in code.
 
-The ambient soundscape mixes CC0 and Public Domain field recordings (from OpenGameArt, PDSounds via Wikimedia Commons, and NASA/JPL's Cassini Jupiter plasma-wave recordings) with subtle Web Audio hums, placed in 3D around the room.
+It owes a great deal to [Moebius](https://www.moebius.fr/), [<cite>Kill Six Billion Demons</cite>](https://killsixbilliondemons.com/), [<cite>Sable</cite>](https://store.steampowered.com/app/757310/Sable/) and [<cite>In Other Waters</cite>](https://store.steampowered.com/app/890720/In_Other_Waters/).
 
-It owes a great deal to Moebius, <cite>Kill Six Billion Demons</cite> and <cite>Sable</cite>.
+The ambient soundscape mixes CC0 and public domain field recordings with sounds made in the browser, placed in 3D around the room:
+
+- the stove: [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) by PagDev
+- the cats: [Whiskers' purr](https://commons.wikimedia.org/wiki/File:Whiskers%27_purr_edit.ogg) by Adam Cuerden, edited by X!
+- the forest by day: [20090610 ambience](https://commons.wikimedia.org/wiki/File:20090610_0_ambience.ogg) by nille, from PDSounds
+- the forest by night: [Crickets Ambient Noise](https://opengameart.org/content/crickets-ambient-noise-loopable) by Wolfgang_ and [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) by LokiF
+- the terminal: [Jupiter's plasma waves, recorded by Cassini](https://commons.wikimedia.org/wiki/File:Cassini_RPWS_Jupiter_010104.ogg) (NASA/JPL, University of Iowa)
 
 Headings are set in Londrina Solid, text in Alegreya Sans.
