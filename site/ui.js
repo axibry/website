@@ -29,5 +29,5 @@ export function makeUI({go,hover}){
   const ui={ ready, open, measure, hudHeight:()=>hudH,
     panelSize:()=>pSize,
     mark(k){ for(const n in links) links[n].classList.toggle("hot",n===k); },
-    label(k,x,y,ok=true){ label.classList.toggle("on",!!k&&ok); if(!k) return; const txt=links[k].textContent.trim(); if(label.textContent!==txt||!labelW){ label.textContent=txt; labelW=label.offsetWidth; } x=Math.max(8,Math.min(innerWidth-labelW-8,x-labelW/2)); y=Math.max(hudH+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
+    label(k,x,y,ok=true){ const a=k&&links[k]; label.classList.toggle("on",!!a&&ok); if(!a) return; const txt=a.textContent.trim(); if(label.textContent!==txt||!labelW){ label.textContent=txt; labelW=label.offsetWidth; } x=Math.max(8,Math.min(innerWidth-labelW-8,x-labelW/2)); y=Math.max(hudH+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
   ui.start=()=>{ if(!live){ live=true; route(); } }; return ui; }
