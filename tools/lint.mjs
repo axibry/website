@@ -264,5 +264,26 @@ function check(label, problems) {
   check("relative paths & local assets", probs);
 }
 
+// 6. Ambient audio files referenced by site/sound.js exist and stay compact
+{
+  const probs = [];
+  const src = fs.readFileSync(path.join(SITE, "sound.js"), "utf8");
+  const block = src.match(/export const FILES\s*=\s*\{([\s\S]*?)\};/);
+  if (!block) {
+    probs.push("could not locate `export const FILES = {...}` in site/sound.js");
+  } else {
+    let total = 0;
+    for (const m of block[1].matchAll(/["']([^"']+\.(?:mp3|ogg|m4a|wav))["']/g)) {
+      const rel = m[1];
+      if (rel.startsWith("/")) { probs.push(`sound.js audio path "${rel}" must be relative`); continue; }
+      const full = path.join(SITE, rel);
+      if (!fs.existsSync(full)) probs.push(`sound.js references missing audio file "${rel}"`);
+      else total += fs.statSync(full).size;
+    }
+    if (total > 2.5e6) probs.push(`site/assets/audio total is ${(total / 1e6).toFixed(2)} MB (> 2.5 MB ceiling)`);
+  }
+  check("ambient audio assets", probs);
+}
+
 console.log(bad ? `${bad} failed` : "all ok");
 process.exit(bad ? 1 : 0);

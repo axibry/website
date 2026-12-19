@@ -8,6 +8,7 @@ import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSu
 import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
+import { makeSound } from "./sound.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
 const IDLE = 1000 / 30;   // ms between frames when steam, fire, orrery or night stars move
@@ -39,6 +40,8 @@ const ui = makeUI({
 });
 resize();
 const view = makeView(ui);
+const solo = query.get("solo")?.split(",").map(s => s.trim()).filter(Boolean);
+const sound = makeSound(STILL ? null : document.getElementById("sound"), solo?.length ? solo : null);
 
 function point(name) {
   if (name !== view.lit) {
@@ -111,6 +114,7 @@ function draw(t, snap) {
   const turning = turn(dt, snap);
   animate(moment);
   awake = view.step(dt, snap) || turning;
+  sound.listen(cam, shared.night.value);
   paint();
 }
 
@@ -229,6 +233,8 @@ window.CABIN = {
   get lit() { return view.lit; },
   get night() { return shared.night.value; },
   get frames() { return baseFrames === null ? 0 : renderer.info.render.frame - baseFrames; },
+  get sound() { return sound.state; },
+  audio: sound.debug,
 };
 
 start().catch(e => {

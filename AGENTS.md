@@ -31,6 +31,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/shaders.js` | `vert`: wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
+| `site/sound.js` | Optional 3D ambient soundscape: CC0/Public Domain loops in `site/assets/audio/` + subtle Web Audio hums, lazy-loaded via `#sound` |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
@@ -56,7 +57,9 @@ node tools/bench.mjs home,night-home                     # time a frame (median 
 node tools/art.mjs                                       # remake previews/home.png, og.jpg, load-window*.webp & basic.html art, ~6-10 min
 node tools/art.mjs load                                  # remake only the loading WebPs (needs ffmpeg with libwebp_anim), ~30 s
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
-node tools/check.mjs                                     # browser test (nav, theme, idle fps, mobile, no-JS), ~3 min
+node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
+node tools/listen.mjs --matrix all 10 --geom             # print view x source RMS/peak dBFS matrix & spatial geometry (~12 s)
+node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~3 min
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
@@ -91,7 +94,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light. `window.CABIN` exposes the camera and state in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
 
 ## Benchmarking
 
@@ -136,9 +139,9 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 ## Values that must change together
 
-- **Moving furniture:** update its eye, target and click box in `stations.js`, then run `check.mjs`. Click boxes must not cover each other from the home view.
-- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, and the orrery's light in `lamps.js`.
-- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too.
+- **Moving furniture:** update its eye, target and click box in `stations.js` and its sound position in `AT` (`site/sound.js`), then run `check.mjs`. Click boxes must not cover each other from the home view.
+- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, the orrery's light in `lamps.js`, and `AT.orrery` in `sound.js`.
+- **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too. Update `AT` in `sound.js` if the window, stove, terminal, robot or cat tree moves.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
 - **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs lab,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
@@ -162,9 +165,19 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 `#load` shows a prerendered circular medallion of the round runic window (`site/assets/load-window*.webp`, 320×320, 8 frames at 3 fps) selected declaratively via `<picture>` for day/night (`prefers-color-scheme`) and static single-frame fallbacks (`prefers-reduced-motion`), paired with a compositor-only breathing aura and a thin `--p` hairline progress bar. Because WebP animation advances off the main thread in Chromium and uses a calm 3 fps cadence, any brief driver stall during shader compilation stays unobtrusive.
 
-- **HUD & deep links:** `index.html` starts with `class="loading"` on `<html>`, hiding `#hud nav` and `#theme` until reveal. `ui.js` holds off acting on the address hash until `ui.start()` runs at reveal (or immediately in `?still`), so deep links open and fly in from home rather than over the loading screen.
+- **HUD & deep links:** `index.html` starts with `class="loading"` on `<html>`, hiding `#hud nav`, `#theme` and `#sound` until reveal. `ui.js` holds off acting on the address hash until `ui.start()` runs at reveal (or immediately in `?still`), so deep links open and fly in from home rather than over the loading screen.
 - **Shader warmup & setup:** `warmup()` in `stage.js` precompiles every unique `MATS` variant, the 3 depth-prepass twins (without unused `defines`), `sky`, `steam`, `inkPass` and `copyPass` while `cabin.glb` downloads — concurrently with `KHR_parallel_shader_compile`, or finalizing one program per frame via `getUniforms()` without it. When loading live, `bakeCracks()` slices its 2048×2048 Voronoi bake into 8 scissor strips, textures upload in batches of 8, and the first full frame paints behind `#load` before it fades out. `CABIN.frames` excludes startup bake passes so `check.mjs` waits for real frames.
 - **Regenerating the medallion:** run `node tools/art.mjs load` (supports `--gpu`; requires `ffmpeg` with `libwebp_anim`).
+
+## Sound
+
+`site/sound.js` places seven ambient sources (`room`, `window`, `stove`, `orrery`, `terminal`, `robot`, `cat`) in the room using Web Audio HRTF panners, gaze-alignment focus (`addFocus`), and a `-10 dBFS` master compressor. Nothing is fetched until the visitor clicks `#sound`.
+
+- **Check every station, not just `home` and the source's own view.** Run `node tools/listen.mjs --matrix all 10 --geom` to see per-source RMS/peak dBFS and camera-to-source distance/gaze alignment across all views. Camera sightlines create non-obvious proximity (`colophon` sits 1.7 m off-axis from the stove; `lab` sits 1.4 m from the orrery vs. 2.8 m from the stove), so a wide `refDistance`, low `rolloffFactor`, or high `addFocus` `floor` easily makes an off-axis source drown out a neighbour.
+- **Watch peaks and frequency bands, not just RMS.** Transient-heavy samples (like `fire.mp3`, ~22 dB crest factor) sound louder than their RMS and can cross the `-10 dBFS` master compressor threshold (marked `*` in `--matrix`), ducking quieter sources. Raw field recordings can also carry sub-150 Hz rumble that masks `purr`, `robot` and `terminal`; inspect bands with `ffmpeg -i <file> -af "highpass=…,volumedetect" -f null -` and shape them with `BiquadFilterNode`s in `sound.js`.
+- **Scale paired layers together.** Multi-layer sources (`orrery` plasma + harmonic chord, `terminal` CRT hum + telemetry + ping) lose their balance if you adjust only the sample gain without scaling the companion synth bus.
+- **Check both day and night mixes.** `orrery` and `robot` get a `nightBoost`, and `window` crossfades to `forest-night.mp3`. Render offline WAVs to a scratch folder outside the repo with `node tools/listen.mjs /tmp/audio all 15` (add `--only stove,cat` to isolate sources).
+- **Tune live in the browser:** open the cabin with `?solo=stove,cat` to load only those sources, or turn sound on and use `CABIN.audio` in DevTools (`CABIN.audio.solo("stove")`, `CABIN.audio.mute("orrery")`, `CABIN.audio.unmute()`, `CABIN.audio.mix.stove.gain.value = 0.5`, `CABIN.audio.levels()`, `CABIN.audio.reduction`).
 
 ## When frames are drawn
 

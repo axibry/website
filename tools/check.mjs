@@ -18,12 +18,15 @@ const MT = {
   ".webp": "image/webp",
   ".jpg": "image/jpeg",
   ".png": "image/png",
+  ".mp3": "audio/mpeg",
 };
 
 const notFound = [];
+const audioHits = [];
 const srv = http
   .createServer((q, r) => {
     const clean = path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/, "/index.html");
+    if (clean.startsWith("/assets/audio/")) audioHits.push(clean);
     const f = path.join(root, clean);
     fs.readFile(f, (e, b) => {
       if (e) notFound.push(q.url);
@@ -200,6 +203,72 @@ try {
       JSON.stringify({ cleared, tail: osDark.slice(-3) })
     );
     await p.emulateMedia({ colorScheme: "light" });
+  }
+
+  // 3b. HUD #sound toggle: lazy-loaded only on click, starts cleanly, and turns back off
+  {
+    const before = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+    }));
+    check(
+      "#sound off by default with zero audio fetches",
+      before.state === "off" && before.pressed === "false" && audioHits.length === 0,
+      JSON.stringify({ ...before, audioHits })
+    );
+
+    await p.click("#sound");
+    await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+    const onSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound loads assets and turns on",
+      onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
+      JSON.stringify({ ...onSt, fetched: audioHits.length })
+    );
+
+    // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25");
+    await ready();
+    const waitSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound reload while opted in stays visually off until gesture",
+      waitSt.state === "waiting" && waitSt.pressed === "false" && !waitSt.cls,
+      JSON.stringify(waitSt)
+    );
+    await p.click("#sound");
+    await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+    const resumeSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound resumes on a single click after reload",
+      resumeSt.state === "on" && resumeSt.pressed === "true" && resumeSt.cls,
+      JSON.stringify(resumeSt)
+    );
+
+    await p.click("#sound");
+    await wait(600);
+    const offSt = await p.evaluate(() => ({
+      state: CABIN.sound,
+      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      cls: document.getElementById("sound")?.classList.contains("on"),
+    }));
+    check(
+      "#sound turns off cleanly",
+      offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
+      JSON.stringify(offSt)
+    );
   }
 
   // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night
