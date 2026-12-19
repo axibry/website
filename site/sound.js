@@ -18,6 +18,10 @@ export const AT = {
 export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat"];
 export const COMP_THRESHOLD = -10;
 
+// The orrery's ring speeds and its whole turn in rad/s, as in extras.js (RINGS, animate): they time its chimes
+const ORBITS = [0.9, 0.6, 0.4], TURN = 0.15;
+const TAU = Math.PI * 2;
+
 export const FILES = {
   fire:         "assets/audio/fire.mp3",
   purr:         "assets/audio/purr.mp3",
@@ -143,12 +147,13 @@ function buildGraph(ctx, buffers, only = null) {
   const up = new THREE.Vector3();
   const right = new THREE.Vector3();
   const toSrc = new THREE.Vector3();
-  const focused = []; // { pos: THREE.Vector3, gain: GainNode, base: number, floor: number, nightBoost?: number }
+  const focused = []; // { pos: THREE.Vector3, gain: GainNode, base: number, floor: number, nightBoost: number, sharp: number }
 
-  function addFocus(pos, base, floor = 0.35, nightBoost = 0) {
+  // sharp > 1 narrows the focus, so a source comes forward only when faced nearly head-on
+  function addFocus(pos, base, floor = 0.35, nightBoost = 0, sharp = 1) {
     const g = ctx.createGain();
     g.gain.value = base;
-    focused.push({ pos: P(...pos), gain: g, base, floor, nightBoost });
+    focused.push({ pos: P(...pos), gain: g, base, floor, nightBoost, sharp });
     return g;
   }
 
@@ -228,43 +233,43 @@ function buildGraph(ctx, buffers, only = null) {
     humLp.connect(humBus).connect(foc);
   }
 
-  // ---- 4. Holographic star-map orrery (slowed NASA Cassini plasma waves + delicate glassy fifth shimmer)
+  // ---- 4. Holographic star-map orrery: each planet strikes one soft glass note per orbit, so the
+  // three periods (7.0, 10.5, 15.7 s) drift through a slow polyrhythm that follows the rings, over a
+  // faint D3/A3 glow from the sun. Its focus is narrow: clear from the table, faint from the stove beside it.
   if (want("orrery")) {
-    const pan = makePanner(ctx, AT.orrery, 1.0, 1.8);
-    const foc = addFocus(AT.orrery, 1.0, 0.18, 0.25);
+    const pan = makePanner(ctx, AT.orrery, 2.2, 3);
+    const foc = addFocus(AT.orrery, 1.0, 0.15, 0.25, 3);
     foc.connect(pan).connect(addBus("orrery"));
 
-    // Slowed Cassini plasma waves — warm celestial texture
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 920;
-    bp.Q.value = 0.85;
-    const sg = ctx.createGain();
-    sg.gain.value = 0.48;
-    loopNode(ctx, buffers.space, 0.52, 3.4).connect(bp).connect(sg).connect(foc);
-
-    // Delicate crystalline harmonic shimmer (D5 + A5 + E6 softly breathing as the rings spin)
-    const chord = ctx.createGain();
-    chord.gain.value = 0.068;
-    const clp = ctx.createBiquadFilter();
-    clp.type = "lowpass";
-    clp.frequency.value = 2600;
-    for (const [hz, amp, rate] of [[587.33, 0.55, 0.17], [880.0, 0.35, 0.23], [1318.5, 0.16, 0.11]]) {
+    const bus = ctx.createGain();
+    bus.gain.value = 0.071;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 3200;
+    lp.connect(bus).connect(foc);
+    // inner ring E5, middle A4, outer D4; the strike's place in each loop staggers the first notes
+    for (const [speed, hz, amp, delay] of [[ORBITS[0], 659.26, 0.5, 0.9], [ORBITS[1], 440, 0.62, 3.4], [ORBITS[2], 293.66, 0.8, 6.2]]) {
+      const period = TAU / speed;
+      const buf = synthLoop(ctx, period, t => amp * (glassStrike(hz, t - delay) + glassStrike(hz, t - delay + period)));
+      loopNode(ctx, buf).connect(lp);
+    }
+    const glow = ctx.createGain();
+    glow.gain.value = 0.023;
+    for (const [hz, amp] of [[146.83, 0.7], [220, 0.3]]) {
       const o = ctx.createOscillator();
-      o.type = "sine";
       o.frequency.value = hz;
       const g = ctx.createGain();
       g.gain.value = amp;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = rate;
-      const lg = ctx.createGain();
-      lg.gain.value = amp * 0.42;
-      lfo.connect(lg).connect(g.gain);
-      o.connect(g).connect(clp);
+      o.connect(g).connect(glow);
       o.start(0);
-      lfo.start(0);
     }
-    clp.connect(chord).connect(foc);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = TURN / TAU;
+    const lg = ctx.createGain();
+    lg.gain.value = 0.01;
+    lfo.connect(lg).connect(glow.gain);
+    lfo.start(0);
+    glow.connect(foc);
   }
 
   // ---- 5. Desk survey terminal (analog CRT hum + faint Cassini telemetry + soft radar ping)
@@ -394,7 +399,7 @@ function buildGraph(ctx, buffers, only = null) {
     // Gentle gaze focus: what the camera faces comes warmly forward; things beneath or behind recede
     for (const s of focused) {
       toSrc.copy(s.pos).sub(camPos).normalize();
-      const align = smoothstep(0.15, 0.94, toSrc.dot(fwd));
+      const align = smoothstep(0.15, 0.94, toSrc.dot(fwd)) ** s.sharp;
       const gain = s.base * (s.floor + (1 - s.floor) * align) * (1 + s.nightBoost * n);
       setParam(s.gain.gain, gain, now, instant);
     }
@@ -420,13 +425,32 @@ function buildGraph(ctx, buffers, only = null) {
   return { master, comp, mix, update, timers };
 }
 
+// A mono loop `seconds` long, sample i set to fn(i / sampleRate); fn is called in order
+function synthLoop(ctx, seconds, fn) {
+  const sr = ctx.sampleRate, len = Math.round(seconds * sr);
+  const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = fn(i / sr);
+  return buf;
+}
+// A soft-mallet glass strike: a slowly beating fundamental pair and two inharmonic overtones ringing down
+function glassStrike(hz, t) {
+  if (t < 0) return 0;
+  const mallet = Math.min(1, t / 0.006);
+  return mallet * (
+    Math.sin(TAU * hz * t) * Math.exp(-t / 1.6) * 0.62 +
+    Math.sin(TAU * (hz + 0.7) * t) * Math.exp(-t / 1.3) * 0.38 +
+    Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.45) * 0.2 +
+    Math.sin(TAU * hz * 5.4 * t) * Math.exp(-t / 0.16) * 0.07
+  );
+}
+
 async function loadBuffers(ctx, only = null, base = "./", cache = null) {
   const need = new Set();
   const want = name => !only || only.includes(name);
   if (want("stove")) need.add("fire");
   if (want("cat")) need.add("purr");
   if (want("window")) { need.add("forestDay"); need.add("forestNight"); }
-  if (want("orrery") || want("terminal")) need.add("space");
+  if (want("terminal")) need.add("space");
 
   const entries = await Promise.all(
     [...need].map(async key => {

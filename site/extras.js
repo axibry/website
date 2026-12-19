@@ -55,7 +55,7 @@ const orbits = []; // [group to spin, speed]
   };
   orrery.add(glow(new THREE.IcosahedronGeometry(0.075, 1), "glowwarm", 0.6));
 
-  // radius, speed, tilt, ring colour, planet colour, planet size
+  // radius, speed, tilt, ring colour, planet colour, planet size (the speeds also time the chimes: ORBITS in sound.js)
   const RINGS = [
     [0.15, 0.9, 0.4, "glowcyan", "glowpink", 0.022],
     [0.22, -0.6, -0.5, "glowpink", "glowwarm", 0.03],
