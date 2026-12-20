@@ -55,7 +55,7 @@ node tools/compress.mjs                                  # Draco-compress cabin.
 node tools/shot.mjs previews home 1600 900 2             # render a preview
 node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graphics card, 4-5x faster (also art.mjs, for drafts)
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
-node tools/art.mjs                                       # remake previews/home.png, og.jpg, load-window*.webp & basic.html art, ~17 min
+node tools/art.mjs                                       # remake previews/home.png, og.jpg, load-window*.webp & basic.html art, ~7 min
 node tools/art.mjs load                                  # remake only the loading WebPs (needs ffmpeg with libwebp_anim), ~30 s
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
@@ -91,12 +91,12 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. Don't run two large `shot.mjs` renders in parallel — CPU contention can trigger the screenshot timeout; if a single large shot times out, lower the supersampling.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - Put scratch renders outside the repo. In `previews/` only `home.png` is committed: refresh it when the look changes.
-- `shot.mjs` is repeatable, byte for byte (on SwiftShader; see `--gpu`). After a refactor, compare renders from before and after with `cmp`.
+- `shot.mjs` is repeatable, byte for byte (on SwiftShader; see `--gpu`). After a refactor, compare renders from before and after with `cmp`. `art.mjs`'s renders are too, but not quite its WebPs: now and then Chrome's canvas, which shrinks each render to its widths, scales one by another method, and one or two of the 26 files come out a few levels off all over. Compare its screenshots, not its files, and don't commit a picture that changed when the room didn't (`git checkout` it).
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at)` draws the home view again from another camera (Blender coordinates) at the window's present size, without loading the room again: `art.mjs` takes all of a theme's pictures from one page this way. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
 
 ## Benchmarking
 

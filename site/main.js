@@ -244,6 +244,18 @@ window.CABIN = {
   audio: sound.debug,
 };
 
+// in a still, for tools (art.mjs): draw the home view again from eye looking at at (Blender's coordinates; the usual ones
+// when left out), at the window's present size, without loading the room again. One draw is enough: paint() covers every
+// pixel and reads nothing of the frame before. The caller waits for the page to hear of a new size first, or that wipes it
+if (STILL) {
+  const usual = { eye: places.home.eye.clone(), at: places.home.at.clone() };
+  window.CABIN.shoot = (eye, at) => {
+    places.home.eye.copy(eye ? P(...eye) : usual.eye);
+    places.home.at.copy(at ? P(...at) : usual.at);
+    draw(MOMENT, true);
+  };
+}
+
 start().catch(e => {
   console.error(e);
   sorry();
