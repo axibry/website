@@ -22,8 +22,13 @@ const ICONS = {
   default: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L21 12 12 21 3 12z"/><circle class="f" cx="12" cy="12" r="2.5"/></svg>`
 };
 
-// Sections with a picture, site/assets/pic-<id>.webp and pic-<id>-night.webp for dark mode, from `node tools/art.mjs`. A section without one is fine
+// Sections with a picture, site/assets/pic-<id>-<width>.webp and pic-<id>-<width>-night.webp for dark mode, from `node tools/art.mjs`
+// (the widths there must match these). A section without one is fine
 const PICTURES = ["about", "projects", "writing", "links", "colophon"];
+const PIC_WIDTHS = [800, 1600], BANNER_WIDTHS = [800, 1600, 2400];
+const PIC_SIZES = "(min-width: 49rem) 49rem, 100vw"; // how wide a section's picture is shown: the folio's width (basic.css)
+// every width of a picture, for the browser to choose from by how wide it is shown and the screen's pixel density
+const srcset = (name, widths, night) => widths.map(w => `assets/${name}-${w}${night ? "-night" : ""}.webp ${w}w`).join(", ");
 
 const TAILPIECE = `<svg viewBox="0 0 170 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h42M124 22h42" opacity=".45"/><circle cx="56" cy="22" r="4.5" fill="#1f8f92"/><circle cx="114" cy="22" r="4.5" fill="#c9304a"/><circle cx="85" cy="22" r="16" fill="#21102b" stroke="#ffb938" stroke-width="2.2"/><circle cx="85" cy="22" r="9.5" stroke="#ffb938" stroke-width="1.5"/><path d="M85 6v32M69 22h32M73.7 10.7l22.6 22.6M96.3 10.7L73.7 33.3" stroke="#ffb938" stroke-width="1.4"/><circle cx="85" cy="22" r="4.5" fill="#ffb938" stroke="#21102b" stroke-width="1.6"/><circle cx="85" cy="22" r="1.8" fill="#c9304a" stroke="none"/></g></svg>`;
 
@@ -73,7 +78,7 @@ function compileSection(id) {
   if (id === "writing" && posts.length) html += `\n${postList()}`;
   const indented = html.split("\n").map(l => l ? `  ${l}` : "").join("\n");
   const open = PICTURES.includes(id)
-    ? `<section id="${esc(id)}" class="pictured">\n  <picture class="pic"><source media="(prefers-color-scheme:dark)" srcset="assets/pic-${id}-night.webp"><img src="assets/pic-${id}.webp" width="1170" height="387" alt="" loading="lazy"></picture>`
+    ? `<section id="${esc(id)}" class="pictured">\n  <picture class="pic"><source media="(prefers-color-scheme:dark)" srcset="${srcset(`pic-${id}`, PIC_WIDTHS, true)}" sizes="${PIC_SIZES}"><img src="assets/pic-${id}-1600.webp" srcset="${srcset(`pic-${id}`, PIC_WIDTHS)}" sizes="${PIC_SIZES}" width="1600" height="529" alt="" loading="lazy"></picture>`
     : `<section id="${esc(id)}">`;
   return { id, label, icon, html: `${open}\n${indented}\n</section>` };
 }
@@ -162,7 +167,7 @@ const basicHtml = `<!DOCTYPE html>
     ${nav}
   </nav>
 </header>
-<a class="banner" href="./" title="Visit the 3D cabin"><picture><source media="(prefers-color-scheme:dark)" srcset="assets/cabin-800-night.webp 800w, assets/cabin-1600-night.webp 1600w" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="assets/cabin-800.webp 800w, assets/cabin-1600.webp 1600w" sizes="100vw" width="1600" height="640" alt="Visit the 3D cabin: a bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></a>
+<a class="banner" href="./" title="Visit the 3D cabin"><picture><source media="(prefers-color-scheme:dark)" srcset="${srcset("cabin", BANNER_WIDTHS, true)}" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="${srcset("cabin", BANNER_WIDTHS)}" sizes="100vw" width="1600" height="640" alt="Visit the 3D cabin: a bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></a>
 <div class="folio">
 <main>
 

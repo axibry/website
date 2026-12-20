@@ -1,11 +1,12 @@
 // node tools/art.mjs [name,name] [--gpu] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
 //   og      previews/home.png (1600x900) and site/assets/og.jpg (1200x675), the home view with the HUD visible
 //   cabin   cabin-<width>.webp, the wide picture at the top of basic.html: home with the HUD hidden, trimmed above and below
-//   about projects writing links colophon   pic-<name>.webp, the picture above each section
-//   Each of cabin and pic-* is made twice: by day, and as <name>-night for dark mode
+//   about projects writing links colophon   pic-<name>-<width>.webp, the picture above each section
+//   Each of cabin and pic-* is made twice: by day, and as <name>-<width>-night for dark mode. Make them without --gpu: the
+//   graphics card's banner of 18 Dec 2026 came out visibly softer than SwiftShader's
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
 //   load    load-window*.webp, the animated & reduced-motion loading vignette (uses ffmpeg)
-// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs about,trim`). Everything takes ~6-10 minutes without a GPU, trim a few seconds; --gpu renders on the graphics card (browser.mjs)
+// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs about,trim`). Everything takes ~17 minutes without a GPU (basic.html's banner and section pictures 14 1/2: each is rendered at 4x the pixels of a home shot), trim a few seconds; --gpu renders on the graphics card (browser.mjs)
 import { launch, argv } from "./browser.mjs";
 import { execFileSync } from "child_process";
 import http from "http";
@@ -13,10 +14,13 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-// Camera positions are Blender's, as in site/stations.js. tools/content.mjs has the finished widths and heights too
-const CABIN = { view: [1600, 900], crop: [0, 110, 1600, 640], widths: [1600, 800] };
-// Each section's picture is a strip of a 1300x800 view; top is where the strip starts, in pixels
-const VIEW = [1300, 800], STRIP = 430, WIDTH = 1170;
+// Camera positions are Blender's, as in site/stations.js. tools/content.mjs has the finished widths and heights too.
+// basic.html's pictures are photographed at twice the pixel density, supersampled 4x, then shrunk to each width: at 80 and
+// 1600 px wide at most they looked compressed, the hatching and grain smeared, and enlarged on most screens
+const SHARP = { dpr: 2, ss: 4 }, QUALITY = 0.9;
+const CABIN = { view: [1600, 900], crop: [0, 110, 1600, 640], widths: [2400, 1600, 800] };
+// Each section's picture is a strip of a 1300x800 view; top is where the strip starts, in pixels. Shown at most 49rem wide
+const VIEW = [1300, 800], STRIP = 430, WIDTHS = [1600, 800];
 const PICTURES = {
   about:    { eye: [-0.1, 0.35, 1.45],  at: [-0.72, 2.8, 1.13],  top: 92 },  // the cats at the window
   projects: { eye: [0.55, -1.75, 1.25], at: [0.62, -0.6, 0.5],   top: 215 }, // tea and charts
@@ -75,16 +79,16 @@ function saveFile(file, buf) {
 }
 const save = (name, base64, ext = "webp") => saveFile(path.join(SITE, "assets", `${name}.${ext}`), Buffer.from(base64, "base64"));
 
-// a still of the room as a PNG buffer (optionally hiding the HUD and clipping)
-async function photograph([width, height], clip, night, query = "", hideHud = true) {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme: night ? "dark" : "light" });
+// a still of the room as a PNG buffer (optionally hiding the HUD and clipping, in CSS pixels; at dpr 2 the PNG is twice as wide)
+async function photograph([width, height], clip, night, query = "", { hideHud = true, dpr = 1, ss = 2 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, colorScheme: night ? "dark" : "light" });
   page.on("pageerror", e => console.error("PAGEERROR", e.message));
   if (hideHud) {
     await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
       document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
     }));
   }
-  await page.goto(`${url}?still&ss=2${query}`);
+  await page.goto(`${url}?still&ss=${ss}${query}`);
   await page.waitForFunction("window.READY", null, { timeout: 240000 });
   await page.waitForTimeout(1000);
   const opts = { timeout: 240000 };
@@ -140,7 +144,7 @@ const drawTrim = () => desk.evaluate(async () => {
 try {
   await desk.goto(`${url}blank`);
   if (wanted.includes("og")) {
-    const png = await photograph(OG.view, null, false, "", false);
+    const png = await photograph(OG.view, null, false, "", { hideHud: false });
     saveFile(path.join(ROOT, "previews/home.png"), png);
     save("og", await shrink(png, OG.width, OG.quality, "image/jpeg"), "jpg");
   }
@@ -201,13 +205,13 @@ try {
   for (const night of [false, true]) {
     const suffix = night ? "-night" : "";
     if (wanted.includes("cabin")) {
-      const png = await photograph(CABIN.view, CABIN.crop, night);
-      for (const width of CABIN.widths) save(`cabin-${width}${suffix}`, await shrink(png, width, 0.8));
+      const png = await photograph(CABIN.view, CABIN.crop, night, "", SHARP);
+      for (const width of CABIN.widths) save(`cabin-${width}${suffix}`, await shrink(png, width, QUALITY));
     }
     for (const [name, { eye, at, top }] of Object.entries(PICTURES)) {
       if (!wanted.includes(name)) continue;
-      const png = await photograph(VIEW, [0, top, VIEW[0], STRIP], night, `&eye=${eye}&at=${at}`);
-      save(`pic-${name}${suffix}`, await shrink(png, WIDTH, 0.76));
+      const png = await photograph(VIEW, [0, top, VIEW[0], STRIP], night, `&eye=${eye}&at=${at}`, SHARP);
+      for (const width of WIDTHS) save(`pic-${name}-${width}${suffix}`, await shrink(png, width, QUALITY));
     }
   }
 } finally {
