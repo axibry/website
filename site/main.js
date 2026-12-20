@@ -9,6 +9,7 @@ import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
+import { makeCats, RIG } from "./cats.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
 const IDLE = 1000 / 30;   // ms between frames when steam, fire, orrery or night stars move
@@ -105,7 +106,7 @@ function turn(dt, snap) {
 }
 
 // ---- drawing
-let before = 0;
+let before = 0, cats = null;
 function draw(t, snap) {
   const moment = calm.matches ? MOMENT : t;
   shared.time.value = moment;
@@ -113,6 +114,7 @@ function draw(t, snap) {
   before = t;
   const turning = turn(dt, snap);
   animate(moment);
+  cats?.step(moment, dt, cam.position, STILL || calm.matches);
   awake = view.step(dt, snap) || turning;
   sound.listen(cam, shared.night.value);
   paint();
@@ -177,11 +179,16 @@ async function start() {
     if (!o.isMesh) return;
     o.material = mat(o.material.name);
     if (o.geometry.attributes._lamp && !query.has("lamps")) shared.baked.value = 1;
+    if (o.geometry.attributes._rig) { // it holds part of a cat: only these get the pose (shaders.js) and the cats' uniforms
+      o.material.vertexShader = "#define RIG\n" + o.material.vertexShader; // its depth twin copies this
+      Object.assign(o.material.uniforms, RIG);
+    }
     if (o.material.name.startsWith("o_")) o.renderOrder = o.material.uniforms.sky.value ? 6 : 5;
     if (o.material.name === "o_moon") hangMoon(o);
   });
   scene.add(room);
   room.updateMatrixWorld(true);
+  cats = makeCats(room);
 
   const castNothing = [sky, steam]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });

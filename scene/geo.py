@@ -1,12 +1,13 @@
 """Tiny modelling kit: every primitive is appended to a per-material bucket, in world space.
-Vertex colour: r = random part id (the shader inks where it changes), g = tint jitter, b = baked AO, a = free."""
+Vertex colour: r = random part id (the shader inks where it changes), g = tint jitter, b = baked AO, a = free.
+_RIG, on the buckets that hold anything built inside `with rig(...)`: what moves, and how much (site/cats.js)."""
 import bpy, math, random
 from math import pi, sin, cos, tau
 from mathutils import Vector as V, Matrix, Euler, noise
 R = random.Random(7)
 B = {}
 class Bucket:
-    def __init__(s): s.v=[]; s.f=[]; s.uv=[]; s.col=[]; s.sm=[]
+    def __init__(s): s.v=[]; s.f=[]; s.uv=[]; s.col=[]; s.sm=[]; s.rig=None
 def T(loc=(0,0,0), rot=(0,0,0), s=1):
     sc = Matrix.Diagonal((s,s,s,1)) if isinstance(s,(int,float)) else Matrix.Diagonal((*s,1))
     return Matrix.Translation(loc) @ Euler(rot).to_matrix().to_4x4() @ sc
@@ -15,6 +16,15 @@ class aside:
     """with aside(): build details without moving R, so nothing built after them changes (lathe draws R even when given pid)"""
     def __enter__(s): s.st=R.getstate()
     def __exit__(s,*a): R.setstate(s.st)
+RIG=[None]
+class rig:
+    """with rig(f): what is built inside can move (the cats: site/cats.js moves them in the vertex shader).
+    f(point in the world) -> (part, head, breath, tail): part a whole number 1..31 naming the cat and which of its parts,
+    head and breath how much the head's turn and the breath carry the point (0..1), tail how far along the tail it is (0..1).
+    Kept on every corner as _RIG = (part/31, head, breath, tail). Draco keeps it to 8 bits, so it holds no positions"""
+    def __init__(s,f): s.f=f
+    def __enter__(s): RIG.append(s.f)
+    def __exit__(s,*a): RIG.pop()
 class at:
     """with at(loc,rot,scale): nested transforms"""
     def __init__(s,*a,**k): s.m=T(*a,**k)
@@ -24,10 +34,14 @@ def emit(mat, verts, faces, uvs, smooth=False, m=None, pid=None, tint=None):
     """uvs: per face list of (u,v) per corner"""
     b=B.setdefault(mat,Bucket()); o=len(b.v); X=STACK[-1]@m if m else STACK[-1]
     flip = X.determinant()<0
-    b.v += [tuple(X@V(p)) for p in verts]
+    W=[X@V(p) for p in verts]; b.v += [tuple(w) for w in W]
     c=(R.random() if pid is None else pid, R.random() if tint is None else tint,1,1)
+    g=RIG[-1]; rg=[(r[0]/31,*r[1:]) for r in map(g,W)] if g else None
+    if rg and b.rig is None: b.rig=[(0,0,0,0)]*len(b.col)
     for i,f in enumerate(faces):
-        u=uvs[i]; f=[o+j for j in f]
+        u=uvs[i]
+        if b.rig is not None: b.rig += [rg[j] for j in f] if rg else [(0,0,0,0)]*len(f)
+        f=[o+j for j in f]
         if flip: f=f[::-1]; u=u[::-1]
         b.f.append(f); b.uv += u; b.col += [c]*len(f); b.sm.append(smooth if isinstance(smooth,bool) else smooth[i])
 def box(mat,c,s,rot=(0,0,0),j=0.0,taper=1.0,**k):
@@ -155,6 +169,7 @@ def build(skip_ao=(),samples=24,ao=True):
         me=bpy.data.meshes.new(name); me.from_pydata(b.v,[],b.f); me.polygons.foreach_set('use_smooth',b.sm)
         me.uv_layers.new(name='uv').data.foreach_set('uv',[x for u in b.uv for x in u])
         a=me.color_attributes.new('col','FLOAT_COLOR','CORNER'); a.data.foreach_set('color',[x for c in b.col for x in c])
+        if b.rig is not None: me.attributes.new('_RIG','FLOAT_COLOR','CORNER').data.foreach_set('color',[x for c in b.rig for x in c])
         me.materials.append(bpy.data.materials.new(name)); me.update()
         o=bpy.data.objects.new(name,me); S.collection.objects.link(o); objs.append(o)
     if ao:

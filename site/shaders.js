@@ -1,4 +1,5 @@
 import { NIGHT_LAMPS } from "./lamps.js";
+import { TAIL_JOINTS } from "./cats.js";
 // where the gate in the forest stands, for its light on the path
 const GATE="vec3(1.9,1.6,-20.)";
 const NOISE=`
@@ -14,7 +15,30 @@ float voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.;for(int j=-1;j<=
  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),r=g+h22(n+g)*.8+.1-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}return md;}
 `;
 export const vert=`invariant gl_Position; in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform vec3 sway; uniform float time;
-void main(){ vec4 w=modelMatrix*vec4(position,1.);
+// the cats (cats.js), only in the materials that hold part of one (main.js defines RIG): SwiftShader pays for this on every
+// vertex that has it, branch taken or not. _rig: (part/31, how much the head's turn and the breath carry it, how far along the
+// tail). Parts 1-7 are the tabby's, 9-15 the calico's: body, head, ear, ear, eye, eye, tail. Each is posed in its cat's own
+// frame (Blender's axes), q
+#ifdef RIG
+in vec4 _rig; uniform float rig;
+uniform mat4 catW[2],catL[2],tailM[${2 * TAIL_JOINTS}]; uniform vec4 headQ[2],earQ[4],breath[2],blink; uniform vec3 headP[2],earP[4],eyeC[4],eyeU[4],breathC[2]; uniform vec2 tailS[2];
+vec3 qrot(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+vec4 qpart(vec4 q,float h){ float a=acos(clamp(q.w,-1.,1.)),s=sin(a); return s<1e-5?vec4(0,0,0,1):vec4(q.xyz*(sin(h*a)/s),cos(h*a)); }
+void pose(inout vec3 p,inout vec3 n){
+ int g=int(_rig.x*31.+.5),c=g>8?1:0,k=g-8*c; vec3 q=(catL[c]*vec4(p,1.)).xyz,m=mat3(catL[c])*n;
+ if(k==3||k==4){ int e=2*c+k-3; q=earP[e]+qrot(earQ[e],q-earP[e]); m=qrot(earQ[e],m); }
+ if(k==5||k==6){ int e=2*c+k-5; q-=eyeU[e]*dot(q-eyeC[e],eyeU[e])*blink[e]; } // the lids meet
+ if(k==7){ float u=(_rig.w-tailS[c].x)/tailS[c].y; // each joint's turn is spread over the length after it
+  if(u>0.){ int j=int(u); mat4 T; if(j>=${TAIL_JOINTS}) T=tailM[c*${TAIL_JOINTS}+${TAIL_JOINTS - 1}]; else { float f=smoothstep(0.,1.,fract(u)); T=(j>0?tailM[c*${TAIL_JOINTS}+j-1]:mat4(1.))*(1.-f)+tailM[c*${TAIL_JOINTS}+j]*f; }
+   q=(T*vec4(q,1.)).xyz; m=mat3(T)*m; } }
+ q+=breath[c].x*_rig.z*(q-breathC[c])*breath[c].yzw;
+ if(_rig.y>0.){ vec4 r=qpart(headQ[c],_rig.y); q=headP[c]+qrot(r,q-headP[c]); m=qrot(r,m); }
+ p=(catW[c]*vec4(q,1.)).xyz; n=mat3(catW[c])*m; }
+#endif
+void main(){ vec4 w=modelMatrix*vec4(position,1.); vec3 nw=mat3(modelMatrix)*normal;
+#ifdef RIG
+ if(rig>.5&&_rig.x>.01){ vec3 p=w.xyz; pose(p,nw); w.xyz=p; }
+#endif
  if(sway.x>0.){
   if(sway.y>2.5){
    // hanging banners: top rod (uv.y=0) and bottom fringe/tassels (uv.y=1) stay locked; cloth billows gently out-of-plane
@@ -32,7 +56,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.);
    w.x+=b*amp*pin; w.z+=cos(time*.85+ph)*amp*.5*pin;
   }
  }
- vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vC=color; vL=_lamp; vec4 v=viewMatrix*w; vV=v.xyz; gl_Position=projectionMatrix*v; }`;
+ vP=w.xyz; vN=normalize(nw); vUv=uv; vC=color; vL=_lamp; vec4 v=viewMatrix*w; vV=v.xyz; gl_Position=projectionMatrix*v; }`;
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;

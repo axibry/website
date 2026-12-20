@@ -19,7 +19,7 @@ function check(label, problems) {
   for (const p of problems) console.log("FAIL", `${label}: ${p}`);
 }
 
-// 1. site/assets/cabin.glb integrity (Draco, size, attributes, baked _LAMP, known materials, main.js fallback size)
+// 1. site/assets/cabin.glb integrity (Draco, size, attributes, baked _LAMP, the cats' rig, known materials, main.js fallback size)
 {
   const probs = [];
   const glbPath = path.join(SITE, "assets/cabin.glb");
@@ -60,6 +60,17 @@ function check(label, problems) {
           if (needsLamp && !("_LAMP" in attrs)) missingLamp.push(mname);
         }
       }
+      // the cats' rig (site/cats.js): scene extras from build.py, and _RIG on the meshes that hold them
+      let rig = null;
+      try { rig = JSON.parse(gltf.scenes?.[0]?.extras?.rig ?? "null"); } catch { /* reported below */ }
+      const joints = Number(fs.readFileSync(path.join(SITE, "cats.js"), "utf8").match(/TAIL_JOINTS = (\d+)/)?.[1]);
+      for (const name of ["tabby", "calico"]) {
+        const c = rig?.[name];
+        if (!c || c.frame?.length !== 16 || c.head?.ears?.length !== 2 || c.head?.eyes?.length !== 2 || c.tail?.at?.length !== joints) {
+          probs.push(`cabin.glb has no usable rig for the ${name} (scene extras \`rig\`, from build.py; ${joints} tail joints)`);
+        }
+      }
+      if (!(gltf.meshes || []).some(m => m.primitives?.some(p => "_RIG" in (p.attributes || {})))) probs.push("no mesh in cabin.glb carries _RIG");
       if (missingMat.length) probs.push(`unknown GLB materials: ${[...new Set(missingMat)].join(", ")}`);
       if (missingAttr.length) probs.push(`missing mesh attributes: ${missingAttr.slice(0, 8).join(", ")}`);
       if (missingLamp.length) {

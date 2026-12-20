@@ -1,5 +1,5 @@
 """Builds the cabin and writes site/assets/cabin.glb.  Run: .venv-blender/bin/python scene/build.py [--no-ao]"""
-import sys, os, time
+import sys, os, time, json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from geo import *
 from props import *
@@ -614,6 +614,26 @@ def tail_mesh(m,P,r0,r1,n=12,uvs=(1,1),swap_uv=False,**kw):  # smooth tapering l
             us.append([(v0,u0),(v1,u0),(v1,u1),(v0,u1)] if swap_uv else [(u0,v0),(u0,v1),(u1,v1),(u1,v0)])
     emit(m,vs,fs,us,True,**kw)
 def hj(i,j=0): return (sin(i*12.9898+j*78.233)*43758.5453)%1      # a fixed jitter that leaves R alone
+RIGS={}                                        # for site/cats.js: each cat's frame, and where its parts turn, in that frame
+def sstep(a,b,x): t=min(max((x-a)/(b-a),0.),1.); return t*t*(3-2*t)
+def onpath(P):                                 # f(point) -> how far along smoothpath(P,8) its nearest point lies (0..1), as tube_surf's v; f.at(s) -> that point
+    Q=smoothpath(P,8); L=[0]
+    for a,b in zip(Q,Q[1:]): L.append(L[-1]+(b-a).length)
+    def f(p):
+        best=(1e9,0.)
+        for i,(a,b) in enumerate(zip(Q,Q[1:])):
+            d=b-a; t=min(max((p-a).dot(d)/max(d.length_squared,1e-12),0.),1.); e=(a+d*t-p).length_squared
+            if e<best[0]: best=(e,(L[i]+d.length*t)/L[-1])
+        return best[1]
+    def at_(s):
+        i=0
+        while i<len(L)-2 and L[i+1]<s*L[-1]: i+=1
+        return Q[i].lerp(Q[i+1],(s*L[-1]-L[i])/max(1e-9,L[i+1]-L[i]))
+    f.at=at_; return f
+def rnd(x): return [round(v,5) for v in x]
+def tailrig(f,s0,ds):                          # six joints along the hanging end of a tail, from s0, ds apart; it swings about `sway` (outward from the slab's middle) and curls about `curl`
+    P=[f.at(s0+j*ds) for j in range(6)]; out=V((P[0].x,P[0].y,0)).normalized()
+    return dict(at=[rnd(p) for p in P],s=[s0,ds],sway=rnd(out),curl=rnd(out.cross(V((0,0,1)))))
 def tube_surf(P,r0,r1):                        # tail_mesh's surface as a function: (u round, v along) -> point, normals outward
     Q=smoothpath(P,8); L=[0]; F=[]; up=None
     for a,b in zip(Q,Q[1:]): L.append(L[-1]+(b-a).length)
@@ -644,8 +664,11 @@ def fur(m,surf,locks,uvf=lambda u,v:(u,v),na=8,ns=6,**k):
             pu,pv=at_(a,s); q,_,_,nq=fr(pu,pv); sn=sin(a*tau); T=th*(1-s)**.5
             return tuple(q+nq*(lift*s*s-th*(1-s)**2+(T*sn*sn if sn>0 else -.35*T*sn*sn)))
         sheet(m,f,na,ns,uv=lambda a,s,at_=at_:uvf(*at_(a,s)),**k)
-def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70),ruff=None,furnished=False):
-    with at(c,rot):
+def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70),ruff=None,furnished=False,part=0,frame=None):
+    """part: the cat's first rig number (see cat()); frame: the world -> the cat's own frame. Returns the head's ears and eyes, in that frame"""
+    out=dict(ears=[],eyes=[])
+    with at(c,rot), rig(lambda p:(part+2,1,0,0)):
+        H=(frame@STACK[-1]).to_3x3(); out.update(side=rnd(H@V((1,0,0))),fwd=rnd(H@V((0,-1,0))))
         def skull(u,v):                        # sleek wedge-shaped feline skull with narrow sloped nose bridge, cheek ruff & tapered muzzle
             a=u*tau; th=.02+v*(pi-.04); st=sin(th); ct=-cos(th)
             cx=cos(a)*st; cy=sin(a)*st; cz=ct; fr=max(0.,-cy)
@@ -660,7 +683,8 @@ def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70),ruff=None,furnished=False):
         prism('catNose',[(-.0062,.0028),(0,-.0046),(.0062,.0028)],.006,(0,-.0885,-.0125),(H90-.20,0,0))
         for a in(-1,1):
             # closed sculpted 3D cupped cat ear (sinks smoothly into skull with same pid; true outward normals)
-            with at((a*.039,.009,.035),(.06,a*.28,a*.22)):
+            with at((a*.039,.009,.035),(.06,a*.28,a*.22)), rig(lambda p,a=a:(part+3+(a>0),1,0,0)):
+                E=frame@STACK[-1]; out['ears'].append(dict(at=rnd(E@V((0,0,-.006))),axes=[rnd((E.to_3x3()@V(e)).normalized()) for e in((1,0,0),(0,1,0),(0,0,1))]))
                 def ear_o(u,v):
                     ang=u*tau; ca=cos(ang); sa=sin(ang)
                     tp=(1-v**.92); rx=.026*tp+.003*(1-v)+.0012; rb=.021*tp+.0022
@@ -679,7 +703,8 @@ def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70),ruff=None,furnished=False):
                     for j,(x,z,h,c) in enumerate(((-.007,.000,.026,-.007),(-.002,.005,.032,-.004),(.003,.003,.030,.005),(.008,-.002,.022,.007))):
                         tube('cat3',[(x,-.005,z-.012),(x+c*.4,-.009,z+h*.45),(x+c,-.012,z+h*.8),(x+c*1.7,-.011,z+h)],lambda t:.0017*(1-t)**.7,5,k=4,pid=.45,tint=.5)
             # sleek slanted almond amber eye sitting flush on the brow/cheek socket (rz=+a*0.36 wraps cheek; ry=-a*0.20 lifts outer corner)
-            with at((a*.027,-.0602,.009),(-.06,-a*.20,a*.36)):
+            with at((a*.027,-.0602,.009),(-.06,-a*.20,a*.36)), rig(lambda p,a=a:(part+5+(a>0),1,0,0)):
+                E=frame@STACK[-1]; out['eyes'].append(dict(at=rnd(E@V((0,0,-.0015))),up=rnd((E.to_3x3()@V((0,0,1))).normalized())))
                 ball('catEye',(0,0,0),.0133,16,(1.24,.45,.65 if sleepy else .75))
                 ball('dark',(0,-.0055,-.0003 if sleepy else 0),.0044,10,(.48,.30,1.30 if sleepy else 1.55))
                 ball('paper',(a*.0038,-.0069,.0020 if sleepy else .0024),.0016 if sleepy else .0019,8)
@@ -687,9 +712,11 @@ def cathead(c,rot,m,k,sleepy=False,ear_uv=(.14,.70),ruff=None,furnished=False):
                 lz=.0064 if sleepy else .0084
                 tube('dark',[(-a*.0145,-.0014,-.0012),(-a*.0068,-.0054,lz-.0006),(0,-.0061,lz+.0005),(a*.0075,-.0052,lz+.0003),(a*.0152,-.0010,.0018)],.0016,6,k=3)
                 tube('dark',[(-a*.0135,-.0016,-.0016),(0,-.0054,-.0070 if sleepy else -.0084),(a*.0140,-.0014,.0006)],.0008,5,k=3)
+    return out
 def cat(c,rz,s=1):                             # sitting longhaired ginger tabby: ruff, britches and plumed tail over mackerel stripes
     k=dict(pid=.37,tint=.5)
     with at(c,(0,0,rz),s):
+        F=STACK[-1].copy(); Fi=F.inverted()     # rig parts 1-7: body (its neck turns with the head, its chest breathes), head, ears, eyes, tail
         def torso(u,v):
             a=u*tau; yc=.056*(1-v)**1.3-.044*(v**1.35); zc=.010+.282*v
             # full seated haunches -> arched chest -> graceful tapered neck blending cleanly into skull
@@ -697,21 +724,25 @@ def cat(c,rz,s=1):                             # sitting longhaired ginger tabby
             rx=.084*f*(1-.44*v)+.036*(v**1.4); ry=.092*f*(1-.46*v)+.038*(v**1.4)
             if v>.76: t=(v-.76)/.24; rx=rx*(1-t)+.034*t; ry=ry*(1-t)+.036*t
             return (cos(a)*rx,yc+sin(a)*ry,zc)
-        sheet('tabbyBody',torso,30,22,**k)
-        for a in(-1,1):                        # folded hind haunches, curved slender forelegs (seamless horizontal leg-bracelets) & neat ginger paws
-            sheet('tabbyBody',lambda u,v,a=a:(a*.060+cos(u*tau)*sin(.03+v*(pi-.06))*.037,.032+sin(u*tau)*sin(.03+v*(pi-.06))*.064,.062-cos(.03+v*(pi-.06))*.052),18,12,uv=lambda u,v:(u,.18+.64*v),**k)
-            tail_mesh('tabbyBody',[(a*.032,-.014,.190),(a*.031,-.044,.115),(a*.027,-.062,.056),(a*.025,-.068,.014)],.022,.0135,12,uvs=(.55,1.0),swap_uv=True,**k)
-            ball('cat2',(a*.025,-.078,.013),.0185,12,(.95,1.38,.60),pid=.6,tint=.5)
-            ball('cat2',(a*.068,-.008,.013),.019,12,(.90,1.28,.58),(0,0,-a*.28),pid=.61,tint=.5)
-        # the ruff: tiers of locks from under the jaw, longest down the chest as a bib, shortest over the nape
-        L=[]
-        for r,(v,dv,lift,w,n) in enumerate(((.93,.15,.016,.019,17),(.85,.16,.018,.020,17),(.77,.16,.016,.020,16),(.69,.15,.012,.019,15),(.61,.14,.010,.018,14))):
-            for i in range(n):
-                u=(i+.5*(r%2)+.3*(hj(i,r)-.5))/n; ch=max(0.,-sin(u*tau))          # ch: 1 at the chest, 0 at the nape
-                off=(u-.25)%1-.5                                                   # round from the middle of the chest
-                d=dv*(.75+.7*ch)*(.75+.5*hj(r,i))                                  # the bib parts down its middle and flows outward
-                L.append((u,v,.3*off*d*ch+.02*(hj(i,r+9)-.5),-d,w,lift*(.6+.5*ch),.006,(.025+.03*hj(i,r+3))*(1 if off>0 else -1)*(.3+ch)))
-        fur('tabbyBody',torso,L,**k)
+        with rig(lambda p:(lambda q:(1,sstep(.215,.275,q.z),sstep(.07,.13,q.z)*(1-sstep(.19,.245,q.z)),0))(Fi@p)):
+            sheet('tabbyBody',torso,30,22,**k)
+            for a in(-1,1):                        # folded hind haunches, curved slender forelegs (seamless horizontal leg-bracelets) & neat ginger paws
+                sheet('tabbyBody',lambda u,v,a=a:(a*.060+cos(u*tau)*sin(.03+v*(pi-.06))*.037,.032+sin(u*tau)*sin(.03+v*(pi-.06))*.064,.062-cos(.03+v*(pi-.06))*.052),18,12,uv=lambda u,v:(u,.18+.64*v),**k)
+                tail_mesh('tabbyBody',[(a*.032,-.014,.190),(a*.031,-.044,.115),(a*.027,-.062,.056),(a*.025,-.068,.014)],.022,.0135,12,uvs=(.55,1.0),swap_uv=True,**k)
+                ball('cat2',(a*.025,-.078,.013),.0185,12,(.95,1.38,.60),pid=.6,tint=.5)
+                ball('cat2',(a*.068,-.008,.013),.019,12,(.90,1.28,.58),(0,0,-a*.28),pid=.61,tint=.5)
+            # the ruff: tiers of locks from under the jaw, longest down the chest as a bib, shortest over the nape
+            L=[]
+            for r,(v,dv,lift,w,n) in enumerate(((.93,.15,.016,.019,17),(.85,.16,.018,.020,17),(.77,.16,.016,.020,16),(.69,.15,.012,.019,15),(.61,.14,.010,.018,14))):
+                for i in range(n):
+                    u=(i+.5*(r%2)+.3*(hj(i,r)-.5))/n; ch=max(0.,-sin(u*tau))          # ch: 1 at the chest, 0 at the nape
+                    off=(u-.25)%1-.5                                                   # round from the middle of the chest
+                    d=dv*(.75+.7*ch)*(.75+.5*hj(r,i))                                  # the bib parts down its middle and flows outward
+                    L.append((u,v,.3*off*d*ch+.02*(hj(i,r+9)-.5),-d,w,lift*(.6+.5*ch),.006,(.025+.03*hj(i,r+3))*(1 if off>0 else -1)*(.3+ch)))
+            fur('tabbyBody',torso,L,**k)
+            for a in(-1,1):                        # britches over the haunches
+                hs=lambda u,v,a=a:(a*.060+cos(u*tau)*sin(.03+v*(pi-.06))*.037,.032+sin(u*tau)*sin(.03+v*(pi-.06))*.064,.062-cos(.03+v*(pi-.06))*.052)
+                fur('tabbyBody',hs,[((.25 if a<0 else -.05)+(i+.5*(r%2))*.07,v,0,-.26,.016,.010,.005) for r,v in enumerate((.74,.6,.46)) for i in range(5)],uvf=lambda u,v:(u,.18+.64*v),**k)
         def cheeks(skull):                     # the face framed: cheek ruff sweeping back and down from behind the whisker line
             C=[]
             for s in(-1,1):
@@ -720,24 +751,26 @@ def cat(c,rz,s=1):                             # sitting longhaired ginger tabby
                     C.append((.75+s*du,v,s*ddu,dv*(.9+.2*hj(j,s)),w,l*(.85+.3*hj(s,j)),.004,s*.02))
             fur('tabbyHead',skull,C,**k)
         # the plume: round the haunch, over the cushion and the slab's rim (clear of it), a curl hanging below
-        TS=tube_surf([(.02,.132,.045),(.115,.152,.028),(.19,.09,.012),(.245,.025,-.035),(.248,-.005,-.085),(.24,-.025,-.125)],.025,.013); Lt=TS.length
+        TP=[(.02,.132,.045),(.115,.152,.028),(.19,.09,.012),(.245,.025,-.035),(.248,-.005,-.085),(.24,-.025,-.125)]; tf=onpath(TP)
+        TS=tube_surf(TP,.025,.013); Lt=TS.length
         tuv=lambda u,v:(1-(1-v)*Lt/.6,u)        # the bands as far apart as on the 60 cm tail it was, ending in its dark tip
-        sheet('tabbyTail',TS,12,48,uv=tuv,pid=.41,tint=.5)
-        T=[]; nr=round(.92*Lt/.0325)           # a row of locks every 3 cm, each 5 cm long, lying toward the tip
-        for r in range(nr):
-            v=.03+r*.92/nr
-            for i in range(6):
-                u=(i+.5*(r%2)+.25*(hj(r,i)-.5))/6; c=V(TS(u,v))-(V(TS(0,v))+V(TS(.5,v)))/2
-                if v*Lt<.2 and c.normalized().z<-.25: continue                    # not under it, where it lies on the cushion
-                T.append((u,v,.02*(hj(i,r)-.5),.051/Lt,.011,.010,.005))
-        fur('tabbyTail',TS,T,uvf=tuv,pid=.41,tint=.5)
-        for a in(-1,1):                        # britches over the haunches
-            hs=lambda u,v,a=a:(a*.060+cos(u*tau)*sin(.03+v*(pi-.06))*.037,.032+sin(u*tau)*sin(.03+v*(pi-.06))*.064,.062-cos(.03+v*(pi-.06))*.052)
-            fur('tabbyBody',hs,[((.25 if a<0 else -.05)+(i+.5*(r%2))*.07,v,0,-.26,.016,.010,.005) for r,v in enumerate((.74,.6,.46)) for i in range(5)],uvf=lambda u,v:(u,.18+.64*v),**k)
-        cathead((0,-.044,.298),(.06,0,.20),'tabbyHead',k,sleepy=False,ear_uv=(.08,.55),ruff=cheeks,furnished=True)
+        with rig(lambda p:(7,0,0,tf(Fi@p))):
+            sheet('tabbyTail',TS,12,48,uv=tuv,pid=.41,tint=.5)
+            T=[]; nr=round(.92*Lt/.0325)           # a row of locks every 3 cm, each 5 cm long, lying toward the tip
+            for r in range(nr):
+                v=.03+r*.92/nr
+                for i in range(6):
+                    u=(i+.5*(r%2)+.25*(hj(r,i)-.5))/6; c=V(TS(u,v))-(V(TS(0,v))+V(TS(.5,v)))/2
+                    if v*Lt<.2 and c.normalized().z<-.25: continue                    # not under it, where it lies on the cushion
+                    T.append((u,v,.02*(hj(i,r)-.5),.051/Lt,.011,.010,.005))
+            fur('tabbyTail',TS,T,uvf=tuv,pid=.41,tint=.5)
+        h=cathead((0,-.044,.298),(.06,0,.20),'tabbyHead',k,sleepy=False,ear_uv=(.08,.55),ruff=cheeks,furnished=True,part=0,frame=Fi)
+        RIGS['tabby']=dict(frame=rnd(x for r in F for x in r),part=0,head=dict(at=[0,-.03,.245],**h),
+                           breath=dict(at=[0,.005,.15],k=[1,1,0]),tail=tailrig(tf,round(tf(V(TP[3]))-.03,4),.05))
 def loaf(c,rz,s=1):                            # loafing calico cat: unified smooth body, large black flank spot, sleepy amber eyes
     k=dict(pid=.52,tint=.5)
     with at(c,(0,0,rz),s):
+        F=STACK[-1].copy(); Fi=F.inverted(); hc=V((-.108,-.030,.128))    # rig parts 9-15, as the tabby's
         def lbody(u,v):
             a=u*tau; th=.03+v*(pi-.06); st=sin(th); ct=-cos(th)
             ca=cos(a); sa=sin(a)
@@ -749,9 +782,14 @@ def loaf(c,rz,s=1):                            # loafing calico cat: unified smo
             nk=math.exp(-((x+.105)/.045)**2)*math.exp(-((y+.025)/.045)**2)*max(0.,ct)
             y-=.018*pw; z=max(.006,z+.018*nk)
             return (x,y,z)
-        sheet('calico',lbody,34,20,**k)
-        tail_mesh('tortie',[(.165,.04,.045),(.22,-.025,.026),(.205,-.12,.024),(.16,-.20,-.005),(.142,-.23,-.075),(.156,-.23,-.155)],.020,.009,12,uvs=(.65,.22),pid=.55,tint=.5)
-        cathead((-.108,-.030,.128),(.03,0,-.12),'calicoHead',k,sleepy=True,ear_uv=(.64,.80))
+        with rig(lambda p:(lambda q:(9,(1-sstep(.045,.09,(q-hc).length))*sstep(.05,.095,q.z),sstep(-.11,-.05,q.x)*(1-sstep(.09,.15,q.x)),0))(Fi@p)):
+            sheet('calico',lbody,34,20,**k)
+        TP=[(.165,.04,.045),(.22,-.025,.026),(.205,-.12,.024),(.16,-.20,-.005),(.142,-.23,-.075),(.156,-.23,-.155)]; tf=onpath(TP)
+        with rig(lambda p:(15,0,0,tf(Fi@p))):
+            tail_mesh('tortie',TP,.020,.009,12,uvs=(.65,.22),pid=.55,tint=.5)
+        h=cathead((-.108,-.030,.128),(.03,0,-.12),'calicoHead',k,sleepy=True,ear_uv=(.64,.80),part=8,frame=Fi)
+        RIGS['calico']=dict(frame=rnd(x for r in F for x in r),part=8,head=dict(at=[-.08,-.02,.10],**h),
+                            breath=dict(at=[.015,.010,.006],k=[0,1,1]),tail=tailrig(tf,round(tf(V(TP[3]))-.03,4),.055))
 def limbwood(P,r0,r1,n=20,k=8,flare=0,**kw):   # driftwood: ridged, twisting, never quite round
     q=R.random()*50; tube('drift',P,lambda t:r0+(r1-r0)*t+flare*math.exp(-t*9),n,k,af=lambda a,L:1+.13*sin(a*3+L*6+q)+.1*sin(a*5-L*9+q)+.2*noise.noise(V((cos(a)*1.3+q,sin(a)*1.3,L*6))),pid=.64,tint=.5,**kw)
 def slab(x,y,z,r,m=None):                      # a slice of trunk, and perhaps a cushion
@@ -776,6 +814,7 @@ outside(WC)
 out=[k for k in B if k.startswith('o_')]+[k for k in B if k.startswith('glow')]+['fire','screen','dial']
 objs=build(skip_ao=out,ao='--no-ao' not in sys.argv)
 if '--no-ao' not in sys.argv: lamplight.bake(objs)
+bpy.context.scene['rig']=json.dumps(RIGS)     # the glb's scene extras: site/cats.js reads them
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/cabin.blend')
-bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_attributes=True,export_yup=True,export_animations=False)
+bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_attributes=True,export_yup=True,export_animations=False,export_extras=True)
 print('OBJS',len(objs),'TRIS',sum(len(p.vertices)-2 for o in objs for p in o.data.polygons),'SEC',round(time.time()-t0))
