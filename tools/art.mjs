@@ -6,7 +6,7 @@
 //   graphics card's banner of 18 Dec 2026 came out visibly softer than SwiftShader's
 //   trim    trim-<name>.webp, the woven bands, made from the patterns in site/textures.js
 //   load    load-window*.webp, the animated & reduced-motion loading vignette (uses ffmpeg)
-// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs about,trim`). Everything takes ~17 minutes without a GPU (basic.html's banner and section pictures 14 1/2: each is rendered at 4x the pixels of a home shot), trim a few seconds; --gpu renders on the graphics card (browser.mjs)
+// With names it makes only those (e.g. `node tools/art.mjs og` or `node tools/art.mjs about,trim`). Everything takes ~7 minutes without a GPU (basic.html's banner and section pictures 6: each is rendered at 4x the pixels of a home shot), trim a few seconds; --gpu renders on the graphics card (browser.mjs)
 import { launch, argv } from "./browser.mjs";
 import { execFileSync } from "child_process";
 import http from "http";
@@ -79,25 +79,43 @@ function saveFile(file, buf) {
 }
 const save = (name, base64, ext = "webp") => saveFile(path.join(SITE, "assets", `${name}.${ext}`), Buffer.from(base64, "base64"));
 
-// a still of the room as a PNG buffer (optionally hiding the HUD and clipping, in CSS pixels; at dpr 2 the PNG is twice as wide)
-async function photograph([width, height], clip, night, query = "", { hideHud = true, dpr = 1, ss = 2 } = {}) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, colorScheme: night ? "dark" : "light" });
+// A page with the room in it, kept for every picture of one theme (optionally hiding the HUD): loading the room takes ~13 s
+// without a GPU, and a page per picture spent 2 1/2 of art.mjs's 14 1/2 minutes on it. It opens small: its first still is never used
+async function room(night, { hideHud = true, dpr = 1, ss = 2 } = {}) {
+  const page = await browser.newPage({ viewport: { width: 160, height: 90 }, deviceScaleFactor: dpr, colorScheme: night ? "dark" : "light" });
   page.on("pageerror", e => console.error("PAGEERROR", e.message));
-  if (hideHud) {
+  if (hideHud) { // unseen but in its place: the camera leaves room for it (view.js), and the crops above are cut to that
     await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
-      document.head.insertAdjacentHTML("beforeend", "<style>#hud{display:none!important}</style>");
+      document.head.insertAdjacentHTML("beforeend", "<style>#hud,#hud *{visibility:hidden!important}</style>");
     }));
   }
-  await page.goto(`${url}?still&ss=${ss}${query}`);
+  await page.goto(`${url}?still&ss=${ss}`);
   await page.waitForFunction("window.READY", null, { timeout: 240000 });
-  await page.waitForTimeout(1000);
-  const opts = { timeout: 240000 };
-  if (clip) opts.clip = { x: clip[0], y: clip[1], width: clip[2], height: clip[3] };
-  const png = await page.screenshot(opts);
-  await page.close();
-  return png;
+  return page;
 }
 
+// a still of the room as a PNG buffer, from home or from eye looking at at (optionally clipped, in CSS pixels; at dpr 2 the
+// PNG is twice as wide). The page draws it once (CABIN.shoot in main.js)
+async function photograph(page, [width, height], clip, eye, at) {
+  const now = page.viewportSize();
+  if (now.width !== width || now.height !== height) { // the page resizes its canvas when it hears of it, which wipes it
+    await page.evaluate(() => { window.resized = new Promise(r => addEventListener("resize", () => r(), { once: true })); });
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.resized);
+  }
+  await page.evaluate(([eye, at]) => CABIN.shoot(eye, at), [eye, at]);
+  await page.evaluate(async () => { // the HUD, where it shows: its fonts loaded and nothing on its way in
+    await document.fonts.ready;
+    const ending = document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map(a => a.finished.catch(() => {})));
+  });
+  const opts = { timeout: 240000 };
+  if (clip) opts.clip = { x: clip[0], y: clip[1], width: clip[2], height: clip[3] };
+  return page.screenshot(opts);
+}
+
+// Not quite repeatable: now and then Chrome's canvas scales a picture by another method, and one or two of the 26 files
+// come out a few levels off all over, from the same screenshot (AGENTS.md)
 const shrink = (png, width, quality, mime = "image/webp") => desk.evaluate(async ([b64, width, quality, mime]) => {
   const img = new Image();
   img.src = `data:image/png;base64,${b64}`;
@@ -144,7 +162,9 @@ const drawTrim = () => desk.evaluate(async () => {
 try {
   await desk.goto(`${url}blank`);
   if (wanted.includes("og")) {
-    const png = await photograph(OG.view, null, false, "", { hideHud: false });
+    const page = await room(false, { hideHud: false });
+    const png = await photograph(page, OG.view);
+    await page.close();
     saveFile(path.join(ROOT, "previews/home.png"), png);
     save("og", await shrink(png, OG.width, OG.quality, "image/jpeg"), "jpg");
   }
@@ -202,16 +222,20 @@ try {
       await page.close();
     }
   }
-  for (const night of [false, true]) {
-    const suffix = night ? "-night" : "";
-    if (wanted.includes("cabin")) {
-      const png = await photograph(CABIN.view, CABIN.crop, night, "", SHARP);
-      for (const width of CABIN.widths) save(`cabin-${width}${suffix}`, await shrink(png, width, QUALITY));
-    }
-    for (const [name, { eye, at, top }] of Object.entries(PICTURES)) {
-      if (!wanted.includes(name)) continue;
-      const png = await photograph(VIEW, [0, top, VIEW[0], STRIP], night, `&eye=${eye}&at=${at}`, SHARP);
-      for (const width of WIDTHS) save(`pic-${name}-${width}${suffix}`, await shrink(png, width, QUALITY));
+  const pictures = Object.entries(PICTURES).filter(([name]) => wanted.includes(name));
+  if (wanted.includes("cabin") || pictures.length) for (const night of [false, true]) {
+    const suffix = night ? "-night" : "", page = await room(night, SHARP);
+    try {
+      if (wanted.includes("cabin")) {
+        const png = await photograph(page, CABIN.view, CABIN.crop);
+        for (const width of CABIN.widths) save(`cabin-${width}${suffix}`, await shrink(png, width, QUALITY));
+      }
+      for (const [name, { eye, at, top }] of pictures) {
+        const png = await photograph(page, VIEW, [0, top, VIEW[0], STRIP], eye, at);
+        for (const width of WIDTHS) save(`pic-${name}-${width}${suffix}`, await shrink(png, width, QUALITY));
+      }
+    } finally {
+      await page.close();
     }
   }
 } finally {
