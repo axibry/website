@@ -73,9 +73,50 @@ const p = await b.newPage({ viewport: { width: 800, height: 450 } });
 watch(p, "desktop");
 // ready: drawing, and past the loading screen
 const ready = (page = p) => page.waitForFunction("window.CABIN&&CABIN.frames>6&&!document.documentElement.classList.contains(\"loading\")", null, { timeout: 120000 });
-const wait = ms => p.waitForTimeout(ms);
+// wait until fn(arg) holds in the page, 10 s at most, and say whether it did. Polled every 50 ms rather than on animation
+// frames, which the hand-driven clock holds back
+const until = (page, fn, arg, timeout = 10000) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(() => true, () => false);
 
-// a place is right when the camera's goal, the address, the panel and its heading (as written in basic.html) all agree
+// The page's requestAnimationFrame, driven by hand once parked: __tick(steps, ms) draws that many frames of that length at
+// once, so frame rates, and holding still, are counted rather than waited for (groups 4 and 6)
+function handClock() {
+  const realRAF = window.requestAnimationFrame.bind(window);
+  let manual = false,
+    clock = 0,
+    pending = [],
+    onParked = null;
+  window.requestAnimationFrame = cb => {
+    if (!manual) {
+      return realRAF(t => {
+        clock = t;
+        cb(t);
+        if (manual && onParked && pending.length) {
+          const r = onParked;
+          onParked = null;
+          r();
+        }
+      });
+    }
+    pending.push(cb);
+    return pending.length;
+  };
+  window.__park = () =>
+    new Promise(res => {
+      manual = true;
+      if (pending.length) res();
+      else onParked = res;
+    });
+  window.__tick = (steps, dt = 1000 / 60) => {
+    for (let i = 0; i < steps; i++) {
+      clock += dt;
+      const q = pending.splice(0);
+      for (const cb of q) cb(clock);
+    }
+  };
+}
+
+// a place is right when the camera's goal, the address, the panel and its heading (as written in basic.html) all agree.
+// They arrive over a few frames and a fetch: wait until they do. On the hand-driven clock each look draws a frame too
 const headings = await (async () => {
   await p.goto(U + "basic.html");
   return p.evaluate(() =>
@@ -83,19 +124,24 @@ const headings = await (async () => {
   );
 })();
 
+const state = () => ({
+  goal: CABIN.goal,
+  hash: location.hash,
+  open: document.querySelector("#panel").classList.contains("open"),
+  h2: document.querySelector("#words h2")?.textContent,
+});
 async function expect(what, goal, hash = goal === "home" ? "" : "#" + goal, page = p) {
-  const s = await page.evaluate(() => ({
-    goal: CABIN.goal,
-    hash: location.hash,
-    open: document.querySelector("#panel").classList.contains("open"),
-    h2: document.querySelector("#words h2")?.textContent,
-  }));
-  const ok =
-    s.goal === goal &&
-    s.hash === hash &&
-    s.open === (goal !== "home") &&
-    (goal === "home" || s.h2 === headings[goal]);
-  check(what, ok, JSON.stringify(s));
+  const ok = await until(
+    page,
+    ([goal, hash, h2]) => {
+      window.__tick?.(1, 100);
+      const open = document.querySelector("#panel").classList.contains("open");
+      const h = document.querySelector("#words h2")?.textContent;
+      return CABIN.goal === goal && location.hash === hash && open === (goal !== "home") && (goal === "home" || h === h2);
+    },
+    [goal, hash, headings[goal] ?? null]
+  );
+  check(what, ok, JSON.stringify(await page.evaluate(state)));
 }
 
 const middle = k =>
@@ -131,7 +177,6 @@ try {
     for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
       const [x, y] = await middle(k);
       await p.mouse.click(Math.max(4, x), y);
-      await wait(300);
       await expect("click " + k, k);
       await p.keyboard.press("Escape");
       await p.waitForFunction(
@@ -143,13 +188,10 @@ try {
     await expect("escape", "home");
     await p.click('#hud a[href="#links"]');
     await p.click('#hud a[href="#writing"]');
-    await wait(300);
     await expect("nav", "writing");
     await p.goBack();
-    await wait(300);
     await expect("back", "links");
     await p.click("#panel .close");
-    await wait(300);
     await expect("close link", "home");
     await p.goto("about:blank");
     await p.goto(U + "?ss=.25#links");
@@ -261,7 +303,7 @@ try {
       );
 
       await p.click("#sound");
-      await wait(600);
+      await until(p, () => CABIN.sound === "off" && document.getElementById("sound")?.getAttribute("aria-pressed") === "false");
       const offSt = await p.evaluate(() => ({
         state: CABIN.sound,
         pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
@@ -274,26 +316,41 @@ try {
       );
     }
 
-    // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night
-    await p.emulateMedia({ reducedMotion: "reduce" });
-    await p.goto("about:blank");
-    await p.goto(U + "?ss=.25");
-    await p.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
-    await wait(3000);
-    const f = () => p.evaluate("CABIN.frames");
-    const f0 = await f();
-    await wait(2000);
-    check("reduced motion holds still", (await f()) === f0);
-    await p.click('#hud a[href="#links"]');
-    await wait(1500);
-    await expect("reduced motion nav", "links");
-    await p.emulateMedia({ colorScheme: "dark" });
-    await wait(3000);
-    const n = await p.evaluate("CABIN.night");
-    const f1 = await f();
-    await wait(1500);
-    check("reduced motion goes straight to night, then holds still", n === 1 && (await f()) === f1, String(n));
+    // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night. On the hand-driven clock: holding still
+    // is no frames drawn in two seconds of ticks, and straight to night is the first frame after the change showing all of it
     await p.close();
+    {
+      const ctx = await b.newContext({ viewport: { width: 800, height: 450 }, reducedMotion: "reduce" });
+      await ctx.addInitScript(handClock);
+      const rp = await ctx.newPage();
+      watch(rp, "calm");
+      await rp.goto(U + "?ss=.25");
+      await rp.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
+      await rp.evaluate(() => window.__park());
+      // frames drawn in two seconds at 60 Hz, after three to settle
+      const drawn = () =>
+        rp.evaluate(() => {
+          window.__tick(30, 100);
+          const a = CABIN.frames;
+          window.__tick(120, 1000 / 60);
+          return CABIN.frames - a;
+        });
+      const still = await drawn();
+      check("reduced motion holds still", still === 0, `frames/2s=${still}`);
+      await rp.click('#hud a[href="#links"]');
+      await expect("reduced motion nav", "links", "#links", rp);
+      await rp.emulateMedia({ colorScheme: "dark" });
+      const first = await rp.evaluate(async () => {
+        for (let i = 0; i < 300 && !(CABIN.night > 0); i++) {
+          window.__tick(1);
+          await new Promise(r => setTimeout(r, 10)); // let the page hear of the change
+        }
+        return CABIN.night;
+      });
+      const after = await drawn();
+      check("reduced motion goes straight to night, then holds still", first === 1 && after === 0, `night=${first} frames/2s=${after}`);
+      await ctx.close();
+    }
 
     // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
     {
@@ -319,7 +376,6 @@ try {
         JSON.stringify({ noOverflow, panelRect })
       );
       await mob.click("#panel .close");
-      await mob.waitForTimeout(300);
       await expect("mobile close panel", "home", "", mob);
       await mob.close();
     }
@@ -327,41 +383,7 @@ try {
     // 6. Idle frame throttling with a deterministic fake rAF clock
     {
       const ctx = await b.newContext({ viewport: { width: 800, height: 450 } });
-      await ctx.addInitScript(() => {
-        const realRAF = window.requestAnimationFrame.bind(window);
-        let manual = false,
-          clock = 0,
-          pending = [],
-          onParked = null;
-        window.requestAnimationFrame = cb => {
-          if (!manual) {
-            return realRAF(t => {
-              clock = t;
-              cb(t);
-              if (manual && onParked && pending.length) {
-                const r = onParked;
-                onParked = null;
-                r();
-              }
-            });
-          }
-          pending.push(cb);
-          return pending.length;
-        };
-        window.__park = () =>
-          new Promise(res => {
-            manual = true;
-            if (pending.length) res();
-            else onParked = res;
-          });
-        window.__tick = (steps, dt = 1000 / 60) => {
-          for (let i = 0; i < steps; i++) {
-            clock += dt;
-            const q = pending.splice(0);
-            for (const cb of q) cb(clock);
-          }
-        };
-      });
+      await ctx.addInitScript(handClock);
       const fp = await ctx.newPage();
       watch(fp, "clock");
       await fp.goto(U + "?ss=.25");
