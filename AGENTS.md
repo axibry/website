@@ -94,7 +94,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - `shot.mjs` is repeatable, byte for byte (on SwiftShader; see `--gpu`). After a refactor, compare renders from before and after with `cmp`.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
-- To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
+- To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
 
 URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
 
