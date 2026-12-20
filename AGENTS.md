@@ -17,7 +17,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | --- | --- |
 | `scene/build.py` | The room, top to bottom: shell, arches, window, bed, stove, table, desk, shelves, hangings, cat tree, forest |
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
-| `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `build()` for baking |
+| `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `rig()` for what the cats move, `build()` for baking |
 | `scene/lamplight.py` | Bakes the night lamps' light, and the shadows they cast, into the vertices |
 | `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, single-sided backfaces, camera clearance, click boxes and lamp bounds |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
@@ -28,9 +28,10 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
 | `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `sway`, `two`, `lw`, `jit`, `out`, `sky`) |
-| `site/shaders.js` | `vert`: wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
+| `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
+| `site/cats.js` | The cats' breathing, blinks, ears, glances and tail swishes: where each part has got to, frame by frame, for `vert` |
 | `site/sound.js` | Optional 3D ambient soundscape: CC0/Public Domain loops in `site/assets/audio/` + Web Audio synthesis (hums, the orrery's chimes, the terminal's ping), lazy-loaded via `#sound` |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
@@ -82,7 +83,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 | `about` `projects` `writing` `links` `colophon` | A station with its panel open |
 | `lit-projects` | The home view with that station highlighted |
 | `night-home`, `night-links`, … | Any of these in dark mode, when it is night |
-| `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
+| `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png`. URL parameters can follow the target, with `_` for commas: `…@3.5_-1.4_2.2&catpose=60_-10` |
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
 - **`--gpu`** (on `shot.mjs`, `art.mjs` and `bench.mjs`, set up in `tools/browser.mjs`) renders in a visible window of full Chromium, which reaches the graphics card; headless Chromium falls back to SwiftShader even when there is one. Install it once with `npx playwright-core install chromium` in `tools/`. It prints the renderer and stops if it got SwiftShader or llvmpipe. On a ChromeOS Linux container, turn on GPU support for Linux first (`/dev/dri` appears). A 1400×800 home took 4 s instead of 18 s on an Intel UHD laptop. Its pictures differ from SwiftShader's along edges, so compare renders made the same way, and on rare runs a pixel or two differ by 1/255. `check.mjs` and the deploy stay on SwiftShader.
@@ -94,7 +95,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames`.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console.
 
 ## Benchmarking
 
@@ -102,6 +103,7 @@ URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the
 
 - It runs in SwiftShader, on the CPU, so the numbers are not frame rates. Fragment shading dominates there, as it does on a real card at 2× supersampling, so it ranks changes to shaders, overdraw and render targets well. It says nothing about draw-call overhead or GPU bandwidth.
 - `--gpu` runs it on the graphics card instead, as for `shot.mjs` (see Rendering previews; full Chromium is about 200 MB). In a ChromeOS Linux container it reaches the card through virgl, which adds overhead: compare branches, don't read the result as a visitor's frame rate. Prefer it to SwiftShader whenever it works. On the Intel UHD laptop (Dec 2026, home at 1280×720, 2×) the depth prepass was 19% faster on the GPU but 3% slower in SwiftShader, and sun shafts cost 55% rather than 23%.
+- In SwiftShader, vertex code costs even inside an `if` that no vertex takes: the cats' pose, in every material's `vert` behind an `if` on a uniform that was off, made every frame 8% slower. Code that only a few meshes need goes behind a `#define` that only their shader has (`RIG`, which `main.js` adds for the cats).
 - SwiftShader runs the fragment shader even for fragments a depth prepass has hidden, so it gives no credit for less overdraw (a prepass that cut shaded fragments per pixel from 1.81 to 1.00 measured 3% slower here). For such changes, count shaded fragments instead: additive counting materials, read back with `readRenderTargetPixels`.
 - Compare before and after on the same machine, one run at a time, with nothing else busy. Runs vary by a few percent; differences under ~5% are noise.
 - To compare against another branch without switching, check it out in a worktree and pass its `site/` with `--root`: `git worktree add /tmp/base master && node tools/bench.mjs home --root /tmp/base/site`.
@@ -116,6 +118,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 ## Modelling notes
 
 - **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` in the `RGBA8` `oI` buffer (`seed = ++made / 255` in `stage.js`), so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
+- **The cats move.** Whatever is built inside `with rig(f)` (`geo.py`) carries `_RIG`: which part of which cat it is, how much the head's turn and the breath carry it, how far along the tail it lies. `build.py` also writes each cat's frame and where its head, ears, eyes and tail joints turn (`RIGS`) into the `.glb`'s scene extras, and `cats.js` reads them. Add anything to a cat inside the right `rig` block, or it stays put while the cat moves. Only the meshes that carry `_RIG` get the pose in their vertex shader (`#define RIG`). The sun's shadow is drawn once, in the pose the cats were modelled in, so keep motions small. Check a pose close up with `?catpose=` and the free camera.
 - **Long fur reads through its outline.** `fur()` (in the cat tree section of `build.py`) lays pointed locks on any surface function, flush with it at the root and lifted at the tip, so ink lands only on the tips. Each is painted with the coat beneath it, so stripes run on. Curl and fan them (the ginger cat's bib parts down the middle) or they read as feathers.
 - **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane. Run `.venv-blender/bin/python scene/check_geo.py` after any geometry change.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
@@ -144,6 +147,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too. Update `AT` in `sound.js` if the window, stove, terminal, robot or cat tree moves.
 - **Changing the orrery's ring speeds:** `RINGS` in `extras.js` sets how fast the planets go round, and each planet strikes one chime per orbit: `ORBITS` (and `TURN`, the whole orrery's spin) in `sound.js` must match.
 - **Adding or removing an audio file:** list it in `FILES` in `sound.js` (`lint.mjs` checks that the files exist and stay under 2.5 MB in all) and credit it in `site/assets/audio/SOURCES.md`; use only CC0 or Public Domain recordings. List and link it in `content/colophon.md` too (it names each recording, its author and where it plays) and run `node tools/content.mjs`, and change how many audio fetches `check.mjs` expects (`audioHits.length >= 5`).
+- **Reshaping a cat:** its pivots are in its own frame, so moving or turning a whole cat needs only a rebuild. After reshaping a head or tail, check `RIGS` in `build.py` (the neck pivot, the breath's centre, where the tail's joints start) with `?catpose=`. `TAIL_JOINTS` in `cats.js` must match the joints `tailrig()` writes (`lint.mjs` checks).
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
 - **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
@@ -186,7 +190,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake`: the camera, the pointer's lean, a highlight or day/night dusk is moving.
-- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer) and `LIVE_NIGHT` (adds `colophon`).
+- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
 - At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen).
 - At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
