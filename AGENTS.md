@@ -60,7 +60,8 @@ node tools/art.mjs load                                  # remake only the loadi
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
 node tools/listen.mjs --matrix all 10 --geom             # print view x source RMS/peak dBFS matrix & spatial geometry (~20 s)
-node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~3 min
+node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~7 min
+node tools/check.mjs --lofi                              # only the plain pages (basic.html, writing posts): no 3D cabin, ~3 s
 ```
 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
@@ -154,7 +155,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 
 ## Writing a post
 
-Add `content/writing/<slug>.md` and run `node tools/content.mjs`. It makes `site/writing/<slug>.html` and lists the post under Writing, newest first, after whatever `content/writing.md` says. Optional front matter: `title`, `date` (write `2026-12-13`, so posts sort), `description`. Deleting the Markdown removes the page at the next run.
+Add `content/writing/<slug>.md` and run `node tools/content.mjs`, then `node tools/check.mjs --lofi`. It makes `site/writing/<slug>.html` and lists the post under Writing, newest first, after whatever `content/writing.md` says. Optional front matter: `title`, `date` (write `2026-12-13`, so posts sort), `description`. Deleting the Markdown removes the page at the next run.
 
 ## Day and night
 

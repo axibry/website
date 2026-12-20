@@ -1,12 +1,14 @@
-// node tools/check.mjs : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
+// node tools/check.mjs [--lofi] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
 // dark mode, #theme toggle, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
-// Exits 1 if anything fails. Takes ~2 minutes without a GPU.
+// Exits 1 if anything fails. Takes a few minutes without a GPU, nearly all of it in the 3D cabin. With --lofi it checks only
+// the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
 import { chromium } from "playwright-core";
 import http from "http";
 import fs from "fs";
 import path from "path";
 
 const root = path.resolve(import.meta.dirname, "../site");
+const LOFI = process.argv.includes("--lofi");
 const MT = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -121,286 +123,288 @@ const waitNight = async (to, trigger) => {
 };
 
 try {
-  // 1. Desktop load, click every station, Escape, HUD nav, Back, Close, deep links
-  await p.goto(U + "?ss=.25");
-  await ready();
-  await expect("load", "home");
-  for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
-    const [x, y] = await middle(k);
-    await p.mouse.click(Math.max(4, x), y);
-    await wait(300);
-    await expect("click " + k, k);
-    await p.keyboard.press("Escape");
-    await p.waitForFunction(
-      () => CABIN.places.home.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.1),
-      null,
-      { timeout: 120000 }
-    );
-  }
-  await expect("escape", "home");
-  await p.click('#hud a[href="#links"]');
-  await p.click('#hud a[href="#writing"]');
-  await wait(300);
-  await expect("nav", "writing");
-  await p.goBack();
-  await wait(300);
-  await expect("back", "links");
-  await p.click("#panel .close");
-  await wait(300);
-  await expect("close link", "home");
-  await p.goto("about:blank");
-  await p.goto(U + "?ss=.25#links");
-  await ready();
-  await expect("deep link", "links");
-  await p.goto("about:blank");
-  await p.goto(U + "?ss=.25#nonsense");
-  await ready();
-  await expect("unknown link", "home", "#nonsense");
-  await p.goto("about:blank");
-  await p.goto(U + "?ss=.25#constructor");
-  await ready();
-  await expect("a link named like a JavaScript built-in", "home", "#constructor");
-
-  // 2. OS dark/light mode smooth transitions
-  for (const [colorScheme, to] of [
-    ["dark", 1],
-    ["light", 0],
-  ]) {
-    const seen = await waitNight(to, () => p.emulateMedia({ colorScheme }));
-    check(colorScheme + " mode", seen.at(-1) === to && seen.some(n => n > 0 && n < 1), String(seen.slice(-3)));
-  }
-
-  // 3. HUD #theme manual toggle + OS scheme change clears manual override
-  {
-    const toNight = await waitNight(1, () => p.click("#theme"));
-    const stN = await p.evaluate(() => ({
-      theme: document.documentElement.dataset.theme,
-      pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
-    }));
-    check(
-      "#theme toggle to night",
-      toNight.at(-1) === 1 && toNight.some(n => n > 0 && n < 1) && stN.theme === "night" && stN.pressed === "true",
-      JSON.stringify({ tail: toNight.slice(-3), ...stN })
-    );
-
-    const toDay = await waitNight(0, () => p.click("#theme"));
-    const stD = await p.evaluate(() => ({
-      theme: document.documentElement.dataset.theme,
-      pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
-    }));
-    check(
-      "#theme toggle to day",
-      toDay.at(-1) === 0 && toDay.some(n => n > 0 && n < 1) && stD.theme === "day" && stD.pressed === "false",
-      JSON.stringify({ tail: toDay.slice(-3), ...stD })
-    );
-
-    // We're in manual "day" override while OS is "light"; switching OS to "dark" should clear the override and follow OS
-    const osDark = await waitNight(1, () => p.emulateMedia({ colorScheme: "dark" }));
-    const cleared = await p.evaluate(() => document.documentElement.dataset.theme === undefined);
-    check(
-      "#theme yields to OS scheme change",
-      cleared && osDark.at(-1) === 1,
-      JSON.stringify({ cleared, tail: osDark.slice(-3) })
-    );
-    await p.emulateMedia({ colorScheme: "light" });
-  }
-
-  // 3b. HUD #sound toggle: lazy-loaded only on click, starts cleanly, and turns back off
-  {
-    const before = await p.evaluate(() => ({
-      state: CABIN.sound,
-      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
-    }));
-    check(
-      "#sound off by default with zero audio fetches",
-      before.state === "off" && before.pressed === "false" && audioHits.length === 0,
-      JSON.stringify({ ...before, audioHits })
-    );
-
-    await p.click("#sound");
-    await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
-    const onSt = await p.evaluate(() => ({
-      state: CABIN.sound,
-      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
-      cls: document.getElementById("sound")?.classList.contains("on"),
-    }));
-    check(
-      "#sound loads assets and turns on",
-      onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
-      JSON.stringify({ ...onSt, fetched: audioHits.length })
-    );
-
-    // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it
-    await p.goto("about:blank");
+  if (!LOFI) { // the 3D cabin: groups 1 to 6
+    // 1. Desktop load, click every station, Escape, HUD nav, Back, Close, deep links
     await p.goto(U + "?ss=.25");
     await ready();
-    const waitSt = await p.evaluate(() => ({
-      state: CABIN.sound,
-      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
-      cls: document.getElementById("sound")?.classList.contains("on"),
-    }));
-    check(
-      "#sound reload while opted in stays visually off until gesture",
-      waitSt.state === "waiting" && waitSt.pressed === "false" && !waitSt.cls,
-      JSON.stringify(waitSt)
-    );
-    await p.click("#sound");
-    await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
-    const resumeSt = await p.evaluate(() => ({
-      state: CABIN.sound,
-      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
-      cls: document.getElementById("sound")?.classList.contains("on"),
-    }));
-    check(
-      "#sound resumes on a single click after reload",
-      resumeSt.state === "on" && resumeSt.pressed === "true" && resumeSt.cls,
-      JSON.stringify(resumeSt)
-    );
+    await expect("load", "home");
+    for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
+      const [x, y] = await middle(k);
+      await p.mouse.click(Math.max(4, x), y);
+      await wait(300);
+      await expect("click " + k, k);
+      await p.keyboard.press("Escape");
+      await p.waitForFunction(
+        () => CABIN.places.home.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.1),
+        null,
+        { timeout: 120000 }
+      );
+    }
+    await expect("escape", "home");
+    await p.click('#hud a[href="#links"]');
+    await p.click('#hud a[href="#writing"]');
+    await wait(300);
+    await expect("nav", "writing");
+    await p.goBack();
+    await wait(300);
+    await expect("back", "links");
+    await p.click("#panel .close");
+    await wait(300);
+    await expect("close link", "home");
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25#links");
+    await ready();
+    await expect("deep link", "links");
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25#nonsense");
+    await ready();
+    await expect("unknown link", "home", "#nonsense");
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25#constructor");
+    await ready();
+    await expect("a link named like a JavaScript built-in", "home", "#constructor");
 
-    await p.click("#sound");
-    await wait(600);
-    const offSt = await p.evaluate(() => ({
-      state: CABIN.sound,
-      pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
-      cls: document.getElementById("sound")?.classList.contains("on"),
-    }));
-    check(
-      "#sound turns off cleanly",
-      offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
-      JSON.stringify(offSt)
-    );
-  }
+    // 2. OS dark/light mode smooth transitions
+    for (const [colorScheme, to] of [
+      ["dark", 1],
+      ["light", 0],
+    ]) {
+      const seen = await waitNight(to, () => p.emulateMedia({ colorScheme }));
+      check(colorScheme + " mode", seen.at(-1) === to && seen.some(n => n > 0 && n < 1), String(seen.slice(-3)));
+    }
 
-  // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night
-  await p.emulateMedia({ reducedMotion: "reduce" });
-  await p.goto("about:blank");
-  await p.goto(U + "?ss=.25");
-  await p.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
-  await wait(3000);
-  const f = () => p.evaluate("CABIN.frames");
-  const f0 = await f();
-  await wait(2000);
-  check("reduced motion holds still", (await f()) === f0);
-  await p.click('#hud a[href="#links"]');
-  await wait(1500);
-  await expect("reduced motion nav", "links");
-  await p.emulateMedia({ colorScheme: "dark" });
-  await wait(3000);
-  const n = await p.evaluate("CABIN.night");
-  const f1 = await f();
-  await wait(1500);
-  check("reduced motion goes straight to night, then holds still", n === 1 && (await f()) === f1, String(n));
-  await p.close();
+    // 3. HUD #theme manual toggle + OS scheme change clears manual override
+    {
+      const toNight = await waitNight(1, () => p.click("#theme"));
+      const stN = await p.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
+      }));
+      check(
+        "#theme toggle to night",
+        toNight.at(-1) === 1 && toNight.some(n => n > 0 && n < 1) && stN.theme === "night" && stN.pressed === "true",
+        JSON.stringify({ tail: toNight.slice(-3), ...stN })
+      );
 
-  // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
-  {
-    const mob = await b.newPage({ viewport: { width: 390, height: 800 } });
-    watch(mob, "mobile");
-    await mob.goto(U + "?ss=.25");
-    await ready(mob);
-    const noOverflow = await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    await mob.click('#hud a[href="#projects"]');
-    await mob.waitForFunction(
-      () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,
-      null,
-      { timeout: 30000, polling: 200 }
-    );
-    const panelRect = await mob.evaluate(() => {
-      const r = document.getElementById("panel").getBoundingClientRect();
-      return { width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
-    });
-    await expect("mobile nav to projects", "projects", "#projects", mob);
-    check(
-      "mobile layout & bottom-sheet panel",
-      noOverflow && panelRect.width >= 380 && panelRect.top > 150 && panelRect.bottom <= 802,
-      JSON.stringify({ noOverflow, panelRect })
-    );
-    await mob.click("#panel .close");
-    await mob.waitForTimeout(300);
-    await expect("mobile close panel", "home", "", mob);
-    await mob.close();
-  }
+      const toDay = await waitNight(0, () => p.click("#theme"));
+      const stD = await p.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        pressed: document.getElementById("theme")?.getAttribute("aria-pressed"),
+      }));
+      check(
+        "#theme toggle to day",
+        toDay.at(-1) === 0 && toDay.some(n => n > 0 && n < 1) && stD.theme === "day" && stD.pressed === "false",
+        JSON.stringify({ tail: toDay.slice(-3), ...stD })
+      );
 
-  // 6. Idle frame throttling with a deterministic fake rAF clock
-  {
-    const ctx = await b.newContext({ viewport: { width: 800, height: 450 } });
-    await ctx.addInitScript(() => {
-      const realRAF = window.requestAnimationFrame.bind(window);
-      let manual = false,
-        clock = 0,
-        pending = [],
-        onParked = null;
-      window.requestAnimationFrame = cb => {
-        if (!manual) {
-          return realRAF(t => {
-            clock = t;
-            cb(t);
-            if (manual && onParked && pending.length) {
-              const r = onParked;
-              onParked = null;
-              r();
-            }
+      // We're in manual "day" override while OS is "light"; switching OS to "dark" should clear the override and follow OS
+      const osDark = await waitNight(1, () => p.emulateMedia({ colorScheme: "dark" }));
+      const cleared = await p.evaluate(() => document.documentElement.dataset.theme === undefined);
+      check(
+        "#theme yields to OS scheme change",
+        cleared && osDark.at(-1) === 1,
+        JSON.stringify({ cleared, tail: osDark.slice(-3) })
+      );
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+
+    // 3b. HUD #sound toggle: lazy-loaded only on click, starts cleanly, and turns back off
+    {
+      const before = await p.evaluate(() => ({
+        state: CABIN.sound,
+        pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+      }));
+      check(
+        "#sound off by default with zero audio fetches",
+        before.state === "off" && before.pressed === "false" && audioHits.length === 0,
+        JSON.stringify({ ...before, audioHits })
+      );
+
+      await p.click("#sound");
+      await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+      const onSt = await p.evaluate(() => ({
+        state: CABIN.sound,
+        pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+        cls: document.getElementById("sound")?.classList.contains("on"),
+      }));
+      check(
+        "#sound loads assets and turns on",
+        onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
+        JSON.stringify({ ...onSt, fetched: audioHits.length })
+      );
+
+      // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it
+      await p.goto("about:blank");
+      await p.goto(U + "?ss=.25");
+      await ready();
+      const waitSt = await p.evaluate(() => ({
+        state: CABIN.sound,
+        pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+        cls: document.getElementById("sound")?.classList.contains("on"),
+      }));
+      check(
+        "#sound reload while opted in stays visually off until gesture",
+        waitSt.state === "waiting" && waitSt.pressed === "false" && !waitSt.cls,
+        JSON.stringify(waitSt)
+      );
+      await p.click("#sound");
+      await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+      const resumeSt = await p.evaluate(() => ({
+        state: CABIN.sound,
+        pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+        cls: document.getElementById("sound")?.classList.contains("on"),
+      }));
+      check(
+        "#sound resumes on a single click after reload",
+        resumeSt.state === "on" && resumeSt.pressed === "true" && resumeSt.cls,
+        JSON.stringify(resumeSt)
+      );
+
+      await p.click("#sound");
+      await wait(600);
+      const offSt = await p.evaluate(() => ({
+        state: CABIN.sound,
+        pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
+        cls: document.getElementById("sound")?.classList.contains("on"),
+      }));
+      check(
+        "#sound turns off cleanly",
+        offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
+        JSON.stringify(offSt)
+      );
+    }
+
+    // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.goto("about:blank");
+    await p.goto(U + "?ss=.25");
+    await p.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
+    await wait(3000);
+    const f = () => p.evaluate("CABIN.frames");
+    const f0 = await f();
+    await wait(2000);
+    check("reduced motion holds still", (await f()) === f0);
+    await p.click('#hud a[href="#links"]');
+    await wait(1500);
+    await expect("reduced motion nav", "links");
+    await p.emulateMedia({ colorScheme: "dark" });
+    await wait(3000);
+    const n = await p.evaluate("CABIN.night");
+    const f1 = await f();
+    await wait(1500);
+    check("reduced motion goes straight to night, then holds still", n === 1 && (await f()) === f1, String(n));
+    await p.close();
+
+    // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
+    {
+      const mob = await b.newPage({ viewport: { width: 390, height: 800 } });
+      watch(mob, "mobile");
+      await mob.goto(U + "?ss=.25");
+      await ready(mob);
+      const noOverflow = await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      await mob.click('#hud a[href="#projects"]');
+      await mob.waitForFunction(
+        () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,
+        null,
+        { timeout: 30000, polling: 200 }
+      );
+      const panelRect = await mob.evaluate(() => {
+        const r = document.getElementById("panel").getBoundingClientRect();
+        return { width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      });
+      await expect("mobile nav to projects", "projects", "#projects", mob);
+      check(
+        "mobile layout & bottom-sheet panel",
+        noOverflow && panelRect.width >= 380 && panelRect.top > 150 && panelRect.bottom <= 802,
+        JSON.stringify({ noOverflow, panelRect })
+      );
+      await mob.click("#panel .close");
+      await mob.waitForTimeout(300);
+      await expect("mobile close panel", "home", "", mob);
+      await mob.close();
+    }
+
+    // 6. Idle frame throttling with a deterministic fake rAF clock
+    {
+      const ctx = await b.newContext({ viewport: { width: 800, height: 450 } });
+      await ctx.addInitScript(() => {
+        const realRAF = window.requestAnimationFrame.bind(window);
+        let manual = false,
+          clock = 0,
+          pending = [],
+          onParked = null;
+        window.requestAnimationFrame = cb => {
+          if (!manual) {
+            return realRAF(t => {
+              clock = t;
+              cb(t);
+              if (manual && onParked && pending.length) {
+                const r = onParked;
+                onParked = null;
+                r();
+              }
+            });
+          }
+          pending.push(cb);
+          return pending.length;
+        };
+        window.__park = () =>
+          new Promise(res => {
+            manual = true;
+            if (pending.length) res();
+            else onParked = res;
           });
-        }
-        pending.push(cb);
-        return pending.length;
-      };
-      window.__park = () =>
-        new Promise(res => {
-          manual = true;
-          if (pending.length) res();
-          else onParked = res;
-        });
-      window.__tick = (steps, dt = 1000 / 60) => {
-        for (let i = 0; i < steps; i++) {
-          clock += dt;
-          const q = pending.splice(0);
-          for (const cb of q) cb(clock);
-        }
-      };
-    });
-    const fp = await ctx.newPage();
-    watch(fp, "clock");
-    await fp.goto(U + "?ss=.25");
-    await ready(fp);
-    await fp.evaluate(() => window.__park());
+        window.__tick = (steps, dt = 1000 / 60) => {
+          for (let i = 0; i < steps; i++) {
+            clock += dt;
+            const q = pending.splice(0);
+            for (const cb of q) cb(clock);
+          }
+        };
+      });
+      const fp = await ctx.newPage();
+      watch(fp, "clock");
+      await fp.goto(U + "?ss=.25");
+      await ready(fp);
+      await fp.evaluate(() => window.__park());
 
-    // Settle home, measure render passes per painted frame (depth prepass, room, ink, and copyPass when used: 3 or 4), then measure 1 s at 60 Hz
-    const { passes, fpsHome } = await fp.evaluate(() => {
-      window.__tick(60, 100);
-      const p0 = CABIN.frames;
-      window.__tick(1, 1000);
-      const passes = CABIN.frames - p0;
-      const a = CABIN.frames;
-      window.__tick(60, 1000 / 60);
-      return { passes, fpsHome: (CABIN.frames - a) / Math.max(1, passes) };
-    });
-    check(
-      "idle home throttles to ~30 fps",
-      (passes === 3 || passes === 4) && fpsHome >= 25 && fpsHome <= 35,
-      `passes=${passes} fps=${fpsHome}`
-    );
+      // Settle home, measure render passes per painted frame (depth prepass, room, ink, and copyPass when used: 3 or 4), then measure 1 s at 60 Hz
+      const { passes, fpsHome } = await fp.evaluate(() => {
+        window.__tick(60, 100);
+        const p0 = CABIN.frames;
+        window.__tick(1, 1000);
+        const passes = CABIN.frames - p0;
+        const a = CABIN.frames;
+        window.__tick(60, 1000 / 60);
+        return { passes, fpsHome: (CABIN.frames - a) / Math.max(1, passes) };
+      });
+      check(
+        "idle home throttles to ~30 fps",
+        (passes === 3 || passes === 4) && fpsHome >= 25 && fpsHome <= 35,
+        `passes=${passes} fps=${fpsHome}`
+      );
 
-    // Static station (#colophon in daytime) should draw 0 frames once settled
-    await fp.click('#hud a[href="#colophon"]');
-    const dfStatic = await fp.evaluate(() => {
-      window.__tick(80, 100);
-      const a = CABIN.frames;
-      window.__tick(120, 1000 / 60);
-      return CABIN.frames - a;
-    });
-    check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
+      // Static station (#colophon in daytime) should draw 0 frames once settled
+      await fp.click('#hud a[href="#colophon"]');
+      const dfStatic = await fp.evaluate(() => {
+        window.__tick(80, 100);
+        const a = CABIN.frames;
+        window.__tick(120, 1000 / 60);
+        return CABIN.frames - a;
+      });
+      check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
 
-    // Writing desk (#writing in daytime) should tick at SCREEN_MS (~8.3 fps)
-    await fp.click('#hud a[href="#writing"]');
-    const fpsWriting = await fp.evaluate(passes => {
-      window.__tick(80, 100);
-      const a = CABIN.frames;
-      window.__tick(60, 1000 / 60);
-      return (CABIN.frames - a) / Math.max(1, passes);
-    }, passes);
-    check("idle writing desk throttles to ~8 fps", fpsWriting >= 6 && fpsWriting <= 11, `fps=${fpsWriting}`);
-    await ctx.close();
+      // Writing desk (#writing in daytime) should tick at SCREEN_MS (~8.3 fps)
+      await fp.click('#hud a[href="#writing"]');
+      const fpsWriting = await fp.evaluate(passes => {
+        window.__tick(80, 100);
+        const a = CABIN.frames;
+        window.__tick(60, 1000 / 60);
+        return (CABIN.frames - a) / Math.max(1, passes);
+      }, passes);
+      check("idle writing desk throttles to ~8 fps", fpsWriting >= 6 && fpsWriting <= 11, `fps=${fpsWriting}`);
+      await ctx.close();
+    }
   }
 
   // 7. No-JS basic.html & compiled writing posts
