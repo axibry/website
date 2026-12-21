@@ -37,6 +37,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
+| `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -96,19 +97,19 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at)` draws the home view again from another camera (Blender coordinates) at the window's present size, without loading the room again: `art.mjs` takes all of a theme's pictures from one page this way. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?fps` shows the live FPS/frame-gap HUD, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at)` draws the home view again from another camera (Blender coordinates) at the window's present size, without loading the room again: `art.mjs` takes all of a theme's pictures from one page this way. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
 
-## Benchmarking
+## Performance & Benchmarking
 
-`node tools/bench.mjs [view,view,…] [width] [height] [supersampling] [frames] [--root dir] [--gpu]` (defaults `home,night-home 1280 720 2 15`). Views are named as in `shot.mjs`. For each it loads `?still`, times `frames` calls of `paint()` from `stage.js`, each waited for with a 1-pixel `readPixels`, and prints the median and fastest frame in ms and how long the page took to be ready.
+See [PERFORMANCE.md](PERFORMANCE.md) for the full benchmarking workflow (`tools/bench.mjs`, `?fps`, `--gpu`, interleaved AB/BA timing), active render/pacing/compositor optimizations, and the list of tested-and-rejected ideas (to avoid repeating dead ends on integrated GPUs).
 
-- It runs in SwiftShader, on the CPU, so the numbers are not frame rates. Fragment shading dominates there, as it does on a real card at 2× supersampling, so it ranks changes to shaders, overdraw and render targets well. It says nothing about draw-call overhead or GPU bandwidth.
-- `--gpu` runs it on the graphics card instead, as for `shot.mjs` (see Rendering previews; full Chromium is about 200 MB). In a ChromeOS Linux container it reaches the card through virgl, which adds overhead: compare branches, don't read the result as a visitor's frame rate. Prefer it to SwiftShader whenever it works. On the Intel UHD laptop (Dec 2026, home at 1280×720, 2×) the depth prepass was 19% faster on the GPU but 3% slower in SwiftShader, and sun shafts cost 55% rather than 23%.
-- In SwiftShader, vertex code costs even inside an `if` that no vertex takes: the cats' pose, in every material's `vert` behind an `if` on a uniform that was off, made every frame 8% slower. Code that only a few meshes need goes behind a `#define` that only their shader has (`RIG`, which `main.js` adds for the cats).
-- SwiftShader runs the fragment shader even for fragments a depth prepass has hidden, so it gives no credit for less overdraw (a prepass that cut shaded fragments per pixel from 1.81 to 1.00 measured 3% slower here). For such changes, count shaded fragments instead: additive counting materials, read back with `readRenderTargetPixels`.
-- Compare before and after on the same machine, one run at a time, with nothing else busy. Runs vary by a few percent; differences under ~5% are noise.
-- To compare against another branch without switching, check it out in a worktree and pass its `site/` with `--root`: `git worktree add /tmp/base master && node tools/bench.mjs home --root /tmp/base/site`.
-- An optimisation should change no pixels: render before and after with `shot.mjs` and `cmp` them.
+Key invariants to preserve when editing `site/`:
+- **Anything new that changes the picture must set `awake = true`.**
+- **Keep static meshes static:** `main.js` freezes `matrixAutoUpdate = false` on every `cabin.glb` mesh except `o_moon`; if you animate another GLB mesh's transform in JS, exclude it there.
+- **Keep `shaders.js` lamp arrays synced with `lamps.js`:** `shaders.js` compiles `LP`/`LC`/`LR2`/`LW`/`NP`/`NC`/`NR2` as GLSL `const` arrays from `lamps.js` (keeping literal `5` for `DAY` so `lint.mjs` passes).
+- **Avoid non-composited CSS transitions** (`background`, `color`) on HUD/panel elements toggled during camera flights, and never hide `#panel` with `visibility: hidden` (keep `inert` + `pointer-events: none` + `translate3d`).
+- **Keep `gpuTurn` on `queueMicrotask`** in `stage.js` (not `MessageChannel` or `setTimeout`), and keep `check.mjs`'s synchronous `handClock()` passing.
+- **Visual parity:** optimisations should change no pixels — verify day and night renders on SwiftShader (`shot.mjs` + `cmp`).
 
 ## Coordinates
 
@@ -173,7 +174,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 `#load` shows a prerendered circular medallion of the round runic window (`site/assets/load-window*.webp`, 320×320, 8 frames at 3 fps) selected declaratively via `<picture>` for day/night (`prefers-color-scheme`) and static single-frame fallbacks (`prefers-reduced-motion`), paired with a compositor-only breathing aura and a thin `--p` hairline progress bar. Because WebP animation advances off the main thread in Chromium and uses a calm 3 fps cadence, any brief driver stall during shader compilation stays unobtrusive.
 
 - **HUD & deep links:** `index.html` starts with `class="loading"` on `<html>`, hiding `#hud nav`, `#theme` and `#sound` until reveal. `ui.js` holds off acting on the address hash until `ui.start()` runs at reveal (or immediately in `?still`), so deep links open and fly in from home rather than over the loading screen.
-- **Shader warmup & setup:** `warmup()` in `stage.js` precompiles every unique `MATS` variant, the 3 depth-prepass twins (without unused `defines`), `sky`, `steam`, `inkPass` and `copyPass` while `cabin.glb` downloads — concurrently with `KHR_parallel_shader_compile`, or finalizing one program per frame via `getUniforms()` without it. When loading live, `bakeCracks()` slices its 2048×2048 Voronoi bake into 8 scissor strips, textures upload in batches of 8, and the first full frame paints behind `#load` before it fades out. `CABIN.frames` excludes startup bake passes so `check.mjs` waits for real frames.
+- **Warmup & reveal:** `stage.js` (`warmup()`, `bakeCracks()`, `measureFrame()`), `main.js`, and `ui.js` (`ui.warm()`) precompile shaders, bake cracks + plaster `fbm`, upload textures in small slices, prime VAOs, warm `#panel` fonts/trims/layout, and probe 2 hot frames behind `#load` before reveal. `CABIN.frames` excludes startup bake passes so `check.mjs` waits for real frames. See [PERFORMANCE.md](PERFORMANCE.md) for details.
 - **Regenerating the medallion:** run `node tools/art.mjs load` (supports `--gpu`; requires `ffmpeg` with `libwebp_anim`).
 
 ## Sound
@@ -183,19 +184,19 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 - **Check every station, not just `home` and the source's own view.** Run `node tools/listen.mjs --matrix all 10 --geom` to see per-source RMS/peak dBFS and camera-to-source distance/gaze alignment across all views. Camera sightlines create non-obvious proximity (`colophon` sits 1.7 m off-axis from the stove; `about` stands 1.0 m from the orrery, side-on), so a wide `refDistance`, low `rolloffFactor`, or high `addFocus` `floor` easily makes an off-axis source drown out a neighbour. A station's camera can also be farther from its own source than a neighbour's is (`projects` stands 2.1 m from the orrery): rather than raising the gain, set `refDistance` to reach the station's camera and pass `sharp` to `addFocus` (3 for the orrery) so the source comes forward only when faced head-on.
 - **Watch peaks and frequency bands, not just RMS.** Transient-heavy samples (like `fire.mp3`, ~22 dB crest factor) sound louder than their RMS and can cross the `-10 dBFS` master compressor threshold (marked `*` in `--matrix`), ducking quieter sources. Raw field recordings can also carry sub-150 Hz rumble that masks `purr`, `robot` and `terminal`; inspect bands with `ffmpeg -i <file> -af "highpass=…,volumedetect" -f null -` and shape them with `BiquadFilterNode`s in `sound.js`. To compare alternatives fairly, match loudness in LUFS (`ffmpeg -i <wav> -af ebur128 -f null -`), not RMS: a sparse chime or tick and a steady drone at the same RMS sound nothing alike.
 - **Scale paired layers together.** Multi-layer sources (`orrery` glass strikes + sun glow, `terminal` CRT hum + telemetry + ping) lose their balance if you adjust only the sample gain without scaling the companion synth bus.
-- **Build repeating synthesised sounds as loop buffers.** The orrery's chimes are drawn into buffers one orbit long (`synthLoop`), so they play the same live and in `listen.mjs`'s `OfflineAudioContext`. Anything on `setInterval` (the terminal's ping) needs its own offline schedule as well.
+- **Build repeating synthesised sounds as loop buffers.** The orrery's chimes are drawn into buffers one orbit long (`glassLoop`, using damped phasor recurrences so audio startup stays fast), so they play the same live and in `listen.mjs`'s `OfflineAudioContext`. Anything on `setInterval` (the terminal's ping) needs its own offline schedule as well.
 - **Check both day and night mixes.** `orrery` and `robot` get a `nightBoost`, and `window` crossfades to `forest-night.mp3`. Render offline WAVs to a scratch folder outside the repo with `node tools/listen.mjs /tmp/audio all 15` (add `--only stove,cat` to isolate sources).
 - **Tune live in the browser:** open the cabin with `?solo=stove,cat` to load only those sources, or turn sound on and use `CABIN.audio` in DevTools (`CABIN.audio.solo("stove")`, `CABIN.audio.mute("orrery")`, `CABIN.audio.unmute()`, `CABIN.audio.mix.stove.gain.value = 0.5`, `CABIN.audio.levels()`, `CABIN.audio.reduction`).
 
 ## When frames are drawn
 
 Drawing is costly, so `main.js` does it only as needed:
-- At full speed while `awake`: the camera, the pointer's lean, a highlight or day/night dusk is moving.
+- At full speed while `awake` (paced to at most 2 in-flight GPU frames via `gpuBusy()`/`paintTracked()`): the camera, the pointer's lean, a highlight or day/night dusk is moving.
 - At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
-- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen).
+- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen or `view.travelling`).
 - At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
-`stage.js` caps render targets at `MAX_PIXELS = 3840 * 2160` (unless `?ss=` is set), packs `oI` into `RGBA8`, uses an `R8` shadow target, and skips the extra `inked` copy pass when target dimensions match the canvas's physical pixels. **Anything new that changes the picture must set `awake = true`.**
+See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and frame-pacing details. **Anything new that changes the picture must set `awake = true`.**
 
 ## Rules
 
@@ -206,6 +207,6 @@ Drawing is costly, so `main.js` does it only as needed:
 
 ## Not done yet
 
-- Performance on real graphics cards (and iOS Safari WebGL2/MRT) is untested. `main.js` lowers the supersampling when most frames take over 24 ms.
+- iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.
