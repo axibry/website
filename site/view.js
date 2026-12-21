@@ -15,7 +15,7 @@ const FOLLOW = 2.45;    // how quickly the view leans after the pointer, per sec
 const FADE = 7;         // how quickly a highlight comes and goes, per second
 
 export function makeView(ui) {
-  let goal = "home", lit = null, glow = 0;
+  let goal = "home", lit = null, glow = 0, flying = false;
   const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
   const now = [0, 0, 0, 0, 0, 0, 50, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels
   const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0];
@@ -44,7 +44,7 @@ export function makeView(ui) {
     dest[0] = eye.x; dest[1] = eye.y; dest[2] = eye.z;
     dest[3] = at.x; dest[4] = at.y; dest[5] = at.z;
     fillFrame(dest);
-    let moving = false;
+    let moving = false, far = false;
     for (let i = 0; i < 9; i++) {
       const to = dest[i], d = now[i] - to, near = i < 6 ? 0.0005 : 0.05; // metres; then degrees and pixels
       if (snap || calm.matches || (Math.abs(d) < near && Math.abs(speed[i]) < near)) {
@@ -56,7 +56,9 @@ export function makeView(ui) {
       now[i] = to + (d + q) * decay;
       speed[i] = (speed[i] - STIFF * q) * decay;
       moving = true;
+      if (Math.abs(d) > (i < 6 ? 0.02 : 0.5)) far = true;
     }
+    flying = far;
     return moving;
   }
 
@@ -113,7 +115,8 @@ export function makeView(ui) {
     now,
     get goal() { return goal; },
     get lit() { return lit; },
-    go(name) { goal = name; },
+    get travelling() { return flying; },
+    go(name) { if (name !== goal) { goal = name; flying = !calm.matches; } },
     light(name) { lit = name; },
     lookToward(x, y) { pointer.x = x; pointer.y = y; },
 

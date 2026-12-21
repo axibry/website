@@ -6,7 +6,8 @@ const NOISE=`
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec2 h22(vec2 p){float n=h2(p);return vec2(n,h2(p+n*7.13+1.7));}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float h2f(vec2 p){p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 a=fract(i*vec2(123.34,456.21)),b=fract((i+1.)*vec2(123.34,456.21));return mix(mix(h2f(a),h2f(vec2(b.x,a.y)),f.x),mix(h2f(vec2(a.x,b.y)),h2f(b),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.6+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.12;}
 `;
 const VORO=`
@@ -65,8 +66,8 @@ uniform float night,gleam,sheen; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMP
 ${NOISE}
 #if KIND==2
 ${VORO}
-// the plaster's cracks, both scales, drawn once by crackFrag into a texture over the plaster's extent (crackBox: corner, 1/size)
-uniform sampler2D crack; uniform vec4 crackBox;
+// the plaster's cracks and low-frequency fbm fields, drawn once by bakeCracks into textures over crackBox (corner, 1/size)
+uniform sampler2D crack,plasterFbm; uniform vec4 crackBox;
 vec2 cracks(vec2 p,bool big,bool small){ vec2 u=(p-crackBox.xy)*crackBox.zw;
  if(all(greaterThanEqual(u,vec2(0.)))&&all(lessThanEqual(u,vec2(1.)))) return texture(crack,u).rg;
  vec2 q=p*1.25+vec2(fbm(p*3.),fbm(p*3.+9.))*.32; return vec2(big?voro(q):1.,small?voro(q*3.1):1.); }
@@ -116,7 +117,9 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
 #endif
 void main(){
  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 Vd=normalize(cameraPosition-vP); vec3 c=base; float ink=0.,id=vC.r,w=px;
+#if KIND!=4 && KIND!=10
  c=mix(c,hue(c,(vC.g-.5)*.5)*(.82+.36*vC.g),jit);
+#endif
 #if IS_SKY==1
  vec3 lit=vec3(0.);
  float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); }
@@ -134,14 +137,17 @@ void main(){
  vec2 k=vec2(vUv.x*.9+id*7.,vUv.y*4.); vec2 kc=floor(k)+.5; if(h2(kc+3.)>.86){ float d=length((k-kc)*vec2(3.2,1.)); ink=max(ink,max(ln(d-.28,w*.7),ln(d-.14,w*.7))*f); c*=d<.28?.82:1.; }
  c*=mod(floor(n),3.)==0.?.93:1.;
 #elif KIND==2
- float fm1=fbm(p*.75+4.),fm2=fbm(p*.9+14.);
+ vec2 pu=(p-crackBox.xy)*crackBox.zw;
+ bool inBox=all(greaterThanEqual(pu,vec2(0.)))&&all(lessThanEqual(pu,vec2(1.)));
+ vec4 pf=inBox?texture(plasterFbm,pu):vec4(fbm(p*.75+4.),fbm(p*.9+14.),fbm(p*.8+31.),fbm(p*.5+2.));
+ float fm1=pf.x,fm2=pf.y,fp=pf.z;
  if(fm1>.44||fm2>.56){
-  vec2 v=cracks(p,fm1>.44,fm2>.56);
+  vec2 v=inBox?texture(crack,pu).rg:cracks(p,fm1>.44,fm2>.56);
   if(fm1>.44) ink=ln(v.x-.012,w*.8)*smoothstep(.5,.56,fm1);
   if(fm2>.56) ink=max(ink,ln(v.y-.02,w*.6)*smoothstep(.62,.66,fm2));
  }
- float fp=fbm(p*.8+31.); c=mix(c,c*vec3(.9,.78,.92),step(.64,fp)); ink=max(ink,ln(fp-.64,w*.8)*.9);
- c=mix(c,c*vec3(1.04,.9,.86),step(.55,fbm(p*.5+2.)));
+ c=mix(c,c*vec3(.9,.78,.92),step(.64,fp)); ink=max(ink,ln(fp-.64,w*.8)*.9);
+ c=mix(c,c*vec3(1.04,.9,.86),step(.55,pf.w));
  vec2 s=p*9.,sc=floor(s); float stp=smoothstep(.34,.62,max(fm1,fp));
  if(stp>.01&&h2(sc)>.82){ vec2 sr=s-sc-.2-.6*h22(sc); float an=h2(sc+9.)*3.14,ca=cos(an),sa=sin(an); sr=mat2(ca,-sa,sa,ca)*sr; float dd=max(abs(sr.y)-.022,abs(sr.x)-.1); ink=max(ink,(1.-smoothstep(0.,.025,dd))*fine(s,.3)*stp*.42); }
 #elif KIND==3
@@ -173,7 +179,7 @@ void main(){
   if(gleam>0.) nl=c*(m>.6?1.12:.86)+.05; // mushrooms make their own light
   lit=night<1.?mix(lit,nl,night):nl; }
 #else
- float ao=vC.b; float sun=step(.5,shadow())*step(.05,dot(N,sunDir));
+ float ao=vC.b; float sun=dot(N,sunDir)>.05?step(.5,shadow()):0.;
  float edge=(fbm(p*5.)-.5)*.07; float dark=0.;
  if(night<1.){
   float I=0.; vec3 warm=vec3(0.); for(int i=0;i<5;i++){ vec3 L=LP[i]-vP; float d2=dot(L,L); float k=clamp(dot(N,L)*inversesqrt(d2)*.75+.35,0.,1.)/(1.+d2*LR2[i]); I+=k*LW[i]; warm+=LC[i]*k; }
@@ -224,14 +230,14 @@ ${NOISE}
 // lamplight hanging in the air: scaled by each lamp's reach and subtly hand-wobbled so close-up halos stay organic
 vec3 haze(vec2 q,float depth){ vec3 d=normalize(vRay); float D=min(depth/max(.2,dot(d,camFwd)),14.); vec3 s=vec3(0.);
  for(int i=0;i<${NIGHT_LAMPS};i++){ float b=dot(NL[i],d),h2_=max(NL2[i]-b*b,.018),h=sqrt(h2_); s+=NCW[i]*(atan((D-b)/h)+atan(b/h))/(h2_+.038); }
- float l=dot(s,vec3(.4,.35,.25)),j=(fbm(q/7.)-.5)*.28; float q_=clamp(floor(log2(max(l,.01)/3.8)+1.+j),0.,4.); return s/max(l,.001)*q_; }
+ float l=dot(s,vec3(.4,.35,.25)); if(l<3.44) return vec3(0.); float j=(fbm(q/7.)-.5)*.28; float q_=clamp(floor(log2(l/3.8)+1.+j),0.,4.); return s/l*q_; }
 float edge(vec2 u,vec2 d,out float hot,out float out_){ vec4 n0=texture(tN,u),i0=texture(tI,u); float e=0.,z0=n0.w; vec4 a[4],b[4];
  vec2 O[4]=vec2[4](vec2(.5,0.),vec2(-.5,0.),vec2(0.,.5),vec2(0.,-.5));
  // a heavy outline round each shape, light lines inside it, and both a little heavier the nearer they are
  float nr=clamp(2.2*inversesqrt(z0),.85,1.35);
  for(int i=0;i<4;i++){ a[i]=texture(tN,u+O[i]*d*.8*nr); b[i]=texture(tI,u+O[i]*d*.8*nr); }
- for(int i=0;i<4;i+=2){ float l=abs(1./a[i].w+1./a[i+1].w-2./z0)*z0; e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.003,abs(b[i].x-b[i+1].x)+abs(b[i].y-b[i+1].y))); }
- for(int i=0;i<4;i++){ float z=texture(tN,u+O[i]*d*2.*nr).w; e=max(e,smoothstep(.07,.14,abs(z-z0)/min(z,z0))); }
+ for(int i=0;i<4;i+=2){ float l=abs(z0/a[i].w+z0/a[i+1].w-2.); e=max(e,smoothstep(.03,.06,l)); e=max(e,smoothstep(.22,.4,1.-dot(a[i].xyz,a[i+1].xyz))); e=max(e,step(.003,abs(b[i].x-b[i+1].x)+abs(b[i].y-b[i+1].y))); }
+ if(e<1.) for(int i=0;i<4;i++){ float z=texture(tN,u+O[i]*d*2.*nr).w; e=max(e,smoothstep(.07,.14,abs(z-z0)/min(z,z0))); }
  float w=i0.z,zz=z0,hw=i0.w; out_=hw>.95?1.:0.; for(int i=0;i<4;i++) if(a[i].w<zz-.004){ zz=a[i].w; w=b[i].z; hw=b[i].w; } hot=hw>.95?0.:min(1.,hw/.9); return e*w; }
 void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
@@ -251,8 +257,11 @@ void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b
   c=night<1.?mix(c,n,night):n; }
  oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,0.,1.); }`;
 
-// the plaster's two crack fields for p over crackBox: what frag would work out at every pixel, worked out once per texel
+// the plaster's two crack fields and four low-frequency fbm fields over crackBox, worked out once per texel
 export const crackFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform vec4 crackBox;
 ${NOISE}
 ${VORO}
 void main(){ vec2 p=crackBox.xy+vUv/crackBox.zw, q=p*1.25+vec2(fbm(p*3.),fbm(p*3.+9.))*.32; o=vec4(voro(q),voro(q*3.1),0.,1.); }`;
+export const plasterFbmFrag=`precision highp float; in vec2 vUv; out vec4 o; uniform vec4 crackBox;
+${NOISE}
+void main(){ vec2 p=crackBox.xy+vUv/crackBox.zw; o=vec4(fbm(p*.75+4.),fbm(p*.9+14.),fbm(p*.8+31.),fbm(p*.5+2.)); }`;

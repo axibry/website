@@ -250,7 +250,7 @@ function buildGraph(ctx, buffers, only = null) {
     // inner ring E5, middle A4, outer D4; the strike's place in each loop staggers the first notes
     for (const [speed, hz, amp, delay] of [[ORBITS[0], 659.26, 0.5, 0.9], [ORBITS[1], 440, 0.62, 3.4], [ORBITS[2], 293.66, 0.8, 6.2]]) {
       const period = TAU / speed;
-      const buf = synthLoop(ctx, period, t => amp * (glassStrike(hz, t - delay) + glassStrike(hz, t - delay + period)));
+      const buf = glassLoop(ctx, period, hz, amp, delay);
       loopNode(ctx, buf).connect(lp);
     }
     const glow = ctx.createGain();
@@ -425,23 +425,40 @@ function buildGraph(ctx, buffers, only = null) {
   return { master, comp, mix, update, timers };
 }
 
-// A mono loop `seconds` long, sample i set to fn(i / sampleRate); fn is called in order
-function synthLoop(ctx, seconds, fn) {
-  const sr = ctx.sampleRate, len = Math.round(seconds * sr);
+// A soft-mallet glass strike loop (a beating fundamental pair + two inharmonic overtones ringing down across the loop
+// boundary), synthesized via damped phasor recurrences instead of per-sample sin/exp so first-click audio wake stays fast
+function glassLoop(ctx, period, hz, amp, delay) {
+  const sr = ctx.sampleRate, len = Math.round(period * sr);
   const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = fn(i / sr);
+  const start = Math.ceil(delay * sr), u0 = start / sr - delay;
+  const maxN = len * 2 - start; // covers current strike and full wrap across the next cycle
+  const attackN = Math.ceil(0.006 * sr);
+  const partials = [[hz, 1.6, 0.62], [hz + 0.7, 1.3, 0.38], [hz * 2.76, 0.45, 0.2], [hz * 5.4, 0.16, 0.07]];
+  for (const [f, tau, w] of partials) {
+    const n = Math.min(maxN, Math.ceil(tau * 11.5 * sr)); // -100 dB cutoff
+    const dec = Math.exp(-1 / (sr * tau)), step = TAU * f / sr;
+    const cs = dec * Math.cos(step), sn = dec * Math.sin(step);
+    const e0 = amp * w * Math.exp(-u0 / tau);
+    let x = e0 * Math.cos(TAU * f * u0), y = e0 * Math.sin(TAU * f * u0);
+    let idx = start % len;
+    const atk = Math.min(n, attackN);
+    for (let k = 0; k < atk; k++) {
+      const m = Math.min(1, (u0 + k / sr) / 0.006);
+      d[idx] += y * m;
+      const nx = x * cs - y * sn;
+      y = x * sn + y * cs;
+      x = nx;
+      if (++idx === len) idx = 0;
+    }
+    for (let k = atk; k < n; k++) {
+      d[idx] += y;
+      const nx = x * cs - y * sn;
+      y = x * sn + y * cs;
+      x = nx;
+      if (++idx === len) idx = 0;
+    }
+  }
   return buf;
-}
-// A soft-mallet glass strike: a slowly beating fundamental pair and two inharmonic overtones ringing down
-function glassStrike(hz, t) {
-  if (t < 0) return 0;
-  const mallet = Math.min(1, t / 0.006);
-  return mallet * (
-    Math.sin(TAU * hz * t) * Math.exp(-t / 1.6) * 0.62 +
-    Math.sin(TAU * (hz + 0.7) * t) * Math.exp(-t / 1.3) * 0.38 +
-    Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.45) * 0.2 +
-    Math.sin(TAU * hz * 5.4 * t) * Math.exp(-t / 0.16) * 0.07
-  );
 }
 
 async function loadBuffers(ctx, only = null, base = "./", cache = null) {

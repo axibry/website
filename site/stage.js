@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { P, query, sorry } from "./common.js";
 import { MATS } from "./materials.js";
 import { DAY, NIGHT } from "./lamps.js";
-import { vert, frag, postFrag, crackFrag } from "./shaders.js";
+import { vert, frag, postFrag, crackFrag, plasterFbmFrag } from "./shaders.js";
 import { makeTextures } from "./textures.js";
 import { makeScreen } from "./screen.js";
 
@@ -83,6 +83,22 @@ export async function bakeCracks(room, step) {
     if (step && i + 1 < strips) await step();
   }
   pass.children[0].material.dispose();
+  pass.children[0].geometry.dispose();
+  // Also bake the plaster's four low-frequency fbm fields (fm1, fm2, fp, warm patch) into a 512x512 RGBA16F LUT
+  const fbmRt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  const fbmPass = fullscreen(new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    depthTest: false,
+    vertexShader: "out vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
+    fragmentShader: plasterFbmFrag,
+    uniforms: { crackBox },
+  }));
+  renderer.setRenderTarget(fbmRt);
+  renderer.render(fbmPass, flat);
+  renderer.setRenderTarget(null);
+  fbmPass.children[0].material.dispose();
+  fbmPass.children[0].geometry.dispose();
+  shared.plasterFbm.value = fbmRt.texture;
   shared.crack.value = rt.texture;
   shared.crackBox.value.copy(crackBox.value);
 }
@@ -109,6 +125,7 @@ export const shared = {
   hotB: { value: new THREE.Vector3() },
   hotK: { value: 0 },
   crack: { value: null },
+  plasterFbm: { value: null },
   crackBox: { value: new THREE.Vector4(1e6, 1e6, 1, 1) }, // far away: until bakeCracks runs, frag works the cracks out itself
 };
 
@@ -203,13 +220,17 @@ let targets;
 
 export function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(w, h, false);
   const raw = supersample >= 2 ? Math.max(dpr, supersample) : supersample;
   const cap = Math.sqrt(MAX_PIXELS / Math.max(1, w * h));
   const k = query.has("ss") ? raw : Math.min(raw, Math.max(1, cap));
   lastK = k;
-  const W = Math.round(w * k), H = Math.round(h * k);
+  // When k <= dpr (including Retina stepped down by coarser(), or fractional ChromeOS dpr like 0.999999999993),
+  // match the canvas's physical pixels to k so the compositor upscales for free without `inked` + `copyPass`
+  const native = k <= dpr + 0.01;
+  renderer.setPixelRatio(native ? Math.min(dpr, k) : dpr);
+  renderer.setSize(w, h, false);
+  const W = native ? canvas.width : Math.round(w * k);
+  const H = native ? canvas.height : Math.round(h * k);
 
   targets?.dispose();
   targets = new THREE.WebGLRenderTarget(W, H, { count: 3, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -242,21 +263,138 @@ export function resize() {
 }
 
 // For a slow graphics card: fewer pixels. False when there are none left to give up
+export function scale() { return lastK; }
+export function canCoarsen() { return supersample > 1 && lastK > 1; }
 export function coarser() {
-  if (supersample <= 1 || lastK <= 1) return false;
+  if (!canCoarsen()) return false;
   supersample = Math.max(1, Math.min(supersample, lastK) - 0.5);
   resize();
   return true;
 }
 
-// ---- depth first. three.js orders opaque draws by material before distance, and every mesh has its own material, so
-// without this about 1.8 fragments per pixel run the costly `frag`. The room's depth is drawn first by twins of each
-// material that share its vertex shader (so swaying cloth lands on the same pixels; `invariant gl_Position` keeps the
-// depths equal) and colour nothing. Then the real materials draw only where they are the nearest surface.
+// Synchronise with the GPU behind #load without triggering Chromium's ReadPixels stall warning
+export function syncGpu() {
+  renderer.getContext().finish();
+}
+
+// Non-blocking GPU frame pacing: keeps at most 2 frames in flight so slower GPUs stay fed at full clock without
+// overflowing Chromium's WebGL swapchain queue into 100+ ms drain stalls. Uses EXT_disjoint_timer_query_webgl2 when
+// available (accurate even through virtualised GL), falling back to WebGL2 fenceSync otherwise.
+const MAX_IN_FLIGHT = 2;
+const gpuQueue = [];
+let gpuTurn = 0, lastBusyTurn = -1, gpuTurnPending = false, timerExt = undefined;
+const gpuCh = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
+if (gpuCh) gpuCh.port1.onmessage = () => { gpuTurn++; gpuTurnPending = false; };
+function scheduleGpuTurn() {
+  if (gpuTurnPending) return;
+  gpuTurnPending = true;
+  if (gpuCh) gpuCh.port2.postMessage(null);
+  else setTimeout(() => { gpuTurn++; gpuTurnPending = false; }, 0);
+}
+function getTimerExt(gl) {
+  if (timerExt === undefined) timerExt = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  return timerExt;
+}
+
+export function gpuBusy() {
+  const gl = renderer.getContext();
+  if (gl.isContextLost()) { gpuQueue.length = 0; timerExt = undefined; return false; }
+  const now = performance.now();
+  while (gpuQueue.length) {
+    const head = gpuQueue[0];
+    if (head.turn === gpuTurn) break; // WebGL forbids query/sync readiness within the same JS turn
+    const done = head.q
+      ? gl.getQueryParameter(head.q, gl.QUERY_RESULT_AVAILABLE)
+      : gl.getSyncParameter(head.s, gl.SYNC_STATUS) === gl.SIGNALED;
+    if (!done && now - head.t < 500) break;
+    if (head.q) gl.deleteQuery(head.q);
+    else gl.deleteSync(head.s);
+    gpuQueue.shift();
+  }
+  const sameTurn = lastBusyTurn === gpuTurn;
+  lastBusyTurn = gpuTurn;
+  scheduleGpuTurn();
+  return !sameTurn && gpuQueue.length >= MAX_IN_FLIGHT;
+}
+
+export function paintTracked() {
+  const gl = renderer.getContext();
+  if (gl.isContextLost() || gpuQueue.length >= MAX_IN_FLIGHT || (gpuQueue.length > 0 && gpuQueue[gpuQueue.length - 1].turn === gpuTurn)) {
+    paint();
+    return;
+  }
+  const ext = getTimerExt(gl);
+  if (ext) {
+    const q = gl.createQuery();
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+    paint();
+    gl.endQuery(ext.TIME_ELAPSED_EXT);
+    gl.flush();
+    gpuQueue.push({ q, s: null, turn: gpuTurn, t: performance.now() });
+    scheduleGpuTurn();
+    return;
+  }
+  paint();
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (s) {
+    gl.flush();
+    gpuQueue.push({ q: null, s, turn: gpuTurn, t: performance.now() });
+    scheduleGpuTurn();
+  }
+}
+
+// Measure one hot paint() behind #load (hardware GPU time via EXT_disjoint_timer_query_webgl2 when available, else
+// wall-clock with gl.finish()). Never called during live frames
+export async function measureFrame() {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  if (!ext) {
+    const t0 = performance.now();
+    paint();
+    gl.finish();
+    return performance.now() - t0;
+  }
+  const q = gl.createQuery();
+  gl.getParameter(ext.GPU_DISJOINT_EXT); // clear any prior disjoint flag
+  const t0 = performance.now();
+  gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+  paint();
+  gl.endQuery(ext.TIME_ELAPSED_EXT);
+  const cpuMs = performance.now() - t0;
+  gl.flush();
+  for (let i = 0; i < 200; i++) {
+    await new Promise(r => setTimeout(r, 4));
+    if (gl.isContextLost()) { gl.deleteQuery(q); return cpuMs; }
+    if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) {
+      const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+      const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      gl.deleteQuery(q);
+      return disjoint ? cpuMs : Math.max(cpuMs, ns / 1e6);
+    }
+  }
+  gl.deleteQuery(q);
+  return cpuMs;
+}
+
+// ---- depth first (occluders only). Drawing the ~18 large opaque room shell and furniture surfaces first lays down
+// depth to reject hidden background and outside-forest fragments via Early-Z, while avoiding transforming all 472K scene
+// triangles twice (~88% less prepass geometry and ~85% fewer prepass draw calls). Non-occluders write depth normally in
+// the main pass.
+const OCCLUDERS = new Set([
+  "plaster", "floor", "roof", "stone", "beam", "wood", "wood2", "slate", "dark", "stove",
+  "blanket", "throwB", "linen", "tapestry", "rugA", "rugB", "rugC", "rugD",
+]);
 const twins = []; // [mesh, its material, its depth twin]
+const skipPrepass = []; // non-occluders (props, cats, outside forest, sky): hidden during prepass so they draw once
+const outsideMeshes = []; // o_* meshes and sky: only visible through the round window when the camera is inside
+const twinPool = new Map(); // share depth twins by (vertexShader, side, sway) to minimise prepass material/program switches
 let twinned = 0;
 function twin(m) {
-  return new THREE.ShaderMaterial({
+  const sw = m.uniforms?.sway?.value;
+  const vs = m.vertexShader === vert ? 0 : m.vertexShader.startsWith("#define RIG\n") ? 1 : null;
+  const key = sw && vs !== null ? `${vs}|${m.side}|${sw.x},${sw.y},${sw.z}` : null;
+  if (key && twinPool.has(key)) return twinPool.get(key);
+  const d = new THREE.ShaderMaterial({
     glslVersion: m.glslVersion,
     uniforms: m.uniforms,
     vertexShader: m.vertexShader,
@@ -264,32 +402,72 @@ function twin(m) {
     side: m.side,
     colorWrite: false,
   });
+  if (key) twinPool.set(key, d);
+  return d;
 }
 function syncTwins() {
   let n = 0;
   scene.traverse(o => { if (o.isMesh) n++; });
-  if (n === twinned) return; // something was added: twin whatever draws into the depth buffer
+  if (n === twinned) return; // something was added: classify occluders, non-occluders and outside meshes
   scene.traverse(o => {
     const m = o.material;
-    if (!o.isMesh || !m.isShaderMaterial || m.userData.twin === false || twins.some(t => t[0] === o)) return;
-    if (!m.depthWrite || m.transparent) { m.userData.twin = false; return; }
+    if (!o.isMesh || !m.isShaderMaterial || m.userData.twin !== undefined) return;
+    if (m.name?.startsWith("o_") || !m.depthWrite) outsideMeshes.push(o);
+    if (!m.depthWrite || m.transparent || !OCCLUDERS.has(m.name)) {
+      m.userData.twin = false;
+      skipPrepass.push(o);
+      return;
+    }
+    m.userData.twin = true;
     twins.push([o, m, twin(m)]);
     m.depthWrite = false; // its depth is already there
     m.depthFunc = THREE.LessEqualDepth;
   });
   twinned = n;
 }
+
+// The cabin is enclosed except for the round window (y=3.2, centre (0.35,2.0), r=1.5) and the open back wall behind the
+// home camera (y=-5.6). When the camera is inside and neither opening intersects the viewport, skip all 165K outside tris
+const WINDOW_PTS = Array.from({ length: 12 }, (_, i) => {
+  const a = (i / 12) * Math.PI * 2;
+  return P(0.35 + Math.cos(a) * 1.65, 3.2, 2.0 + Math.sin(a) * 1.65);
+});
+const BACK_PTS = [P(-3.7, -5.6, -0.1), P(3.7, -5.6, -0.1), P(3.7, -5.6, 4.6), P(-3.7, -5.6, 4.6)];
+const _vProj = new THREE.Vector3();
+function rectInView(pts) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, inFront = 0, behind = 0;
+  for (const pt of pts) {
+    _vProj.copy(pt).applyMatrix4(cam.matrixWorldInverse);
+    if (_vProj.z >= -0.15) { behind++; continue; }
+    inFront++;
+    _vProj.applyMatrix4(cam.projectionMatrix);
+    minX = Math.min(minX, _vProj.x); maxX = Math.max(maxX, _vProj.x);
+    minY = Math.min(minY, _vProj.y); maxY = Math.max(maxY, _vProj.y);
+  }
+  if (!inFront) return false; // whole opening is behind the camera
+  if (behind) return true;    // straddles the near plane: stay conservative
+  return maxX > -1.04 && minX < 1.04 && maxY > -1.04 && minY < 1.04;
+}
+function outsideVisible() {
+  const p = cam.position; // Three.js coords: x right, y up (Blender z), z = -Blender y
+  if (p.x <= -3.55 || p.x >= 3.55 || p.y <= 0 || p.y >= 4.45 || p.z <= -3.15 || p.z >= 5.55) return true;
+  return rectInView(WINDOW_PTS) || rectInView(BACK_PTS);
+}
+
 function prepass() {
   syncTwins();
+  const hid = [];
+  for (const o of skipPrepass) if (o.visible) { o.visible = false; hid.push(o); }
   for (const [mesh, , depth] of twins) mesh.material = depth;
-  renderer.render(scene, cam); // clears, then lays down depth
+  renderer.render(scene, cam); // clears, then lays down occluder depth
   for (const [mesh, main] of twins) mesh.material = main;
+  for (const o of hid) o.visible = true;
   renderer.autoClear = false;
 }
 
-// Precompile every unique shader program (room variants, depth twins, sky, steam, ink and copy passes) while cabin.glb
-// downloads. With KHR_parallel_shader_compile all of them compile concurrently off the main thread; without it, each
-// unique program compiles on its own turn so the browser stays responsive instead of freezing in one long stall.
+// Precompile every unique shader program (room variants, rigged cat variants, depth twins, sky, steam, ink and copy passes)
+// while cabin.glb downloads. With KHR_parallel_shader_compile all of them compile concurrently off the main thread; without
+// it, each unique program compiles on its own turn so the browser stays responsive instead of freezing in one long stall.
 export function warmup(step) {
   const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -316,6 +494,17 @@ export function warmup(step) {
       uniforms: shared,
     }));
   }
+  const rigVert = "#define RIG\n" + vert;
+  for (const [kind, side] of [[0, THREE.FrontSide], [4, THREE.DoubleSide]]) {
+    add(new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      defines: { KIND: kind, OUTSIDE: 0, IS_SKY: 0 },
+      vertexShader: rigVert,
+      fragmentShader: frag,
+      side,
+      uniforms: shared,
+    }));
+  }
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
     add(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
@@ -334,7 +523,6 @@ export function warmup(step) {
     if (seen.has(key)) return;
     seen.add(key);
     jobs.push([o, cam, scene]);
-    if (m.depthWrite && !m.transparent && m.vertexShader !== vert) add(twin(m));
   });
   jobs.push([inkPass, flat, inkPass], [copyPass, flat, copyPass]);
 
@@ -363,6 +551,7 @@ export function warmup(step) {
     async finish() {
       await run;
       syncTwins();
+      const before = renderer.info.programs.length;
       for (const [mesh, , depth] of twins) mesh.material = depth;
       renderer.compile(scene, cam);
       for (const [mesh, main] of twins) mesh.material = main;
@@ -377,6 +566,11 @@ export function warmup(step) {
         for (const [mesh, , depth] of twins) mesh.material = depth;
         await renderer.compileAsync(scene, cam);
         for (const [mesh, main] of twins) mesh.material = main;
+      } else if (step) {
+        for (const p of renderer.info.programs.slice(before)) {
+          await step();
+          p.getUniforms?.();
+        }
       }
       for (const m of temps) m.dispose();
       geo.dispose();
@@ -398,7 +592,12 @@ export function paint() {
   }
   renderer.setRenderTarget(targets);
   prepass();
+  const hidOut = [];
+  if (!outsideVisible()) {
+    for (const o of outsideMeshes) if (o.visible) { o.visible = false; hidOut.push(o); }
+  }
   renderer.render(scene, cam);
+  for (const o of hidOut) o.visible = true;
   renderer.autoClear = true;
   if (inked) {
     renderer.setRenderTarget(inked);

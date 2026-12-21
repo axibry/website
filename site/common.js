@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 // ?still: one fixed frame, for previews (&eye=x,y,z&at=x,y,z: from anywhere). ?ss=: supersampling. ?lit=: a station to highlight.
 // ?lamps: work out the night lamps live from lamps.js, without shadows, instead of using the baked light.
-// ?solo=: comma-separated sound sources to audition live (room,window,stove,orrery,terminal,robot,cat)
+// ?solo=: comma-separated sound sources to audition live (room,window,stove,orrery,terminal,robot,cat). ?fps: live FPS overlay
 export const query = new URLSearchParams(location.search);
 export const STILL = query.has("still");
 

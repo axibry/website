@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, coarser, paint } from "./stage.js";
+import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
 import { sky, steam, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
@@ -15,7 +15,8 @@ const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked
 const IDLE = 1000 / 30;   // ms between frames when steam, fire, orrery or night stars move
 const SCREEN_MS = 120;    // ms between desk terminal redraws
 const DUSK = 2.5;         // seconds from day to night, or back
-const SLOW = 24;          // a frame longer than this many ms is slow
+const SLOW = 24;          // a live rAF gap longer than this many ms is slow
+const PROBE_SLOW = 18;    // a pure GPU frame over ~18 ms cannot hold 60 fps during camera transitions
 const SCREEN_POS = P(-2.7, 2.88, 1.15);
 const screenNdc = new THREE.Vector3();
 const LIVE_DAY = new Set(["home", "about", "projects", "links"]);
@@ -107,43 +108,87 @@ function turn(dt, snap) {
 
 // ---- drawing
 let before = 0, cats = null;
-function draw(t, snap) {
+function draw(t, snap, maxDt = 0.1, track = false) {
   const moment = calm.matches ? MOMENT : t;
   shared.time.value = moment;
-  const dt = Math.min(0.1, Math.max(0, t - before));
+  const dt = Math.min(maxDt, Math.max(0, t - before));
   before = t;
   const turning = turn(dt, snap);
   animate(moment);
   cats?.step(moment, dt, cam.position, STILL || calm.matches);
   awake = view.step(dt, snap) || turning;
   sound.listen(cam, shared.night.value);
-  paint();
+  if (track) paintTracked();
+  else paint();
 }
 
-function run() {
-  let last = -Infinity, screenAt = 0, previous = 0, drew = false, frames = 0, slow = 0;
-  renderer.setAnimationLoop(ms => {
-    // A slow graphics card gets fewer pixels. Slow frames are counted, not averaged, so that one long gap (a hidden tab,
-    // a sleeping laptop) doesn't look like a slow card. The first frames don't count: shaders are still compiling
-    if (drew && ++frames > 15) {
-      if (ms - previous > SLOW) slow++;
-      if (frames === 45) {
-        if (slow > 15 && coarser()) awake = true;
-        frames = 15;
-        slow = 0;
-      }
+// Optional ?fps HUD: shows actual painted WebGL FPS, worst frame gap, supersampling scale and canvas size
+const fpsHud = !STILL && query.has("fps") ? (() => {
+  const el = Object.assign(document.createElement("div"), {
+    style: "position:fixed;left:10px;bottom:10px;z-index:4;padding:4px 8px;background:rgba(33,16,43,.85);color:#ffb938;font:13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;border:1.5px solid #ffb938;pointer-events:none;white-space:nowrap",
+  });
+  document.body.append(el);
+  let winT = 0, lastDrawT = 0, count = 0, worst = 0, prevActive = false;
+  return (ms, drewNow, active) => {
+    if (!winT) winT = ms;
+    if (drewNow) {
+      count++;
+      if (lastDrawT && (!active || prevActive) && ms - lastDrawT < 450) worst = Math.max(worst, ms - lastDrawT);
+      lastDrawT = ms;
     }
+    prevActive = active;
+    if (ms - winT >= 500) {
+      const fps = Math.round((count * 1000) / (ms - winT));
+      const k = scale().toFixed(2).replace(/\.?0+$/, "");
+      const gap = worst ? ` · max ${Math.round(worst)} ms` : "";
+      el.textContent = `${fps} fps${gap} · ss ${k} (${canvas.width}×${canvas.height}) · ${active ? "active" : "idle"}`;
+      count = 0;
+      worst = 0;
+      winT = ms;
+    }
+  };
+})() : null;
+
+function run() {
+  let last = -Infinity, screenAt = 0, previous = 0, drew = false, wasBusy = false, wasAwake = false, consecutive = 0, slow = 0;
+  renderer.setAnimationLoop(ms => {
+    // A slow graphics card gets fewer pixels. Count slow frames only across consecutive awake frames (including GPU-paced
+    // skips while awake) so 30 fps idle skips don't mask slow transitions, and one long gap doesn't look like a slow card
+    if ((drew || wasBusy) && awake) {
+      if (++consecutive > 10) {
+        if (wasBusy || ms - previous > SLOW) slow++;
+        if (consecutive === 34) {
+          if (slow > 12 && coarser()) awake = true;
+          consecutive = 10;
+          slow = 0;
+        }
+      }
+    } else if (!drew) {
+      consecutive = 0;
+      slow = 0;
+    }
+    const wasDrew = drew, prevAwake = wasAwake;
+    const gap = ms - previous;
+    const hadPrev = previous > 0;
     previous = ms;
     const wait = calm.matches ? Infinity : idleMs();
-    drew = awake || (ms - last >= wait - 4);
+    const wantDraw = awake || (ms - last >= wait - 4);
+    const busy = wantDraw && gpuBusy() && awake;
+    drew = wantDraw && !busy;
+    wasBusy = busy;
+    wasAwake = awake;
+    fpsHud?.(ms, drew, awake);
     if (!drew) return;
     last = ms;
     const t = ms / 1000;
-    if (!calm.matches && ms - screenAt >= SCREEN_MS - 4 && screenVisible()) {
+    // Waking after idle skipped frames (0 fps colophon, 8 fps writing, 30 fps home): step by one rAF interval instead of
+    // lurching, but keep true elapsed dt after a GPU-paced skip during active travel so camera speed stays constant
+    const wakeCap = !wasDrew && !prevAwake && awake ? (hadPrev ? Math.min(0.1, Math.max(1 / 120, gap / 1000)) : 1 / 60) : 0.1;
+    if (!calm.matches && !view.travelling && ms - screenAt >= SCREEN_MS - 4 && screenVisible()) {
       screen.draw(t);
       screenAt = ms;
     }
-    draw(t);
+    draw(t, false, wakeCap, true);
   });
 }
 
@@ -166,9 +211,9 @@ async function start() {
   draco.preload();
   const loading = new GLTFLoader().setDRACOLoader(draco).loadAsync("./assets/cabin.glb", progress);
   await new Promise(r => setTimeout(r, 0)); // let network requests flush before painting 34 procedural canvases
-  // Start compiling shaders while cabin.glb downloads: in parallel on GPUs with KHR_parallel_shader_compile, or one
-  // unique program per frame without it so the loading view never freezes in one long stall
+  // Start compiling shaders and preloading panel fonts/trims while cabin.glb downloads
   const warm = warmup(step);
+  const panelWarm = STILL ? null : ui.warm();
   if (step) await step();
   initTextures();
   const { scene: room } = await loading;
@@ -203,22 +248,53 @@ async function start() {
   room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) upload.push(t); });
   for (let i = 0; i < upload.length; i++) {
     renderer.initTexture(upload[i]);
-    if (step && i % 8 === 7) await step();
+    if (step && i % 4 === 3) await step();
   }
   await warm.finish();
-  setProgress(1);
+  setProgress(0.96);
 
   if (!STILL) {
-    // Draw the first frame while the loading cover is still opaque so the reveal fades cleanly into a painted room
+    // Prime every mesh's VAO, vertex buffers, textures and MRT/prepass PSOs (including frustum-culled meshes) behind #load
+    const culled = [];
+    scene.traverse(o => {
+      if (o.isMesh && o.frustumCulled) {
+        culled.push(o);
+        o.frustumCulled = false;
+      }
+    });
+    draw(performance.now() / 1000, true);
+    for (const o of culled) o.frustumCulled = true;
+    syncGpu();
+
+    // Time 2 hot frames while still covered so slower GPUs step down supersampling before the reveal instead of after
+    if (!query.has("ss")) {
+      while (canCoarsen()) {
+        let fastest = Infinity;
+        for (let i = 0; i < 2; i++) {
+          await step();
+          fastest = Math.min(fastest, await measureFrame());
+        }
+        if (fastest <= PROBE_SLOW || !coarser()) break;
+      }
+    }
+
+    // Draw the reveal frame at the final resolution and wait for the GPU before fading out the loading cover
+    await panelWarm;
+    await step();
     baseFrames = renderer.info.render.frame;
     draw(performance.now() / 1000, true);
+    syncGpu();
+    setProgress(1);
     await new Promise(r => requestAnimationFrame(r));
     load.classList.add("gone");
+    if (calm.matches) load.remove();
+    else load.addEventListener("transitionend", e => { if (e.target === load && e.propertyName === "opacity") load.remove(); });
     document.documentElement.classList.replace("loading", "shown");
     ui.start(); // deep links (#about) open and fly in from home once the room is revealed
     run();
     return;
   }
+  setProgress(1);
   load.remove();
   await ui.ready;
   if (query.has("lit")) {
