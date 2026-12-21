@@ -1,5 +1,5 @@
-// node tools/art.mjs [name,name] [--gpu] : makes all the committed cabin images in one run (previews/home.png, site/assets/og.jpg, and basic.html's art in site/assets/). Run it again when the room changes.
-//   og      previews/home.png (1600x900) and site/assets/og.jpg (1200x675), the home view with the HUD visible
+// node tools/art.mjs [name,name] [--gpu] : makes all the committed cabin images in one run (site/assets/og.jpg, load-window*.webp, and basic.html's art in site/assets/). Run it again when the room changes.
+//   og      site/assets/og.jpg (1200x675), the home view with the HUD visible
 //   cabin   cabin-<width>.webp, the wide picture at the top of basic.html: home with the HUD hidden, trimmed above and below
 //   about projects writing links colophon   pic-<name>-<width>.webp, the picture above each section
 //   Each of cabin and pic-* is made twice: by day, and as <name>-<width>-night for dark mode. Make them without --gpu: the
@@ -165,7 +165,6 @@ try {
     const page = await room(false, { hideHud: false });
     const png = await photograph(page, OG.view);
     await page.close();
-    saveFile(path.join(ROOT, "previews/home.png"), png);
     save("og", await shrink(png, OG.width, OG.quality, "image/jpeg"), "jpg");
   }
   if (wanted.includes("trim")) for (const [name, data] of Object.entries(await drawTrim())) save(`trim-${name}`, data);

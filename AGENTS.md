@@ -36,7 +36,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
-| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `previews/home.png`, `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
+| `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
 | `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
@@ -53,10 +53,10 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow or lamplight: drafts only
 .venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~23 MB -> ~2.6 MB, ~2 s)
-node tools/shot.mjs previews home 1600 900 2             # render a preview
-node tools/shot.mjs previews home 1600 900 2 --gpu       # the same on the graphics card, 4-5x faster (also art.mjs, for drafts)
+node tools/shot.mjs /tmp/previews home 1600 900 2        # render a preview
+node tools/shot.mjs /tmp/previews home 1600 900 2 --gpu  # the same on the graphics card, 4-5x faster (also art.mjs, for drafts)
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
-node tools/art.mjs                                       # remake previews/home.png, og.jpg, load-window*.webp & basic.html art, ~7 min
+node tools/art.mjs                                       # remake og.jpg, load-window*.webp & basic.html art, ~7 min
 node tools/art.mjs load                                  # remake only the loading WebPs (needs ffmpeg with libwebp_anim), ~30 s
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
 node tools/listen.mjs /tmp/audio home,night-home 15      # render offline ambient sound mixes to WAV and print levels
@@ -71,7 +71,7 @@ node tools/check.mjs --lofi                              # only the plain pages 
 - The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up.
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
-- Every committed version of a binary stays in the history for good: about 2.6 MB for `cabin.glb`, 2.6 MB for `previews/home.png`. Commit them when a change is finished, not at every draft.
+- Every committed version of a binary stays in the history for good: about 2.6 MB for `cabin.glb`. Commit it when a change is finished, not at every draft.
 
 Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`, `ffmpeg` (with `libwebp_anim`, for `tools/art.mjs load`); then `npm install` and `npx playwright-core install chromium-headless-shell` in `tools/`.
 
@@ -91,7 +91,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - **`--gpu`** (on `shot.mjs`, `art.mjs` and `bench.mjs`, set up in `tools/browser.mjs`) renders in a visible window of full Chromium, which reaches the graphics card; headless Chromium falls back to SwiftShader even when there is one. Install it once with `npx playwright-core install chromium` in `tools/`. It prints the renderer and stops if it got SwiftShader or llvmpipe. On a ChromeOS Linux container, turn on GPU support for Linux first (`/dev/dri` appears). A 1400×800 home took 4 s instead of 18 s on an Intel UHD laptop. Its pictures differ from SwiftShader's along edges, so compare renders made the same way, and on rare runs a pixel or two differ by 1/255. `check.mjs` and the deploy stay on SwiftShader. Make the pictures you commit (`art.mjs`) without it: the banner it made on 18 Dec 2026 came out visibly softer than SwiftShader's, its hatching blotchy.
 - Without a GPU this is software rendering: about 10 s for 900×700 at 1.25, about a minute for 1600×900 at 2. Use 1.25 for drafts. Don't run two large `shot.mjs` renders in parallel — CPU contention can trigger the screenshot timeout; if a single large shot times out, lower the supersampling.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
-- Put scratch renders outside the repo. In `previews/` only `home.png` is committed: refresh it when the look changes.
+- Put scratch renders outside the repo (e.g. `/tmp/previews`).
 - `shot.mjs` is repeatable, byte for byte (on SwiftShader; see `--gpu`). After a refactor, compare renders from before and after with `cmp`. `art.mjs`'s renders are too, but not quite its WebPs: now and then Chrome's canvas, which shrinks each render to its widths, scales one by another method, and one or two of the 26 files come out a few levels off all over. Compare its screenshots, not its files, and don't commit a picture that changed when the room didn't (`git checkout` it).
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Frame rate can't be judged in a software renderer. Time it with `bench.mjs --gpu`, or ask for a test on a real graphics card.
@@ -152,7 +152,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Reshaping a cat:** its pivots are in its own frame, so moving or turning a whole cat needs only a rebuild. After reshaping a head or tail, check `RIGS` in `build.py` (the neck pivot, the breath's centre, where the tail's joints start) with `?catpose=`. `TAIL_JOINTS` in `cats.js` must match the joints `tailrig()` writes (`lint.mjs` checks).
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`previews/home.png`, `site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). The banner and section pictures come in several widths for the browser to choose from: `CABIN.widths` and `WIDTHS` in `art.mjs` must match `BANNER_WIDTHS` and `PIC_WIDTHS` in `content.mjs`. Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). The banner and section pictures come in several widths for the browser to choose from: `CABIN.widths` and `WIDTHS` in `art.mjs` must match `BANNER_WIDTHS` and `PIC_WIDTHS` in `content.mjs`. Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
 
 ## Writing a post
 

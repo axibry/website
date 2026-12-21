@@ -7,9 +7,8 @@ __pycache__/
 # rebuilt by scene/build.py
 *.blend
 *.blend1
-# rebuilt by tools/shot.mjs; only the home view is kept
-/previews/*
-!/previews/home.png
+# scratch renders from tools/shot.mjs
+/previews/
 .claude/
 # editor swap files
 *.swp
