@@ -3,11 +3,11 @@
 const $=s=>document.querySelector(s);
 export function makeUI({go,hover}){
   const panel=$("#panel"), words=$("#words"), label=$("#label"), hud=$("#hud"), links=Object.assign(Object.create(null),Object.fromEntries([...document.querySelectorAll("#hud nav a")].map(a=>[a.hash.slice(1),a]))), title=document.title;
-  let page=null, at="home";
+  let page=null, at="home", shown=null;
   const cache=Object.create(null);
   function nodesFor(id){ if(!cache[id]){ const s=page&&page.getElementById(id); if(!s) return null; cache[id]=[...s.cloneNode(true).childNodes].filter(n=>!n.matches?.(".pic")); } return cache[id]; }
   const ready=fetch("basic.html").then(r=>{ if(!r.ok) throw Error(r.status); return r.text(); }).then(t=>{ page=new DOMParser().parseFromString(t,"text/html"); fill(); }).catch(e=>{ console.error("basic.html",e); page=false; fill(); });
-  function fill(){ if(at==="home") return; const ns=nodesFor(at); if(ns) words.replaceChildren(...ns); else if(page===false||(page&&!ns)) words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; }
+  function fill(){ if(at==="home"||shown===at) return; const ns=nodesFor(at); if(ns){ words.replaceChildren(...ns); shown=at; } else if(page===false||(page&&!ns)){ words.innerHTML='<p>These words didn’t load. Try the <a href="basic.html">basic HTML page</a>.</p>'; shown=null; } }
   let live=false; // the address is acted on once the room is shown (start())
   function route(){ if(!live) return; const k=location.hash.slice(1), name=links[k]?k:"home", was=at; at=name; go(name);
     for(const n in links) n===name?links[n].setAttribute("aria-current","true"):links[n].removeAttribute("aria-current");
@@ -48,18 +48,18 @@ export function makeUI({go,hover}){
     }
     return Promise.all([ready, fonts]).then(() => {
       if (at !== "home" || !page) return;
-      for (const id of ["projects", "colophon"]) {
+      for (const id of ["about", "projects", "writing", "links", "colophon"]) {
         const sample = nodesFor(id);
         if (!sample) continue;
         panel.dataset.station = id;
         words.replaceChildren(...sample);
         void panel.offsetHeight; // prime HarfBuzz shaping (400/700/italic) & off-screen panel layer while covered
       }
-      if (at === "home") words.replaceChildren();
+      if (at === "home") { words.replaceChildren(); shown = null; }
     }).catch(() => {});
   }
   const ui={ ready, open, measure, warm, hudHeight:()=>hudH,
     panelSize:()=>pSize,
     mark(k){ for(const n in links) links[n].classList.toggle("hot",n===k); },
-    label(k,x,y,ok=true){ const a=k&&links[k]; label.classList.toggle("on",!!a&&ok); if(!a) return; const txt=a.textContent.trim(); if(label.textContent!==txt) label.textContent=txt; const w=labelWs[k]||(labelWs[k]=label.offsetWidth); x=Math.max(8,Math.min(innerWidth-w-8,x-w/2)); y=Math.max(hudH+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate(${x}px,${y}px)`; } };
+    label(k,x,y,ok=true){ const a=k&&links[k]; label.classList.toggle("on",!!a&&ok); if(!a) return; const txt=a.textContent.trim(); if(label.textContent!==txt) label.textContent=txt; const w=labelWs[k]||(labelWs[k]=label.offsetWidth); x=Math.max(8,Math.min(innerWidth-w-8,x-w/2)); y=Math.max(hudH+10,Math.min(innerHeight-60,y-20)); label.style.transform=`translate3d(${x}px,${y}px,0)`; } };
   ui.start=()=>{ if(!live){ live=true; route(); } }; return ui; }

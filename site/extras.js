@@ -96,9 +96,7 @@ export const steam = new THREE.Mesh(
     uniforms: {
       ...shared,
       base: { value: new THREE.Vector3(0.98, 0.95, 0.88) },
-      kind: { value: 6 },
       jit: { value: 0 },
-      outside: { value: 0 },
       sky: { value: 0 },
       gleam: { value: -1 }, // dimmer at night
       lineW: { value: 0.6 },

@@ -125,7 +125,7 @@ function draw(t, snap, maxDt = 0.1, track = false) {
 // Optional ?fps HUD: shows actual painted WebGL FPS, worst frame gap, supersampling scale and canvas size
 const fpsHud = !STILL && query.has("fps") ? (() => {
   const el = Object.assign(document.createElement("div"), {
-    style: "position:fixed;left:10px;bottom:10px;z-index:4;padding:4px 8px;background:rgba(33,16,43,.85);color:#ffb938;font:13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;border:1.5px solid #ffb938;pointer-events:none;white-space:nowrap",
+    style: "position:fixed;left:10px;bottom:10px;z-index:4;will-change:transform;contain:layout style;padding:4px 8px;background:rgba(33,16,43,.85);color:#ffb938;font:13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;border:1.5px solid #ffb938;pointer-events:none;white-space:nowrap",
   });
   document.body.append(el);
   let winT = 0, lastDrawT = 0, count = 0, worst = 0, prevActive = false;
@@ -233,6 +233,9 @@ async function start() {
   });
   scene.add(room);
   room.updateMatrixWorld(true);
+  // Every cabin.glb mesh except o_moon is static; freezing their matrices skips ~240 matrix checks per frame
+  room.matrixAutoUpdate = false;
+  room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
   cats = makeCats(room);
 
   const castNothing = [sky, steam]; // nor does the forest outside

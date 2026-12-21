@@ -7,12 +7,12 @@ html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font:1.125r
 canvas{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}canvas.hot{cursor:pointer}
 a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 /* the HUD: a strip of ink with the cabin's woven border along its lower edge */
-#hud{position:fixed;inset:0 0 auto;z-index:3;height:calc(var(--hud) + var(--kilim));display:flex;align-items:stretch;padding:0 max(.5rem,env(safe-area-inset-right)) var(--kilim) max(.5rem,env(safe-area-inset-left));background:
+#hud{position:fixed;inset:0 0 auto;z-index:3;will-change:transform;contain:layout style;height:calc(var(--hud) + var(--kilim));display:flex;align-items:stretch;padding:0 max(.5rem,env(safe-area-inset-right)) var(--kilim) max(.5rem,env(safe-area-inset-left));background:
  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='11'%3E%3Crect width='64' height='11' fill='%23b8324a'/%3E%3Cg stroke='%2321102b' stroke-width='1.5'%3E%3Cpath d='M0 11L16 1 32 11z' fill='%23ffb938'/%3E%3Cpath d='M32 11L48 1 64 11z' fill='%231f8f92'/%3E%3Cpath d='M8 11l8-5 8 5z' fill='%235b2a78'/%3E%3Cpath d='M40 11l8-5 8 5z' fill='%23fdebd2'/%3E%3Cpath d='M0 .7h64M0 10.3h64'/%3E%3C/g%3E%3C/svg%3E") left bottom/64px var(--kilim) repeat-x,var(--ink)}
 #hud a{display:flex;align-items:center;color:var(--cream);text-decoration:none;padding:0 .9rem;white-space:nowrap}
 #hud .brand{font:1.875rem/1 "Londrina Solid",sans-serif}
 #hud nav{display:flex;margin:0 auto}
-#hud nav a{font:1.3125rem/1 "Londrina Solid",sans-serif;gap:.5rem;transition:background .15s,color .15s}
+#hud nav a{font:1.3125rem/1 "Londrina Solid",sans-serif;gap:.5rem}
 #hud svg{width:24px;height:24px;fill:none;stroke:var(--amber);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex:none}#hud svg .f{fill:var(--amber);stroke:none}
 #hud a:hover,#hud nav a.hot{background:var(--plum)}
 #hud nav a[aria-current]{background:var(--amber);color:var(--ink)}#hud nav a[aria-current] svg{stroke:var(--ink)}#hud nav a[aria-current] .f{fill:var(--ink)}
@@ -28,7 +28,7 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #sound .waves,#sound.on .mute{display:none}#sound.on .waves{display:inline}
 #theme .sun{display:none}#theme.night .moon{display:none}#theme.night .sun{display:block}
 /* the name of what's under the pointer */
-#label{position:fixed;left:0;top:0;z-index:1;padding:.3rem .8rem .35rem;background:var(--amber);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:1.375rem/1.1 "Londrina Solid",sans-serif;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
+#label{position:fixed;left:0;top:0;z-index:1;will-change:transform,opacity;contain:layout style;padding:.3rem .8rem .35rem;background:var(--amber);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:1.375rem/1.1 "Londrina Solid",sans-serif;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
 #label.on{opacity:1}
 /* a station's words */
 #panel{position:fixed;z-index:2;top:calc(var(--hud) + var(--kilim));right:0;bottom:0;width:min(25rem,42vw);padding:0 1.75rem 3rem;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--cream);color:var(--ink);border-left:3px solid var(--border);box-shadow:-6px 0 0 rgba(19,7,26,.28);transform:translate3d(102%,0,0);pointer-events:none;will-change:transform;contain:layout style;transition:transform .45s cubic-bezier(.2,.8,.2,1),background .5s,color .5s,border-color .5s;outline:none}

@@ -1,5 +1,17 @@
-import { NIGHT_LAMPS } from "./lamps.js";
+import { DAY, NIGHT, NIGHT_LAMPS } from "./lamps.js";
 import { TAIL_JOINTS } from "./cats.js";
+// Static lamp arrays compiled as GLSL constants so Three.js doesn't re-flatten and compare 138 floats across 123 materials every frame
+const glF = n => { const s = Number(n).toFixed(6).replace(/0+$/, ""); return s.endsWith(".") ? s + "0" : s; };
+const glV3 = ([x, y, z]) => `vec3(${glF(x)},${glF(y)},${glF(z)})`;
+const glP3 = ([x, y, z]) => glV3([x, z, -y]); // Blender -> Three.js P(x, y, z)
+const LAMPS_GLSL = `
+const vec3 LP[5]=vec3[5](${DAY.map(l => glP3(l[0])).join(",")});
+const vec3 LC[5]=vec3[5](${DAY.map(l => glV3(l[1])).join(",")});
+const float LR2[5]=float[5](${DAY.map(l => glF(1 / (l[2] * l[2]))).join(",")});
+const float LW[5]=float[5](${DAY.map(l => glF((l[1][0] + l[1][1] + l[1][2]) * 0.4)).join(",")});
+const vec3 NP[${NIGHT_LAMPS}]=vec3[${NIGHT_LAMPS}](${NIGHT.map(l => glP3(l[0])).join(",")});
+const vec3 NC[${NIGHT_LAMPS}]=vec3[${NIGHT_LAMPS}](${NIGHT.map(l => glV3(l[1])).join(",")});
+const float NR2[${NIGHT_LAMPS}]=float[${NIGHT_LAMPS}](${NIGHT.map(l => glF(1 / (l[2] * l[2]))).join(",")});`;
 // where the gate in the forest stands, for its light on the path
 const GATE="vec3(1.9,1.6,-20.)";
 const NOISE=`
@@ -61,8 +73,8 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.); vec3 nw=mat3(modelMatrix)*nor
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
-uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir,LP[5],LC[5]; uniform float kind,jit,outside,sky,time,seed,px,LR2[5],LW[5]; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam,sheen; uniform vec3 NP[${NIGHT_LAMPS}],NC[${NIGHT_LAMPS}]; uniform float NR2[${NIGHT_LAMPS}];
+uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
+uniform float night,gleam,sheen;
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -77,6 +89,7 @@ float ln(float d,float w){float f=max(fwidth(d),1e-6);return (1.-smoothstep(w-.6
 float fine(vec2 p,float n){return 1.-smoothstep(n*.5,n,max(length(dFdx(p)),length(dFdy(p))));}
 vec3 hue(vec3 c,float a){const vec3 k=vec3(.57735);return c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a));}
 #if IS_SKY==0 && OUTSIDE==0 && KIND!=6 && KIND!=10
+${LAMPS_GLSL}
 float shadow(){ vec3 n=normalize(vN); vec4 s=sunMat*vec4(vP+n*.03,1.); vec3 q=s.xyz*.5+.5; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 0.; return texture(sunMap,vec3(q.xy,q.z-.0012)); }
 // the room after dark: four flat tones again, but in the colours of whichever lamps are near, and I is how bright it is
 vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I){
@@ -159,7 +172,7 @@ void main(){
 #elif KIND==6
  if(base.r>.99&&base.b>.99){ c=texture(tex,vUv).rgb; } else { float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c; }
 #elif KIND==7
- float s=outside>.5?2.2:9.; vec2 q=p*s+id*20.; float n=fbm(q*1.6)*5.; ink=ln(fract(n)-.5,w*.75)*step(.5,vn(q*2.7))*fine(q*1.6,.5)*.9; c*=mod(floor(n),2.)==0.?1.:.88; if(outside<.5) ink=max(ink*.0,ln(vUv.x-.5,w*.7));
+ float s=OUTSIDE>0?2.2:9.; vec2 q=p*s+id*20.; float n=fbm(q*1.6)*5.; ink=ln(fract(n)-.5,w*.75)*step(.5,vn(q*2.7))*fine(q*1.6,.5)*.9; c*=mod(floor(n),2.)==0.?1.:.88; if(OUTSIDE==0) ink=max(ink*.0,ln(vUv.x-.5,w*.7));
 #elif KIND==8
  float v=vUv.y*22.+id*5.; float b=floor(v/2.); if(h1(b+id*3.)>.62){ float z=abs(fract(vUv.x*14.)-.5)*1.4; float y=fract(v/2.)-.15; c=y>z?hue(c,1.1)*1.15:c; ink=ln(y-z,w*.8)*fine(vec2(vUv.x*14.,v),.4); } ink=max(ink,ln(fract(v/2.+.5)-.5,w*.7)*fine(vec2(v),.4));
 #elif KIND==10
@@ -167,7 +180,7 @@ void main(){
 #endif
  vec3 lit=c;
 #if KIND==6 || KIND==10
- lit=c*mix(vec3(1.),outside>.5?vec3(.98,.74,.46):vec3(.62,.58,.8),night*max(outside,-gleam));
+ lit=c*mix(vec3(1.),OUTSIDE>0?vec3(.98,.74,.46):vec3(.62,.58,.8),night*max(float(OUTSIDE),-gleam));
 #if KIND==6
  if(base.r>.9&&base.g>.7&&base.b<.5) lit*=1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.);
 #endif
@@ -206,7 +219,7 @@ void main(){
   if(m>.55){ vec2 q2=p*mat2(.8,.6,-.6,.8); float hs2=q2.y*30.+vn(q2*6.+5.)*1.1; float br2=step(.35,vn(vec2(q2.x*5.+9.,floor(hs2)*2.3)));
    ink=max(ink,ln(fract(hs2)-.5,w*.55*clamp((m-.55)*2.2,0.,1.))*br2*fine(vec2(hs2),.5)*.7); } } }
 #endif
- if(gleam>0.){ float g=kind==4.?smoothstep(.1,.25,c.r-c.b):1.; lit=mix(lit,kind==4.?vec3(1.,.8,.42):c*1.1+.08,g*night*gleam); }
+ if(gleam>0.){ float g=KIND==4?smoothstep(.1,.25,c.r-c.b):1.; lit=mix(lit,KIND==4?vec3(1.,.8,.42):c*1.1+.08,g*night*gleam); }
 #endif
  float dist=-vV.z; float lw=lineW;
 #if OUTSIDE==1
@@ -217,12 +230,12 @@ void main(){
 #endif
  ink*=max(0.,1.-af*1.1); lw=max(.08,1.-af*.92);
 #endif
- vec3 inkc=outside>.5?mix(vec3(.1,.16,.34),vec3(.02,.03,.12),night):mix(vec3(.13,.055,.17),vec3(.06,.02,.11),night);
+ vec3 inkc=OUTSIDE>0?mix(vec3(.1,.16,.34),vec3(.02,.03,.12),night):mix(vec3(.13,.055,.17),vec3(.06,.02,.11),night);
  float hot=all(greaterThan(vP,hotA))&&all(lessThan(vP,hotB))?hotK:0.; lit=mix(lit,lit*1.1+vec3(.09,.07,.03),hot); // a station being pointed at
 #if KIND!=6 && KIND!=10
  lit=mix(lit,inkc,clamp(ink,0.,1.));
 #endif
- oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id,seed,clamp(lw,0.,1.),outside>.5?1.:hot*.9);
+ oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id,seed,clamp(lw,0.,1.),OUTSIDE>0?1.:hot*.9);
 #endif
 }`;
 export const postFrag=`precision highp float; in vec2 vUv; in vec3 vRay; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform vec3 camFwd,NL[${NIGHT_LAMPS}],NCW[${NIGHT_LAMPS}]; uniform float NL2[${NIGHT_LAMPS}];

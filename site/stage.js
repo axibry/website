@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { P, query, sorry } from "./common.js";
 import { MATS } from "./materials.js";
-import { DAY, NIGHT } from "./lamps.js";
+import { NIGHT } from "./lamps.js";
 import { vert, frag, postFrag, crackFrag, plasterFbmFrag } from "./shaders.js";
 import { makeTextures } from "./textures.js";
 import { makeScreen } from "./screen.js";
@@ -15,7 +15,9 @@ export const scene = new THREE.Scene();
 export const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 export let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  // Default canvas only receives fullscreen opaque inkPass/copyPass (depthTest:false); omitting swapchain alpha & depth
+  // saves ~5.3 MB and lets the compositor treat the canvas as an opaque surface without full-screen alpha blending
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
 } catch (e) {
   sorry();
   throw e;
@@ -111,13 +113,6 @@ export const shared = {
   sunDir: { value: sunDir },
   baked: { value: 0 }, // 1 when the model holds the night lamps' light
   night: { value: 0 }, // 0 is day, 1 is night
-  LP: { value: DAY.map(l => P(...l[0])) },
-  LC: { value: DAY.map(l => new THREE.Vector3(...l[1])) },
-  LR2: { value: DAY.map(l => 1 / (l[2] * l[2])) },
-  LW: { value: DAY.map(l => (l[1][0] + l[1][1] + l[1][2]) * 0.4) },
-  NP: { value: NIGHT.map(l => P(...l[0])) },
-  NC: { value: NIGHT.map(l => new THREE.Vector3(...l[1])) },
-  NR2: { value: NIGHT.map(l => 1 / (l[2] * l[2])) },
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
   // the box of the station being pointed at, and how strongly it glows
@@ -157,10 +152,8 @@ export function mat(name) {
     uniforms: {
       ...shared,
       base: { value: rgb(colour) },
-      kind: { value: kind },
       lineW: { value: o.lw ?? 1 },
       jit: { value: o.jit ?? 0.18 },
-      outside: { value: o.out ? 1 : 0 },
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
       sheen: { value: o.sheen ?? 1 },
@@ -179,6 +172,7 @@ const fullscreen = material => {
   return new THREE.Scene().add(mesh);
 };
 
+const NIGHT_POS = NIGHT.map(l => P(...l[0]));
 const ink = {
   tC: { value: null },
   tN: { value: null },
@@ -280,16 +274,16 @@ export function syncGpu() {
 // Non-blocking GPU frame pacing: keeps at most 2 frames in flight so slower GPUs stay fed at full clock without
 // overflowing Chromium's WebGL swapchain queue into 100+ ms drain stalls. Uses EXT_disjoint_timer_query_webgl2 when
 // available (accurate even through virtualised GL), falling back to WebGL2 fenceSync otherwise.
+// queueMicrotask advances gpuTurn at the end of every real rAF callback (unlike MessageChannel, which Blink can starve
+// behind overdue BeginMainFrame tasks) while still staying constant across check.mjs's synchronous handClock() loop.
 const MAX_IN_FLIGHT = 2;
 const gpuQueue = [];
+const queryPool = [];
 let gpuTurn = 0, lastBusyTurn = -1, gpuTurnPending = false, timerExt = undefined;
-const gpuCh = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
-if (gpuCh) gpuCh.port1.onmessage = () => { gpuTurn++; gpuTurnPending = false; };
 function scheduleGpuTurn() {
   if (gpuTurnPending) return;
   gpuTurnPending = true;
-  if (gpuCh) gpuCh.port2.postMessage(null);
-  else setTimeout(() => { gpuTurn++; gpuTurnPending = false; }, 0);
+  queueMicrotask(() => { gpuTurn++; gpuTurnPending = false; });
 }
 function getTimerExt(gl) {
   if (timerExt === undefined) timerExt = gl.getExtension("EXT_disjoint_timer_query_webgl2");
@@ -298,7 +292,7 @@ function getTimerExt(gl) {
 
 export function gpuBusy() {
   const gl = renderer.getContext();
-  if (gl.isContextLost()) { gpuQueue.length = 0; timerExt = undefined; return false; }
+  if (gl.isContextLost()) { gpuQueue.length = 0; queryPool.length = 0; timerExt = undefined; return false; }
   const now = performance.now();
   while (gpuQueue.length) {
     const head = gpuQueue[0];
@@ -307,7 +301,7 @@ export function gpuBusy() {
       ? gl.getQueryParameter(head.q, gl.QUERY_RESULT_AVAILABLE)
       : gl.getSyncParameter(head.s, gl.SYNC_STATUS) === gl.SIGNALED;
     if (!done && now - head.t < 500) break;
-    if (head.q) gl.deleteQuery(head.q);
+    if (head.q) queryPool.push(head.q);
     else gl.deleteSync(head.s);
     gpuQueue.shift();
   }
@@ -325,7 +319,7 @@ export function paintTracked() {
   }
   const ext = getTimerExt(gl);
   if (ext) {
-    const q = gl.createQuery();
+    const q = queryPool.pop() || gl.createQuery();
     gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
     paint();
     gl.endQuery(ext.TIME_ELAPSED_EXT);
@@ -433,35 +427,52 @@ const WINDOW_PTS = Array.from({ length: 12 }, (_, i) => {
   return P(0.35 + Math.cos(a) * 1.65, 3.2, 2.0 + Math.sin(a) * 1.65);
 });
 const BACK_PTS = [P(-3.7, -5.6, -0.1), P(3.7, -5.6, -0.1), P(3.7, -5.6, 4.6), P(-3.7, -5.6, 4.6)];
-const _vProj = new THREE.Vector3();
+const _vp = new THREE.Matrix4();
+const _polyA = Array.from({ length: 24 }, () => new THREE.Vector4());
+const _polyB = Array.from({ length: 24 }, () => new THREE.Vector4());
+const _clipPlanes = [
+  v => v.w * 1.04 + v.x, v => v.w * 1.04 - v.x,
+  v => v.w * 1.04 + v.y, v => v.w * 1.04 - v.y,
+  v => v.w + v.z,        v => v.w - v.z,
+];
+// Zero-allocation clip-space Sutherland-Hodgman test so side-straddling openings (e.g. window when looking into the bed
+// alcove at #links) still cull cleanly instead of conservatively returning true whenever any vertex crosses z=0
 function rectInView(pts) {
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, inFront = 0, behind = 0;
-  for (const pt of pts) {
-    _vProj.copy(pt).applyMatrix4(cam.matrixWorldInverse);
-    if (_vProj.z >= -0.15) { behind++; continue; }
-    inFront++;
-    _vProj.applyMatrix4(cam.projectionMatrix);
-    minX = Math.min(minX, _vProj.x); maxX = Math.max(maxX, _vProj.x);
-    minY = Math.min(minY, _vProj.y); maxY = Math.max(maxY, _vProj.y);
+  let src = _polyA, dst = _polyB, len = pts.length;
+  for (let i = 0; i < len; i++) {
+    const pt = pts[i];
+    src[i].set(pt.x, pt.y, pt.z, 1).applyMatrix4(_vp);
   }
-  if (!inFront) return false; // whole opening is behind the camera
-  if (behind) return true;    // straddles the near plane: stay conservative
-  return maxX > -1.04 && minX < 1.04 && maxY > -1.04 && minY < 1.04;
+  for (let p = 0; p < 6; p++) {
+    const fn = _clipPlanes[p];
+    let n = 0;
+    for (let i = 0; i < len; i++) {
+      const a = src[i], b = src[(i + 1) % len];
+      const da = fn(a), db = fn(b);
+      if (da >= 0) dst[n++].copy(a);
+      if ((da >= 0) !== (db >= 0)) dst[n++].lerpVectors(a, b, da / (da - db));
+    }
+    if (!n) return false;
+    const tmp = src; src = dst; dst = tmp; len = n;
+  }
+  return true;
 }
 function outsideVisible() {
   const p = cam.position; // Three.js coords: x right, y up (Blender z), z = -Blender y
   if (p.x <= -3.55 || p.x >= 3.55 || p.y <= 0 || p.y >= 4.45 || p.z <= -3.15 || p.z >= 5.55) return true;
+  _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   return rectInView(WINDOW_PTS) || rectInView(BACK_PTS);
 }
 
+const _hidPre = [], _hidOut = [];
 function prepass() {
   syncTwins();
-  const hid = [];
-  for (const o of skipPrepass) if (o.visible) { o.visible = false; hid.push(o); }
+  _hidPre.length = 0;
+  for (const o of skipPrepass) if (o.visible) { o.visible = false; _hidPre.push(o); }
   for (const [mesh, , depth] of twins) mesh.material = depth;
   renderer.render(scene, cam); // clears, then lays down occluder depth
   for (const [mesh, main] of twins) mesh.material = main;
-  for (const o of hid) o.visible = true;
+  for (const o of _hidPre) o.visible = true;
   renderer.autoClear = false;
 }
 
@@ -584,20 +595,20 @@ export function paint() {
   if (shared.night.value > 0) {
     _midRay.set(0, 0, 1, 1).applyMatrix4(ink.unproject.value);
     ink.camFwd.value.set(_midRay.x / _midRay.w, _midRay.y / _midRay.w, _midRay.z / _midRay.w).sub(cam.position).normalize();
-    const np = shared.NP.value, nl = ink.NL.value, nl2 = ink.NL2.value;
-    for (let i = 0; i < np.length; i++) {
-      nl[i].subVectors(np[i], cam.position);
+    const nl = ink.NL.value, nl2 = ink.NL2.value;
+    for (let i = 0; i < NIGHT_POS.length; i++) {
+      nl[i].subVectors(NIGHT_POS[i], cam.position);
       nl2[i] = nl[i].lengthSq();
     }
   }
   renderer.setRenderTarget(targets);
   prepass();
-  const hidOut = [];
+  _hidOut.length = 0;
   if (!outsideVisible()) {
-    for (const o of outsideMeshes) if (o.visible) { o.visible = false; hidOut.push(o); }
+    for (const o of outsideMeshes) if (o.visible) { o.visible = false; _hidOut.push(o); }
   }
   renderer.render(scene, cam);
-  for (const o of hidOut) o.visible = true;
+  for (const o of _hidOut) o.visible = true;
   renderer.autoClear = true;
   if (inked) {
     renderer.setRenderTarget(inked);
