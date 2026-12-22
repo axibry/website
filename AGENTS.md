@@ -19,6 +19,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `rig()` for what the cats move, `build()` for baking |
 | `scene/lamplight.py` | Bakes the night lamps' light, and the shadows they cast, into the vertices |
+| `scene/walls.py` | Evens out the light baked into the plaster walls, then drops the points it doesn't need |
 | `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, single-sided backfaces, camera clearance, click boxes and lamp bounds |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
@@ -68,7 +69,7 @@ node tools/check.mjs --lofi                              # only the plain pages 
 - `--no-ao` overwrites the same `cabin.glb`. Do a full build and run `node tools/compress.mjs` before committing.
 - Compression is a separate Node step because the PyPI `bpy` wheel omits native Draco/Meshopt `.so` bridges. `compress.mjs` uses 12-bit vertex color quantization so `pid` ink seams stay crisp and out-of-`[0,1]` metre UVs survive without `KHR_texture_transform`.
 - A full build + compress is repeatable: the same source gives a byte-identical `.glb`.
-- The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up.
+- The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up. The plaster alone gets 512, because its walls are broad and plain enough to show the noise (`scene/walls.py`).
 - Build output is noisy. Pipe it through `grep -E 'OBJS|Error'`; success ends with an `OBJS … TRIS … SEC` line.
 - Commit the compressed `cabin.glb` with the source that made it: the deploy doesn't run Blender. `cabin.blend` is ignored output, for looking at; edits made in it are lost at the next build.
 - Every committed version of a binary stays in the history for good: about 2.6 MB for `cabin.glb`. Commit it when a change is finished, not at every draft.
@@ -126,6 +127,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
 - **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
 - **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too. To add detail without moving anything after it, build it inside `with aside():` (`geo.py`), which puts `R` back as it was. Passing `pid=` is not enough: `lathe` draws from `R` anyway.
+- **Plaster walls are baked fine and drawn thin.** Baked light is kept at a wall's points and runs straight between them, and the four flat tones turn every unevenness into a hard edge. So a wall is one `sheet` or `emit`, flat, with a point about every 10 cm that neighbouring squares share: squares made one by one each get their own shade, and their shadows come out jagged. After the bake `walls.py` averages the light over 8 cm and keeps about a quarter of the triangles. `OFF` there sets how closely the thinned wall must follow the baked one. A `--no-ao` draft keeps them all.
 - **New material:** add the name to `materials.js`. Pattern 4 also needs a texture of the same name in `makeTextures()`. A missing name shows as magenta, with a console warning.
 - `build.py` is dense and runs top to bottom. Find things by the `# ----` headings.
 
