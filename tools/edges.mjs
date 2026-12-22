@@ -30,11 +30,12 @@ function side(ink, paper, down) { // down: the edge runs down the left of the pa
 const rule = ink => svg(LONG, 6, `<path d="${stroke([0, 3], [LONG, 3], { ...PEN, wander: [[0.5, 2, 0.6], [0.35, 5, 0.2]], width: 2.9 })}" fill="${ink}"/>`);
 
 // ---- a box: paper, its shadow, and four strokes that cross a little at the corners. 96 px square, cut 12 px in from each side
+// The shadow stops where the paper starts: under it, it would show through as a hairline wherever two of the nine pieces meet
 const BOX = 96, A = 7, B = 85;
 function frame({ ink, paper, shadow, pen = 2.1, opacity = 1, drop = 4, quote }) {
   const run = (a, b, p, w = pen) => stroke(a, b, { wander: [[0.55, 1, p], [0.3, 2, p * 2.3]], width: w, swell: [[0.4, 1, p + 0.3], [0.2, 3, p]], steps: 9, taper: 7 });
   const lines = [run([A - 3, A], [B + 1, A], 0.1), run([B, A - 2], [B, B + 3], 0.45), run([B + 2, B], [A - 1, B], 0.7), quote ? "" : run([A, B + 1.5], [A, A - 1], 0.9)].join("");
-  return svg(BOX, BOX, `${shadow ? `<path d="M${A + drop} ${A + drop}H${B + drop}V${B + drop}H${A + drop}z" fill="${shadow}"/>` : ""}<path d="M${A} ${A}H${B}V${B}H${A}z" fill="${paper}"/><path d="${lines}" fill="${ink}"${opacity < 1 ? ` fill-opacity="${opacity}"` : ""}/>${quote ? `<path d="${run([A + 1, B + 2], [A + 1, A - 2], 0.9, 5.4)}" fill="${quote}"/>` : ""}`);
+  return svg(BOX, BOX, `${shadow ? `<path d="M${A + drop} ${B - 1}H${B - 1}V${A + drop}H${B + drop}V${B + drop}H${A + drop}z" fill="${shadow}"/>` : ""}<path d="M${A} ${A}H${B}V${B}H${A}z" fill="${paper}"/><path d="${lines}" fill="${ink}"${opacity < 1 ? ` fill-opacity="${opacity}"` : ""}/>${quote ? `<path d="${run([A + 1, B + 2], [A + 1, A - 2], 0.9, 5.4)}" fill="${quote}"/>` : ""}`);
 }
 const day = { ink: "#21102b", paper: "#fdebd2", soft: "#f5dfba", shadow: "#13071a", quote: "#d8344a" }, night = { ink: "#7e5499", paper: "#23122f", soft: "#2f1940", shadow: "#08020c", quote: "#ffb938" };
 const vars = c => `--edge:${side(c.ink, c.paper, true)};--edge-top:${side(c.ink, c.paper, false)};--edge-rule:${rule(c.ink)};--box:${frame({ ink: c.ink, paper: c.soft, shadow: c.shadow })};--box-quote:${frame({ ink: c.ink, paper: c.soft, shadow: c.shadow, quote: c.quote })};--box-code:${frame({ ink: c.ink, paper: "#21102b", shadow: c.shadow })}`;
