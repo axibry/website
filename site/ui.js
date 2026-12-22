@@ -20,12 +20,13 @@ export function makeUI({go,hover}){
   document.addEventListener("click",e=>{ const a=e.target.closest?.('a[href="#"]'); if(a&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); open("home"); } });
   for(const k in links){ const a=links[k]; a.addEventListener("click",e=>{ if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){ e.preventDefault(); open(k); } }); a.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse") hover(k); }); a.addEventListener("pointerleave",()=>hover(null)); a.addEventListener("focus",()=>{ if(a.matches(":focus-visible")) hover(k); }); a.addEventListener("blur",()=>hover(null)); }
   let hudH = 0;
+  const RIM = 10; // px of the panel's border that lie outside its ink line, over the room (edges.css): the camera doesn't count them
   const pSize = { w: 0, h: 0 }, labelWs = Object.create(null);
   function measure() {
     hudH = hud.offsetHeight;
     const pw = panel.offsetWidth, side = pw < innerWidth;
-    pSize.w = side ? pw : 0;
-    pSize.h = side ? 0 : panel.offsetHeight;
+    pSize.w = side ? pw - RIM : 0;
+    pSize.h = side ? 0 : panel.offsetHeight - RIM;
     for (const k in labelWs) delete labelWs[k];
   }
   measure();
