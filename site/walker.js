@@ -3,7 +3,7 @@
 // Shapes are in the beast's own metres: x forward, y up, z to its right, which is the side the window sees.
 import * as THREE from "three";
 import { P } from "./common.js";
-import { mat } from "./stage.js";
+import { mat, shared } from "./stage.js";
 
 // ---- when it comes
 const EVERY = 95;    // seconds from one visit to the next
@@ -121,7 +121,7 @@ for (const [x, r, z] of [[-0.62, 0.2, 0.02], [-0.36, 0.24, -0.06], [-0.1, 0.26, 
 for (const [x, z, h, r] of [[0.28, 0.1, 0.34, 0.15], [0.44, 0.16, 0.2, 0.1], [0.12, 0.13, 0.17, 0.085], [-0.3, 0.08, 0.26, 0.12], [-0.44, 0.13, 0.15, 0.075], [0.5, -0.05, 0.28, 0.11]]) {
   const [, y, hh] = at(TRUNK, x), b = y + hh * 0.98, id = rnd(0, 1);
   stems.tube([V(x, b, z), V(x + 0.02, b + h * 0.5, z), V(x, b + h, z)], t => r * (0.3 - 0.12 * t), id, { n: 7, steps: 3 });
-caps.lathe(x, z, [[0.001, b + h - r * 0.22], [r * 0.9, b + h - r * 0.3], [r, b + h - r * 0.18], [r * 0.8, b + h + r * 0.2], [r * 0.42, b + h + r * 0.42], [0.001, b + h + r * 0.5]], id, { n: 16 });
+  caps.lathe(x, z, [[0.001, b + h - r * 0.22], [r * 0.9, b + h - r * 0.3], [r, b + h - r * 0.18], [r * 0.8, b + h + r * 0.2], [r * 0.42, b + h + r * 0.42], [0.001, b + h + r * 0.5]], id, { n: 16 });
 }
 for (const [x, z, l] of [[-0.12, 0.08, 0.4], [0.58, 0.08, 0.34], [-0.62, 0.02, 0.36]]) { const [, y, h] = at(TRUNK, x); for (let k = 0; k < 7; k++) { const a = k * 0.9 + x * 5, d = V(Math.cos(a), 0, Math.sin(a)); fern.lock(V(x, y + h * 0.95, z), d.clone().multiplyScalar(0.62).add(V(0, 0.8)).normalize(), d.clone().multiplyScalar(-0.8).add(V(0, 0.6)).normalize(), l * rnd(0.8, 1.15), 0.085, rnd(0, 1)); } }
 
@@ -132,7 +132,7 @@ const mane = new Shape().loft(NAPE, COAT, { n: 20, lump: 0.05 });
 for (const s of [-1, 1]) for (const [angle, len, from, to] of [[0.7, 0.3, 0.62, 1.36], [1.5, 0.42, 0.56, 1.34], [2.3, 0.5, 0.6, 1.3]])
   for (let x = from; x < to; x += 0.115 * rnd(0.85, 1.2)) { const [, y, h, w] = at(NAPE, x), a = angle + rnd(-0.1, 0.1), out = V(0, Math.cos(a) * w, s * Math.sin(a) * h).normalize(); mane.lock(V(x + Math.max(0, -Math.cos(a)) * 0.2, y + Math.cos(a) * h * 0.92, s * Math.sin(a) * w * 0.96), V(rnd(-0.3, -0.1), -1, s * 0.1).normalize(), out, len * rnd(0.8, 1.2), 0.16 * rnd(0.85, 1.2), COAT, rnd(-0.03, 0.03)); }
 const HEAD = [[1.3, 2.52, 0.03, 0.03], [1.33, 2.53, 0.12, 0.1], [1.43, 2.53, 0.165, 0.135], [1.55, 2.46, 0.17, 0.14], [1.68, 2.35, 0.135, 0.108], [1.82, 2.21, 0.1, 0.078], [1.95, 2.08, 0.088, 0.072], [2.03, 1.99, 0.075, 0.062], [2.06, 1.95, 0.02, 0.02]];
-const face = new Shape().loft(HEAD, 0.52, { n: 18 }), marks = new Shape(), horn = new Shape(), eyes = new Shape(), dark = new Shape();
+const face = new Shape().loft(HEAD, 0.52, { n: 18 }), marks = new Shape(), horn = new Shape(), eyes = new Shape(), dark = new Shape(), tufts = new Shape();
 { // dark marks on the pale face: a blade down the forehead, a patch round each eye that runs down the cheek, and the muzzle
   const top = (i, up, w) => { const a = HEAD[i - 1], b = HEAD[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), [x, y, h] = HEAD[i]; return [x - ((b[1] - a[1]) / l) * (h - 0.014 + up), y + ((b[0] - a[0]) / l) * (h - 0.014 + up), 0.024, w]; };
   marks.loft([top(2, 0, 0.001), top(2, 0.004, 0.03), top(3, 0.005, 0.05), top(4, 0.004, 0.026), top(5, 0.002, 0.004)], 0.6, { n: 10 });
@@ -142,18 +142,17 @@ const face = new Shape().loft(HEAD, 0.52, { n: 18 }), marks = new Shape(), horn 
 for (const s of [-1, 1]) {
   face.ball(V(1.56, 2.555, s * 0.105), 0.062, 0.52, { s: [1.25, 0.75, 0.9] }); // the brow
   eyes.ball(V(1.6, 2.462, s * 0.142), 0.036, 0.91, { s: [1.1, 1, 0.75], n: 14 });
-  
   dark.ball(V(2.015, 2.035, s * 0.06), 0.022, 0.91, { s: [1.3, 0.8, 0.8], n: 8 }); // nostril
-  mane.lock(V(1.4, 2.52, s * 0.13), V(-0.35, -0.55, s * 0.75).normalize(), V(-0.2, 0.7, s * 0.4).normalize(), 0.3, 0.13, 0.44, 0.02); // ear
+  tufts.lock(V(1.4, 2.52, s * 0.13), V(-0.35, -0.55, s * 0.75).normalize(), V(-0.2, 0.7, s * 0.4).normalize(), 0.3, 0.13, 0.44, 0.02); // ear
   const c = [V(1.42, 2.62, s * 0.09), V(1.36, 2.72, s * 0.24), V(1.2, 2.86, s * 0.42), V(1.06, 3.08, s * 0.5), V(1.08, 3.32, s * 0.46), V(1.24, 3.5, s * 0.38)];
   horn.tube(c, t => 0.068 * (1 - 0.86 * t ** 1.3) * (1 + 0.1 * Math.cos(t * 62)), 0.7 + s * 0.05, { n: 10, steps: 9 });
 }
-for (let k = 0; k < 3; k++) mane.lock(V(1.7 + k * 0.07, 2.2 - k * 0.075, 0), V(-0.3, -1, 0).normalize(), V(0, 0, 1), 0.3 - k * 0.05, 0.13, 0.44 + k * 0.01); // beard
+for (let k = 0; k < 3; k++) tufts.lock(V(1.7 + k * 0.07, 2.2 - k * 0.075, 0), V(-0.3, -1, 0).normalize(), V(0, 0, 1), 0.3 - k * 0.05, 0.13, 0.44 + k * 0.01); // beard
 // a collar, and the lamp somebody hung on it
 const strap = new Shape(), brass = new Shape(), flame = new Shape();
 strap.loft([[0.9, 2.14, 0.36, 0.28], [0.93, 2.16, 0.405, 0.33], [1.02, 2.225, 0.39, 0.315], [1.06, 2.255, 0.34, 0.265]], 0.15, { n: 24 });
 brass.loft([[0.915, 2.15, 0.39, 0.315], [0.92, 2.153, 0.422, 0.345], [0.945, 2.17, 0.418, 0.342], [0.95, 2.175, 0.38, 0.31]], 0.2, { n: 24 }).loft([[1.005, 2.213, 0.38, 0.305], [1.01, 2.216, 0.41, 0.335], [1.035, 2.235, 0.404, 0.33], [1.04, 2.24, 0.36, 0.29]], 0.24, { n: 24 });
-const bells = new Shape(); for (const s of [-1, 1]) for (const a of [1.2, 1.75, 2.3, 2.8]) bells.ball(V(0.985 + Math.sin(0.62) * Math.cos(a) * -0.42 * 0, 2.19, 0).add(V(-0.56 * Math.cos(a) * 0.41, 0.83 * Math.cos(a) * 0.41 - 0.045, s * Math.sin(a) * 0.36)), 0.036, 0.31 + a * 0.1, { n: 10 });
+const bells = new Shape(); for (const s of [-1, 1]) for (const a of [1.2, 1.75, 2.3, 2.8]) bells.ball(V(0.985, 2.19, 0).add(V(-0.56 * Math.cos(a) * 0.41, 0.83 * Math.cos(a) * 0.41 - 0.045, s * Math.sin(a) * 0.36)), 0.036, 0.31 + a * 0.1, { n: 10 });
 const HOOK = V(1.215, 1.845), lantern = new Shape();
 lantern.tube([V(0, 0.02), V(0, -0.12)], () => 0.014, 0.2, { n: 6, steps: 1 }).lathe(0, 0, [[0.03, -0.17], [0.09, -0.165], [0.06, -0.13], [0.015, -0.1]], 0.25).lathe(0, 0, [[0.001, -0.43], [0.02, -0.42], [0.065, -0.38], [0.085, -0.35], [0.03, -0.34]], 0.28);
 for (let k = 0; k < 4; k++) { const c = Math.cos(k * 1.571 + 0.6), e = Math.sin(k * 1.571 + 0.6); lantern.tube([V(c * 0.06, -0.16, e * 0.06), V(c * 0.1, -0.255, e * 0.1), V(c * 0.06, -0.35, e * 0.06)], () => 0.009, 0.31, { n: 5, steps: 3 }); }
@@ -161,7 +160,8 @@ flame.lathe(0, 0, [[0.055, -0.345], [0.088, -0.29], [0.088, -0.22], [0.055, -0.1
 const lamp = group(lantern.mesh("o_brass"), flame.mesh("o_lamp"));
 
 const pin = (g, p) => { g.children.forEach(m => m.position.sub(p)); g.position.copy(p); return g; }; // turn about p
-const neck = pin(group(mane.mesh("o_coat", { two: true }), face.mesh("o_face"), marks.mesh("o_mark"), horn.mesh("o_horn"), eyes.mesh("o_eye", { lw: 0 }), dark.mesh("o_hoof"), strap.mesh("o_strap"), brass.mesh("o_brass"), bells.mesh("o_brass")), NECK);
+const head = pin(group(face.mesh("o_face"), marks.mesh("o_mark"), horn.mesh("o_horn"), eyes.mesh("o_eye", { lw: 0 }), dark.mesh("o_hoof"), tufts.mesh("o_coat", { two: true })), POLL);
+const neck = pin(group(mane.mesh("o_coat", { two: true }), head, strap.mesh("o_strap"), brass.mesh("o_brass"), bells.mesh("o_brass")), NECK);
 lamp.position.copy(HOOK).sub(NECK); neck.add(lamp);
 // ---- tail
 const ROOT = V(-0.92, 1.88), tuft = new Shape().tube([ROOT, V(-1.08, 1.8), V(-1.17, 1.55), V(-1.16, 1.3)], t => 0.045 - 0.018 * t, COAT, { n: 8 });
@@ -172,7 +172,7 @@ const body = group(coat.mesh("o_coat", { two: true }), moss.mesh("o_moss"), stem
 // ---- legs: two long bones each, solved from where the foot stands. Fore legs bend forwards at the knee, hind legs back at the hock
 const LEGS = [[-0.62, 1, 0, -1], [0.56, 1, 0.25, 1], [-0.62, -1, 0.5, -1], [0.56, -1, 0.75, 1]].map(([x, s, phase, bend]) => { // hip x, side, when it steps, which way it bends
   const upper = 0.80, lower = 0.92, a = new Shape(), b = new Shape(), h = new Shape(), id = 0.35 + 0.1 * phase;
-  a.tube([V(0, 0.2), V(0, -0.1), V(0, -upper * 0.6), V(0, -upper)], t => 0.15 - 0.095 * Math.min(1, t * 1.25), id, { n: 10, steps: 4 }).ball(V(0, -upper), 0.075, id, { n: 12, s: [1, 1.15, 0.9] });
+  a.tube([V(0, 0.2), V(0, -0.1), V(0, -upper * 0.6), V(0, -upper)], t => (0.15 - 0.095 * Math.min(1, t * 1.25)) * Math.min(1, 0.45 + t * 2.4), id, { n: 10, steps: 4 }).ball(V(0, -upper), 0.075, id, { n: 12, s: [1, 1.15, 0.9] });
   b.tube([V(0, 0), V(0, -lower * 0.45), V(0, -lower * 0.92)], t => 0.05 - 0.014 * Math.sin(Math.min(1, t * 1.2) * 2.6), id, { n: 9, steps: 4 });
   for (let k = 0; k < 5; k++) { const c = (k / 5) * 6.283; b.lock(V(Math.cos(c) * 0.03, -lower * 0.78, Math.sin(c) * 0.03), V(Math.cos(c) * 0.3, -1, Math.sin(c) * 0.3).normalize(), V(Math.cos(c), 0.2, Math.sin(c)).normalize(), 0.17, 0.075, id); }
   h.loft([[0.012, -lower + 0.09, 0.045, 0.045], [0.02, -lower + 0.05, 0.062, 0.058], [0.035, -lower - 0.035, 0.088, 0.075], [0.035, -lower - 0.04, 0.005, 0.005]], 0.52, { n: 12 });
@@ -205,9 +205,11 @@ function gone(t) {
   return [HALT + (SPEED * EASE) / 2 + (t - T4) * SPEED, 0];
 }
 const _hip = V(0, 0), _foot = V(0, 0), _d = V(0, 0), _f = V(0, 0), _q = new THREE.Quaternion(), DOWNWARD = V(0, -1), _m = new THREE.Matrix4();
+const _lamp = V(0, 0);
 export function walk(time) {
   const t = ((time - FIRST) % EVERY + EVERY) % EVERY, [s, still] = gone(t);
   walker.visible = time >= FIRST && s < LENGTH && ground[0].length > 0;
+  shared.carried.value.w = walker.visible ? 1 : 0;
   if (!walker.visible) return;
   const u = s / LENGTH, p = curve.getPointAt(u), d = curve.getTangentAt(u), beat = ((s - HALT) / STRIDE) * Math.PI * 2, go = 1 - still;
   walker.position.copy(p).setY(0); walker.rotation.y = Math.atan2(-d.z, d.x);
@@ -216,7 +218,8 @@ export function walk(time) {
   body.rotation.set(0.025 * Math.sin(beat) * go, 0, Math.atan2(front - rear, 2 * L) + 0.014 * Math.sin(beat * 2 + 1.4) * go);
   // as it stands it turns its head to the window; the head nods with each step
   const look = THREE.MathUtils.smoothstep(t, T1 + 0.5, T2 + 1.2) - THREE.MathUtils.smoothstep(t, T3 - 1, T3 + 0.8);
-  neck.rotation.set(0.1 * look, -1.36 * look + 0.05 * Math.sin(beat) * go, 0.05 * Math.sin(beat * 2) * go - 0.05 - 0.4 * look + 0.015 * Math.sin(t * 1.5) * still, "YZX");
+  neck.rotation.set(0.1 * look, -0.92 * look + 0.05 * Math.sin(beat) * go, 0.05 * Math.sin(beat * 2) * go - 0.05 - 0.1 * look + 0.015 * Math.sin(t * 1.5) * still, "YZX");
+  head.rotation.set(0.07 * look * Math.sin(t * 0.9), -0.82 * look, -0.42 * look, "YZX");
   tail.rotation.set(0.22 * Math.sin(t * 1.7), 0, 0.08 * Math.sin(t * 1.1));
   lamp.rotation.set(-neck.rotation.x + 0.1 * Math.sin(beat + 0.8) * go, 0, -neck.rotation.z - body.rotation.z + 0.12 * Math.sin(beat * 2 - 0.9) * go + 0.03 * Math.sin(t * 2.2));
   body.updateMatrix();
@@ -231,4 +234,5 @@ export function walk(time) {
     l.top.position.copy(_hip); l.top.quaternion.copy(_q.setFromUnitVectors(DOWNWARD, _f));
     l.shin.position.copy(_hip).addScaledVector(_f, a); _d.subVectors(_foot, l.shin.position).normalize(); l.shin.quaternion.copy(_q.setFromUnitVectors(DOWNWARD, _d));
   }
+  walker.updateMatrixWorld(true); lamp.getWorldPosition(_lamp); shared.carried.value.set(_lamp.x, _lamp.y - 0.28 * SIZE, _lamp.z, 1);
 }

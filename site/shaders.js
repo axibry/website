@@ -74,7 +74,7 @@ export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam,sheen,near; // near: how much of the forest's haze it takes
+uniform float night,gleam,sheen,near; uniform vec4 carried; // near: how much of the forest's haze it takes. carried: the walker's lantern
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -190,8 +190,9 @@ void main(){
 #elif OUTSIDE==1
  float b=fbm(p*1.1+3.);
  if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
- if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5; vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
+ if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5+(1.-near); vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
   vec3 G=${GATE}-vP; float g2=dot(G,G); float g=clamp(dot(N,G)*inversesqrt(g2)*.6+.4,0.,1.)/(1.+g2*(1./14.))+(b-.5)*.1; if(g>.12) nl=mix(nl,c*vec3(1.,.74,.42),g>.3?.8:.4); // the gate lights the path
+  if(carried.w>0.){ vec3 K=carried.xyz-vP; float k2=dot(K,K), k=clamp(dot(N,K)*inversesqrt(k2)*.65+.35,0.,1.)/(1.+k2*1.5)+(b-.5)*.1; if(k>.13) nl=mix(nl,c*vec3(1.1,.78,.42)+vec3(.05,.02,0.),k>.36?.92:.5); } // and the lantern what it passes
   if(gleam>0.) nl=c*(m>.6?1.12:.86)+.05; // mushrooms make their own light
   lit=night<1.?mix(lit,nl,night):nl; }
 #else

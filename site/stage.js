@@ -113,6 +113,7 @@ export const shared = {
   sunDir: { value: sunDir },
   baked: { value: 0 }, // 1 when the model holds the night lamps' light
   night: { value: 0 }, // 0 is day, 1 is night
+  carried: { value: new THREE.Vector4() }, // the walker's lantern: where it is, and 1 while it is out there
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
   // the box of the station being pointed at, and how strongly it glows
