@@ -25,7 +25,7 @@ Reference for how the 3D cabin stays smooth on weak integrated GPUs (profiled an
 
 Everything expensive runs behind the opaque `#load` medallion so the first revealed frame and first station click never hitch:
 
-- **Shader compilation (`warmup()` in `site/stage.js`):** Precompiles every unique `MATS` variant, `#define RIG` cat variants, depth-prepass twins, `sky`, `steam`, `inkPass`, and `copyPass` while `cabin.glb` downloads — concurrently when `KHR_parallel_shader_compile` is present, or finalizing one program per frame via `getUniforms()` when absent.
+- **Shader compilation (`warmup()` in `site/stage.js`):** Precompiles every unique `MATS` variant, `#define RIG` cat variants, depth-prepass twins, `sky`, `inkPass` (with the smoke in it), and `copyPass` while `cabin.glb` downloads — concurrently when `KHR_parallel_shader_compile` is present, or finalizing one program per frame via `getUniforms()` when absent.
 - **Procedural bakes & texture uploads:** `bakeCracks()` slices the 2048×2048 Voronoi crack bake into 8 scissor strips and bakes the plaster's four low-frequency `fbm` fields into a 512×512 `RGBA16F` LUT (`plasterFbmFrag`). Procedural canvas textures upload in slices of 4 (`renderer.initTexture`).
 - **VAO & pipeline priming:** Behind `#load`, one full frame draws with `frustumCulled = false` on every mesh followed by `syncGpu()` (`gl.finish()`), so off-screen meshes never trigger first-use VAO/buffer/PSO stalls during the first camera pan.
 - **Startup GPU probe (`PROBE_SLOW = 18 ms`):** Unless `?ss=` is set, `main.js` times 2 hot frames via `measureFrame()` (`TIME_ELAPSED_EXT` with `gl.finish()` fallback) behind `#load` and steps `supersample` down (`2 → 1.5 → 1`) before reveal instead of waiting for 34 slow live frames.
