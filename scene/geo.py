@@ -163,7 +163,8 @@ def sheet(mat,fn,nu,nv,uv=None,smooth=True,**k):
         for i in range(nu):
             a=j*(nu+1)+i; fs.append((a,a+1,a+nu+2,a+nu+1)); us.append([uv(i/nu,j/nv),uv((i+1)/nu,j/nv),uv((i+1)/nu,(j+1)/nv),uv(i/nu,(j+1)/nv)])
     emit(mat,vs,fs,us,smooth,**k)
-def build(skip_ao=(),samples=24,ao=True):
+def build(skip_ao=(),samples=24,ao=True,fine=None):
+    """fine: the material that gets 512 samples instead (walls.py)"""
     S=bpy.context.scene; objs=[]
     for name,b in B.items():
         me=bpy.data.meshes.new(name); me.from_pydata(b.v,[],b.f); me.polygons.foreach_set('use_smooth',b.sm)
@@ -178,6 +179,7 @@ def build(skip_ao=(),samples=24,ao=True):
         S.world=S.world or bpy.data.worlds.new('w'); S.world.light_settings.distance=.7
         for o in objs:
             if o.name in skip_ao: continue
+            S.cycles.samples=512 if o.name==fine else samples
             me=o.data; me.materials[0].use_nodes=True; t=me.color_attributes.new('ao','FLOAT_COLOR','CORNER'); me.color_attributes.active_color=t
             bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
             bpy.ops.object.bake(type='AO')

@@ -3,7 +3,7 @@ import sys, os, time, json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from geo import *
 from props import *
-import lamplight
+import lamplight, walls
 HERE=os.path.dirname(os.path.abspath(__file__)); t0=time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 W,Y0,Y1,H,RIDGE=3.6,-5.6,3.2,2.7,4.5          # half width, front, back wall, wall height, ridge
@@ -28,19 +28,22 @@ def gable(a):                                  # distance from window centre to 
         if t>0 and -1e-6<=s<=1+1e-6: best=min(best,t)
     return best
 O=[(-W,0),(W,0),(W,H),(0,RIDGE),(-W,H)]
-angs=sorted([i*tau/120 for i in range(120)]+[math.atan2(z-WC[1],x-WC[0])%tau for x,z in O])
+angs=sorted([i*tau/240 for i in range(240)]+[math.atan2(z-WC[1],x-WC[0])%tau for x,z in O])
 def back(u,v):
     a=angs[round((1-u)*len(angs))%len(angs)]; r=WR+(gable(a)-WR)*v; p=(WC[0]+cos(a)*r,Y1,WC[1]+sin(a)*r); return (p[0],Y1-bump(p)*min(1,v*4),p[2])
-sheet('plaster',back,len(angs),12,pid=.11,tint=.5)
+sheet('plaster',back,len(angs),30,pid=.11,tint=.5)        # a fine grid to bake the light on: walls.py thins it afterwards
 band('stone',WR,WR+.02,.5,(WC[0],Y1+.25,WC[1]),(H90,0,0),pid=.13)
 for s in(-1,1):                                # side walls; the left one opens into the bed nook
     NY,NZ=(-1.55,1.15),(.0,1.56)
-    ys=sorted(set([Y0+(Y1-Y0)*i/36 for i in range(37)]+(list(NY) if s<0 else []))); zs=sorted(set([H*i/14 for i in range(15)]+([NZ[1]] if s<0 else [])))
-    for j in range(len(zs)-1):
+    ys=sorted(set([Y0+(Y1-Y0)*i/90 for i in range(91)]+(list(NY) if s<0 else []))); zs=sorted(set([H*i/28 for i in range(29)]+([NZ[1]] if s<0 else []))); at_={}; vs=[]; fs=[]; us=[]
+    for j in range(len(zs)-1):                 # neighbouring squares share their corners, so that the light and the baked shade run on from one to the next
         for i in range(len(ys)-1):
             if s<0 and ys[i]>=NY[0]-1e-6 and ys[i+1]<=NY[1]+1e-6 and zs[j+1]<=NZ[1]+1e-6: continue
             q=[(ys[i],zs[j]),(ys[i+1],zs[j]),(ys[i+1],zs[j+1]),(ys[i],zs[j+1])]; q=q if s<0 else q[::-1]
-            emit('plaster',[(s*(W-bump((s*W,a,b))*(0 if (s<0 and NY[0]-.1<a<NY[1]+.1 and b<NZ[1]+.18) else 1)),a,b) for a,b in q],[(0,1,2,3)],[q],True,pid=.12+s*.01,tint=.5)
+            for a,b in q:
+                if (a,b) not in at_: at_[a,b]=len(vs); vs.append((s*(W-bump((s*W,a,b))*(0 if (s<0 and NY[0]-.1<a<NY[1]+.1 and b<NZ[1]+.18) else 1)),a,b))
+            fs.append(tuple(at_[p] for p in q)); us.append(q)
+    emit('plaster',vs,fs,us,True,pid=.12+s*.01,tint=.5)
     # wainscot of fitted stones
     x=Y0
     while x<Y1-.05:
@@ -153,8 +156,8 @@ def fill(wall,a,b,z,d=.15):
 R.seed(31)
 NX=-W-1.35; NH=NZ[1]; ym=(NY[0]+NY[1])/2; ly=NY[1]-NY[0]
 # inner shell: back wall, left wall, and right wall with a recessed arched bedside niche
-sheet('plaster',lambda u,v:(NX,NY[0]+ly*u,NH*v),12,8,uv=lambda u,v:(u*ly,v*NH),pid=.31,tint=.35)
-sheet('plaster',lambda u,v:(-W+(NX+W)*u,NY[0],NH*v),8,8,uv=lambda u,v:(u*1.35,v*NH),pid=.32,tint=.35)
+sheet('plaster',lambda u,v:(NX,NY[0]+ly*u,NH*v),30,18,uv=lambda u,v:(u*ly,v*NH),pid=.31,tint=.35)
+sheet('plaster',lambda u,v:(-W+(NX+W)*u,NY[0],NH*v),16,18,uv=lambda u,v:(u*1.35,v*NH),pid=.32,tint=.35)
 NCX,NR,NZ0,NZ1,ND=-4.24,.25,.85,1.14,.26       # arched cubby on right inner wall (y=NY[1])
 sheet('plaster',lambda u,v:(NX+(-W-NX)*u,NY[1],NZ0*v),8,4,uv=lambda u,v:(u*1.35,v*NZ0),pid=.33,tint=.35)
 sheet('plaster',lambda u,v:(NX+(NCX-NR-NX)*u,NY[1],NZ0+(NH-NZ0)*v),4,5,uv=lambda u,v:(u*(NCX-NR-NX),NZ0+v*(NH-NZ0)),pid=.33,tint=.35)
@@ -812,8 +815,8 @@ with at((-1.16,2.56,0)):
 R.seed(7)
 outside(WC)
 out=[k for k in B if k.startswith('o_')]+[k for k in B if k.startswith('glow')]+['fire','screen','dial']
-objs=build(skip_ao=out,ao='--no-ao' not in sys.argv)
-if '--no-ao' not in sys.argv: lamplight.bake(objs)
+objs=build(skip_ao=out,ao='--no-ao' not in sys.argv,fine=walls.EVEN)
+if '--no-ao' not in sys.argv: lamplight.bake(objs); walls.tidy(objs)
 bpy.context.scene['rig']=json.dumps(RIGS)     # the glb's scene extras: site/cats.js reads them
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/cabin.blend')
 bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_attributes=True,export_yup=True,export_animations=False,export_extras=True)
