@@ -5,14 +5,14 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
-import { sky, steam, animate, hangMoon } from "./extras.js";
+import { sky, animate, hangMoon } from "./extras.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
 import { makeCats, RIG } from "./cats.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
-const IDLE = 1000 / 30;   // ms between frames when steam, fire, orrery or night stars move
+const IDLE = 1000 / 30;   // ms between frames when smoke, fire, orrery or night stars move
 const SCREEN_MS = 120;    // ms between desk terminal redraws
 const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a live rAF gap longer than this many ms is slow
@@ -238,7 +238,7 @@ async function start() {
   room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
   cats = makeCats(room);
 
-  const castNothing = [sky, steam]; // nor does the forest outside
+  const castNothing = [sky]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
   setProgress(0.84);

@@ -180,7 +180,7 @@ void main(){
 #endif
  vec3 lit=c;
 #if KIND==6 || KIND==10
- lit=c*mix(vec3(1.),OUTSIDE>0?vec3(.98,.74,.46):vec3(.62,.58,.8),night*max(float(OUTSIDE),-gleam));
+ lit=c*mix(vec3(1.),vec3(.98,.74,.46),night*float(OUTSIDE));
 #if KIND==6
  if(base.r>.9&&base.g>.7&&base.b<.5) lit*=1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.);
 #endif
@@ -256,6 +256,37 @@ void main(){ vec2 u=vUv,d=lw/res,q=u*res/lw; // the pen wanders a little
  vec2 wob=(vec2(vn(q/9.),vn(q/9.+50.))-.5)*lw*.9/res; vec2 v=u+wob;
  vec3 c=texture(tC,u).rgb; float hot,out_; float e=edge(v,d,hot,out_); vec3 ink=mix(vec3(.13,.055,.17),vec3(.12,.2,.4),out_); ink=mix(ink,mix(vec3(.06,.02,.11),vec3(.03,.05,.16),out_),night); ink=mix(ink,vec3(1.,.97,.7),hot);
  c=mix(c,ink,e); float g=vn(q*1.1)*.6+vn(q*.31)*.4-.5; if(night>0.) c+=haze(q,texture(tN,u).w)*.052*night*(1.-c*.6); c+=g*.035; o=vec4(c,1.); }`;
+// Smoke and steam (extras.js), painted over the inked picture, so what is behind shows through, lines and all. Each plume is
+// one flat strip that turns to face the camera. The strands are worked out on it pixel by pixel, in the plume's own units, so
+// that where they meet they are one body with one outline, and where they part there is a gap.
+// along, whole: which way the plume goes here, and from end to end. plume: its size, its length in those units, how far either
+// side of its path (along x) its two strands start, how fast they climb. They start START units up the path
+export const smokeVert=`in vec3 along,whole; in vec4 plume; out vec4 vS,vK; out vec3 vC; out float vD; uniform mat4 view,proj; uniform float time,night;
+${LAMPS_GLSL}
+void main(){ vec4 v=view*vec4(position,1.); vec2 l=normalize((view*vec4(along,0.)).xy+1e-5),
+  d=normalize(l+normalize((view*vec4(whole,0.)).xy+1e-5)+1e-4),n=vec2(-d.y,d.x); // turning only half as fast as the plume does keeps the strip from folding over
+ float x=uv.x*(.085+.135*smoothstep(0.,.4,uv.y)); v.xy+=n*x*plume.x; vS=vec4(x,uv.y*plume.y,uv.y,time*plume.w/plume.x); vK=vec4(plume.z*vec2(dot(view[0].xy,n),dot(view[0].xy,d)),plume.x*20.,dot(l,n)/max(dot(l,d),.3)); vD=-v.z;
+ vC=vec3(1.,.96,.9);
+ if(night>0.){ vec3 sum=vec3(0.); for(int i=0;i<${NIGHT_LAMPS};i++){ vec3 L=NP[i]-position; float f=1./(1.+dot(L,L)*NR2[i]); sum+=NC[i]*f*f; } // lit by the lamps it drifts past
+  vC=mix(vC,min(vec3(.50,.45,.70)+sum*.5,vec3(1.,.94,.86)),night); }
+ gl_Position=proj*v; }`;
+export const smokeFrag=`precision highp float; in vec4 vS,vK; in vec3 vC; in float vD; out vec4 o; uniform sampler2D tN; uniform float px,night;
+const float K=7.6,START=.05; // K: radians of sway to the unit
+void main(){
+ // skip what is hidden behind something, with a pixel to spare: the slopes further down need their neighbours
+ float clear=texelFetch(tN,ivec2(gl_FragCoord.xy),0).w-vD; if(clear+abs(dFdx(clear))+abs(dFdy(clear))<=0.) discard;
+ float x=vS.x,t=vS.z,grow=.1*smoothstep(0.,.4,t),d=0.,mid=0.,thick=0.;
+ for(int i=0;i<2;i++){ float f=float(i),side=2.*f-1.,m=(vS.y-vS.w*(1.+.2*f))*K+f*2.4+vK.z;
+  float c=grow*(.8*sin(m)+.2*sin(m*2.2+f))+side*vK.x*(1.-smoothstep(0.,.3,t)),lean=vK.w+grow*K*(.8*cos(m)+.44*cos(m*2.2+f));
+  float h=(.058-.016*f)*(.16+.84*smoothstep(0.,.45,t))*(.75+.25*sin(m*.7+f*2.)),e=abs(x-c)*inversesqrt(1.+lean*lean)-h; thick=max(thick,h);
+  e=max(e,START+side*vK.y-vS.y); if(i==0) d=e; else { float k=max(.045-abs(d-e),0.); d=min(d,e)-k*k*5.5; } mid+=c*.5; }
+ float fray=smoothstep(.5,1.,t); d+=fray*mix(.012,.1,.5+.5*sin((x-mid)*95.+2.*sin((vS.y-vS.w)*6.))); // it comes apart in streaks
+ float g=max(length(vec2(dFdx(d),dFdy(d))),1e-6),e=d/g,rim=.026+.008*sin((vS.y-vS.w)*5.),r=(d+rim)/g; if(e>1.||clear<=0.) discard;
+ float fill=mix(.40,.85,clamp(r+.5,0.,1.))*(1.-.8*fray*fray); // pale along its edges, thin in the middle
+ float pen=max(1.-smoothstep(px*1.7-.6,px*1.7+.6,abs(e+px*1.4)),(1.-smoothstep(px-.6,px+.6,abs(r)))*smoothstep(-.1,.3,sin((vS.y-vS.w)*4.+x*9.))*.8);
+ pen*=smoothstep(3.,22.,thick/g)*(1.-smoothstep(.45,.85,t))*.85; // lighter as the plume gets smaller, or it would be all ink
+ float a=pen+fill*(1.-pen); vec3 ink=mix(vec3(.24,.12,.28),vec3(.08,.03,.15),night);
+ o=vec4((ink*pen+vC*fill*(1.-pen))/max(a,1e-4),a*clamp(.5-e,0.,1.)*min(1.,clear*40.)); }`;
 export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt;
 ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points

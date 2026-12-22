@@ -15,7 +15,7 @@ export const scene = new THREE.Scene();
 export const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 export let renderer;
 try {
-  // Default canvas only receives fullscreen opaque inkPass/copyPass (depthTest:false); omitting swapchain alpha & depth
+  // Default canvas only receives inkPass (with the smoke blended over it) and copyPass, neither with a depth test; omitting swapchain alpha & depth
   // saves ~5.3 MB and lets the compositor treat the canvas as an opaque surface without full-screen alpha blending
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
 } catch (e) {
@@ -173,7 +173,7 @@ const fullscreen = material => {
 };
 
 const NIGHT_POS = NIGHT.map(l => P(...l[0]));
-const ink = {
+export const ink = {
   tC: { value: null },
   tN: { value: null },
   tI: { value: null },
@@ -188,7 +188,8 @@ const ink = {
   eye: { value: cam.position },
   unproject: { value: new THREE.Matrix4() },
 };
-const inkPass = fullscreen(new THREE.ShaderMaterial({
+// Its scene also holds the smoke (extras.js), drawn over the inked picture
+export const inkPass = fullscreen(new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
   depthTest: false,
   vertexShader: "out vec2 vUv; out vec3 vRay; uniform mat4 unproject; uniform vec3 eye; void main(){ vUv=uv; vec4 f=unproject*vec4(position.xy,1.,1.); vRay=f.xyz/f.w-eye; gl_Position=vec4(position.xy,0.,1.); }",
@@ -476,7 +477,7 @@ function prepass() {
   renderer.autoClear = false;
 }
 
-// Precompile every unique shader program (room variants, rigged cat variants, depth twins, sky, steam, ink and copy passes)
+// Precompile every unique shader program (room variants, rigged cat variants, depth twins, sky, ink pass with its smoke, copy pass)
 // while cabin.glb downloads. With KHR_parallel_shader_compile all of them compile concurrently off the main thread; without
 // it, each unique program compiles on its own turn so the browser stays responsive instead of freezing in one long stall.
 export function warmup(step) {
@@ -526,7 +527,7 @@ export function warmup(step) {
       uniforms: shared,
     }));
   }
-  // sky, steam and orrery are already in scene; inkPass and copyPass live in their own fullscreen scenes
+  // sky and orrery are already in scene; inkPass (which holds the smoke) and copyPass live in their own fullscreen scenes
   scene.traverse(o => {
     const m = o.isMesh && o.material;
     if (!m?.isShaderMaterial) return;

@@ -1,8 +1,8 @@
-// The parts of the scene that aren't in the model: the sky, the projector's orrery and the kettle's steam.
+// The parts of the scene that aren't in the model: the sky, the projector's orrery, and smoke from the censer and the kettle.
 import * as THREE from "three";
 import { P } from "./common.js";
-import { scene, shared, mat } from "./stage.js";
-import { frag, skyFrag } from "./shaders.js";
+import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
+import { skyFrag, smokeVert, smokeFrag } from "./shaders.js";
 
 // The model's vertex colours carry part id, tint and baked shadow; shapes made here need them too
 function plain(geometry) {
@@ -75,40 +75,44 @@ const orbits = []; // [group to spin, speed]
   scene.add(orrery);
 }
 
-// ---- steam: a flat inked ribbon that curls up from the spout of the kettle on the table
-export const steam = new THREE.Mesh(
-  plain(new THREE.PlaneGeometry(1, 1, 3, 40)),
-  new THREE.ShaderMaterial({
+// ---- smoke: from the censer over the bed, and from the spout of the kettle on the table. It is drawn with the ink pass,
+// over the finished picture (smokeVert and smokeFrag). Both plumes go where warm air goes: up, and towards the ridge
+const SMOKE = [
+  // out of the slit in the censer: in front of the bunting, under the purlin and up behind the front beam
+  { size: 1, climb: 0.13, apart: 0.06, path: [[-2.555, -0.29, 2.41], [-2.545, -0.32, 2.49], [-2.5, -0.46, 2.63], [-2.38, -0.58, 2.78], [-2.15, -0.66, 2.9], [-1.85, -0.72, 2.99], [-1.55, -0.76, 3.1], [-1.25, -0.8, 3.26], [-0.95, -0.82, 3.46], [-0.65, -0.82, 3.68]] },
+  { size: 0.7, climb: 0.17, apart: 0, path: [[1.515, -0.473, 0.67], [1.55, -0.49, 0.82], [1.53, -0.51, 1.0], [1.47, -0.53, 1.22], [1.38, -0.55, 1.46], [1.27, -0.57, 1.7], [1.15, -0.58, 1.95]] },
+];
+{
+  const STEPS = 96, data = { position: [], along: [], whole: [], uv: [], plume: [] }, index = [];
+  for (const { size, climb, apart, path } of SMOKE) {
+    const points = path.map(p => P(...p)), curve = new THREE.CatmullRomCurve3(points), whole = points.at(-1).clone().sub(points[0]);
+    for (let i = 0; i <= STEPS; i++) {
+      const n = data.uv.length / 2;
+      for (const side of [-1, 1]) {
+        data.position.push(...curve.getPointAt(i / STEPS));
+        data.along.push(...curve.getTangentAt(i / STEPS));
+        data.whole.push(...whole);
+        data.uv.push(side, i / STEPS);
+        data.plume.push(size, curve.getLength() / size, apart, climb);
+      }
+      if (i < STEPS) index.push(n, n + 1, n + 3, n, n + 3, n + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry().setIndex(index), corners = data.uv.length / 2;
+  for (const name in data) geometry.setAttribute(name, new THREE.Float32BufferAttribute(data[name], data[name].length / corners));
+  const smoke = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { KIND: 6, OUTSIDE: 0, IS_SKY: 0 },
     side: THREE.DoubleSide,
-    fragmentShader: frag,
-    vertexShader: `invariant gl_Position; in vec4 color; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform float time,ht;
-      void main(){
-        float t=uv.y;
-        float x=sin(t*7.-time*1.3)*.10*t+sin(t*13.-time*2.)*.03*t;
-        float w=.006+.045*sin(min(1.,t*1.05)*3.1416)*(.6+.4*sin(t*9.-time*1.6));
-        vec4 v=viewMatrix*modelMatrix*vec4(0.,t*ht,0.,1.);
-        v.x+=x+position.x*w*2.;
-        vP=vL=vec3(0.); vN=vec3(0.,0.,1.); vUv=uv; vC=color; vV=v.xyz;
-        gl_Position=projectionMatrix*v;
-      }`,
-    uniforms: {
-      ...shared,
-      base: { value: new THREE.Vector3(0.98, 0.95, 0.88) },
-      jit: { value: 0 },
-      sky: { value: 0 },
-      gleam: { value: -1 }, // dimmer at night
-      lineW: { value: 0.6 },
-      seed: { value: 250 / 255 },
-      tex: { value: null },
-      ht: { value: 0.75 },
-    },
-  }),
-);
-steam.position.copy(P(1.528, -0.476, 0.695));
-steam.frustumCulled = false;
-scene.add(steam);
+    transparent: true, // so it comes after the picture it is painted on
+    depthTest: false, // the pass has no depth of its own: the shader looks it up
+    depthWrite: false,
+    vertexShader: smokeVert,
+    fragmentShader: smokeFrag,
+    uniforms: { time: shared.time, night: shared.night, px: shared.px, tN: ink.tN, view: { value: cam.matrixWorldInverse }, proj: { value: cam.projectionMatrix } },
+  }));
+  smoke.frustumCulled = false;
+  inkPass.add(smoke);
+}
 
 export function animate(t) {
   if (moon) moveMoon();

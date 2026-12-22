@@ -25,11 +25,11 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
 | `site/view.js` | The camera's spring, leaning after the pointer, picking and highlighting stations |
-| `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, steam |
+| `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, smoke from the censer and the kettle |
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
 | `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `sway`, `two`, `lw`, `jit`, `out`, `sky`) |
-| `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `skyFrag`: sky and stars |
+| `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `smokeVert` and `smokeFrag`: smoke, painted over the inked picture. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
 | `site/cats.js` | The cats' breathing, blinks, ears, glances and tail swishes: where each part has got to, frame by frame, for `vert` |
@@ -151,7 +151,8 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 ## Values that must change together
 
 - **Moving furniture:** update its eye, target and click box in `stations.js` and its sound position in `AT` (`site/sound.js`), then run `check.mjs`. Click boxes must not cover each other from the home view.
-- **Moving the table:** the orrery and the steam (at the kettle's spout) are placed by hand in `extras.js`, the orrery's light in `lamps.js`, and `AT.orrery` in `sound.js`.
+- **Moving the table:** the orrery and the kettle's steam (`SMOKE`, from the spout) are placed by hand in `extras.js`, the orrery's light in `lamps.js`, and `AT.orrery` in `sound.js`.
+- **Moving the censer, or anything near its smoke:** `SMOKE` in `extras.js` is the path, by hand: out of the slit, in front of the bunting, under the purlin and up behind the front beam.
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too. Update `AT` in `sound.js` if the window, stove, terminal, robot or cat tree moves.
 - **Changing the orrery's ring speeds:** `RINGS` in `extras.js` sets how fast the planets go round, and each planet strikes one chime per orbit: `ORBITS` (and `TURN`, the whole orrery's spin) in `sound.js` must match.
 - **Adding or removing an audio file:** list it in `FILES` in `sound.js` (`lint.mjs` checks that the files exist and stay under 2.5 MB in all) and credit it in `site/assets/audio/SOURCES.md`; use only CC0 or Public Domain recordings. List and link it in `content/colophon.md` too (it names each recording, its author and where it plays) and run `node tools/content.mjs`, and change how many audio fetches `check.mjs` expects (`audioHits.length >= 5`).
@@ -198,7 +199,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake` (paced to at most 2 in-flight GPU frames via `gpuBusy()`/`paintTracked()`): the camera, the pointer's lean, a highlight or day/night dusk is moving.
-- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — steam, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
+- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — smoke, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
 - At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen or `view.travelling`).
 - At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
