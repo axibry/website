@@ -114,8 +114,8 @@ async function photograph(page, [width, height], clip, eye, at) {
   return page.screenshot(opts);
 }
 
-// Not quite repeatable: now and then Chrome's canvas scales a picture by another method, and one or two of the 26 files
-// come out a few levels off all over, from the same screenshot (AGENTS.md)
+// willReadFrequently keeps the canvas on the CPU. Without it, Chrome now and then scales a picture by another method, and
+// it comes out a few levels off all over, from the same screenshot
 const shrink = (png, width, quality, mime = "image/webp") => desk.evaluate(async ([b64, width, quality, mime]) => {
   const img = new Image();
   img.src = `data:image/png;base64,${b64}`;
@@ -123,7 +123,7 @@ const shrink = (png, width, quality, mime = "image/webp") => desk.evaluate(async
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = Math.round((img.height * width) / img.width);
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", { willReadFrequently: true });
   g.imageSmoothingQuality = "high";
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL(mime, quality).split(",")[1];
