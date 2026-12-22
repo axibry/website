@@ -6,6 +6,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
 import { sky, animate, hangMoon } from "./extras.js";
+import { walker, settle } from "./walker.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
@@ -238,7 +239,8 @@ async function start() {
   room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
   cats = makeCats(room);
 
-  const castNothing = [sky]; // nor does the forest outside
+  room.traverse(o => { if (o.isMesh && o.material.name === "o_ground") settle(o); });
+  const castNothing = [sky, walker]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
   setProgress(0.84);
@@ -328,10 +330,10 @@ window.CABIN = {
 // pixel and reads nothing of the frame before. The caller waits for the page to hear of a new size first, or that wipes it
 if (STILL) {
   const usual = { eye: places.home.eye.clone(), at: places.home.at.clone() };
-  window.CABIN.shoot = (eye, at) => {
+  window.CABIN.shoot = (eye, at, time = MOMENT) => {
     places.home.eye.copy(eye ? P(...eye) : usual.eye);
     places.home.at.copy(at ? P(...at) : usual.at);
-    draw(MOMENT, true);
+    draw(time, true);
   };
 }
 

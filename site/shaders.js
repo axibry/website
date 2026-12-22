@@ -74,7 +74,7 @@ export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam,sheen;
+uniform float night,gleam,sheen,near; // near: how much of the forest's haze it takes
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -175,6 +175,9 @@ void main(){
  float s=OUTSIDE>0?2.2:9.; vec2 q=p*s+id*20.; float n=fbm(q*1.6)*5.; ink=ln(fract(n)-.5,w*.75)*step(.5,vn(q*2.7))*fine(q*1.6,.5)*.9; c*=mod(floor(n),2.)==0.?1.:.88; if(OUTSIDE==0) ink=max(ink*.0,ln(vUv.x-.5,w*.7));
 #elif KIND==8
  float v=vUv.y*22.+id*5.; float b=floor(v/2.); if(h1(b+id*3.)>.62){ float z=abs(fract(vUv.x*14.)-.5)*1.4; float y=fract(v/2.)-.15; c=y>z?hue(c,1.1)*1.15:c; ink=ln(y-z,w*.8)*fine(vec2(vUv.x*14.,v),.4); } ink=max(ink,ln(fract(v/2.+.5)-.5,w*.7)*fine(vec2(v),.4));
+#elif KIND==11
+ vec2 q=vec2(vUv.x*4.5+h1(floor(vUv.y*15.))*7.,vUv.y*15.); float row=floor(q.y); // short strokes, lying along u
+ ink=ln(fract(q.y)-.5+.3*sin(q.x*2.3+row*2.),w*.7)*step(.6,h2(vec2(row,floor(q.x))+id*9.))*smoothstep(0.,.2,fract(q.x))*fine(q,.6)*.85;
 #elif KIND==10
  vec2 q=vec2(vP.x*.7+vP.z*.7,vP.y)*9.; float f=fbm(vec2(q.x*1.2,q.y*.8-time*2.2)+id)+.22-(q.y-5.6)*.12; c=f>.8?vec3(1.,.96,.7):f>.6?vec3(1.,.75,.2):f>.42?vec3(1.,.42,.12):vec3(.8,.16,.2);
 #endif
@@ -224,7 +227,7 @@ void main(){
  float dist=-vV.z; float lw=lineW;
 #if OUTSIDE==1
  // stepped aerial perspective, teal, then rose, against the gold sky
- float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
+ float af=clamp((dist-5.2)/22.*near,0.,1.); af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
 #if KIND!=6
  lit=mix(lit,air,af*.72);
 #endif
