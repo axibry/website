@@ -158,7 +158,6 @@ export function mat(name) {
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
       sheen: { value: o.sheen ?? 1 },
-      near: { value: o.near ?? 1 },
       sway: { value: new THREE.Vector3(...(o.sway || [0, 0, 0])) },
       seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },
@@ -495,6 +494,7 @@ export function warmup(step) {
     jobs.push([mesh, cam_, target]);
   };
   for (const [, kind, o = {}] of Object.values(MATS)) {
+    if (kind === 11) continue; // the walker is in the scene already, with defines of its own
     const side = o.two || kind === 4 ? THREE.DoubleSide : THREE.FrontSide;
     const key = `${kind}|${o.out ? 1 : 0}|${o.sky ? 1 : 0}|${side}`;
     if (seen.has(key)) continue;
