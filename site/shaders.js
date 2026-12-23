@@ -256,11 +256,11 @@ void main(){
 #if OUTSIDE==1
  // stepped aerial perspective, teal, then rose, against the gold sky
 #if KIND==11
- float af=shines?0.:clamp((dist-5.2)/49.,0.,1.); // less haze than the trees at his distance: he should stand out
+ float af=shines?0.:1./6.; // less than the trees at his distance, so that he stands out, and all of him the same: the edge of a step would slide over him
 #else
- float af=clamp((dist-5.2)/22.,0.,1.);
+ float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.;
 #endif
- af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
+ vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
 #if KIND!=6
  lit=mix(lit,air,af*.72);
 #endif
