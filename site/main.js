@@ -117,7 +117,7 @@ function draw(t, snap, maxDt = 0.1, track = false) {
   before = t;
   const turning = turn(dt, snap);
   animate(moment);
-  cats?.step(moment, dt, cam.position, STILL || calm.matches);
+  cats?.step(moment, dt, cam.position, STILL || calm.matches, shared.carried.value);
   awake = view.step(dt, snap) || turning;
   sound.listen(cam, shared.night.value);
   if (track) paintTracked();

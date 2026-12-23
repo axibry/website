@@ -34,9 +34,10 @@ export const vert=`invariant gl_Position; in vec4 color; in vec3 _lamp; out vec3
 // frame (Blender's axes), q
 #ifdef RIG
 in vec4 _rig; uniform float rig;
-uniform mat4 catW[2],catL[2],tailM[${2 * TAIL_JOINTS}]; uniform vec4 headQ[2],earQ[4],breath[2],blink; uniform vec3 headP[2],earP[4],eyeC[4],eyeU[4],breathC[2]; uniform vec2 tailS[2];
+uniform mat4 catW[2],catL[2],tailM[${2 * TAIL_JOINTS}]; uniform vec4 headQ[2],neckQ[2],crane[2],earQ[4],breath[2],blink; uniform vec3 headP[2],earP[4],eyeC[4],eyeU[4],breathC[2]; uniform vec2 tailS[2];
 vec3 qrot(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 vec4 qpart(vec4 q,float h){ float a=acos(clamp(q.w,-1.,1.)),s=sin(a); return s<1e-5?vec4(0,0,0,1):vec4(q.xyz*(sin(h*a)/s),cos(h*a)); }
+vec2 ramp(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return vec2(t*t*(3.-2.*t),6.*t*(1.-t)/(b-a)); } // smoothstep and its slope
 void pose(inout vec3 p,inout vec3 n){
  int g=int(_rig.x*31.+.5),c=g>8?1:0,k=g-8*c; vec3 q=(catL[c]*vec4(p,1.)).xyz,m=mat3(catL[c])*n;
  if(k==3||k==4){ int e=2*c+k-3; q=earP[e]+qrot(earQ[e],q-earP[e]); m=qrot(earQ[e],m); }
@@ -45,7 +46,15 @@ void pose(inout vec3 p,inout vec3 n){
   if(u>0.){ int j=int(u); mat4 T; if(j>=${TAIL_JOINTS}) T=tailM[c*${TAIL_JOINTS}+${TAIL_JOINTS - 1}]; else { float f=smoothstep(0.,1.,fract(u)); T=(j>0?tailM[c*${TAIL_JOINTS}+j-1]:mat4(1.))*(1.-f)+tailM[c*${TAIL_JOINTS}+j]*f; }
    q=(T*vec4(q,1.)).xyz; m=mat3(T)*m; } }
  q+=breath[c].x*_rig.z*(q-breathC[c])*breath[c].yzw;
- if(_rig.y>0.){ vec4 r=qpart(headQ[c],_rig.y); q=headP[c]+qrot(r,q-headP[c]); m=qrot(r,m); }
+ vec3 o=q;
+ if(_rig.y>0.){ vec4 r=qpart(k==1?neckQ[c]:headQ[c],_rig.y); q=headP[c]+qrot(r,q-headP[c]); m=qrot(r,m); }
+ // craning: the head goes all the way, the sitting one's body the higher up the more, the lying one's the nearer its neck
+ if(k<7){ float u=1.; vec3 g=vec3(0),T=crane[c].xyz;
+  if(k==1&&c==0){ vec2 z=ramp(.05,.26,o.z); u=z.x; g.z=z.y; }
+  else if(k==1){ vec2 d=o.xy-headP[1].xy; float l=max(length(d),1e-4); vec2 a=ramp(.15,.045,l),z=ramp(.02,.1,o.z); u=a.x*z.x; g=vec3(d/l*a.y*z.x,a.x*z.y); }
+  m=normalize(m-g*dot(T,m)/(1.+dot(T,g)));
+  float t=crane[c].w*u,S=sin(t),C=cos(t); mat2 R=mat2(C,S,-S,C); vec2 h=headP[c].xy;
+  q+=T*u; q.xy=h+R*(q.xy-h); m.xy=R*m.xy; }
  p=(catW[c]*vec4(q,1.)).xyz; n=mat3(catW[c])*m; }
 #endif
 #ifdef WALKER
