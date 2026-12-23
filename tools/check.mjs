@@ -406,13 +406,22 @@ try {
         `passes=${passes} fps=${fpsHome}`
       );
 
-      // Static station (#colophon in daytime) should draw 0 frames once settled
+      // Static station (#colophon in daytime) should draw 0 frames once settled. It does draw while the beast outside goes by
+      // its corner of the window (walker.js), so wait for a second without a frame first; again if he walks in just then
       await fp.click('#hud a[href="#colophon"]');
       const dfStatic = await fp.evaluate(() => {
         window.__tick(80, 100);
-        const a = CABIN.frames;
-        window.__tick(120, 1000 / 60);
-        return CABIN.frames - a;
+        let drawn = 1;
+        for (let tries = 0; tries < 3 && drawn; tries++) {
+          for (let a = -1, s = 0; a !== CABIN.frames && s < 40; s++) {
+            a = CABIN.frames;
+            window.__tick(1, 1000);
+          }
+          const a = CABIN.frames;
+          window.__tick(120, 1000 / 60);
+          drawn = CABIN.frames - a;
+        }
+        return drawn;
       });
       check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
 

@@ -12,6 +12,7 @@ const FIRST = 8;     // the first starts this long after the page opened. Stills
 const SPEED = 0.62;  // metres a second
 const LOOK = 6;      // seconds it stands and looks in
 const EASE = 1.6;    // seconds to stop, and to set off again
+const SEEN = [6.5, 28.5]; // the seconds of a visit in which the corner of the window that colophon shows could have it in view
 const SIZE = 1.22;
 
 // ---- where it goes: Blender's x and y, between the trees and round the toadstools
@@ -235,6 +236,8 @@ function gone(t) {
   return [HALT + (SPEED * EASE) / 2 + (t - T4) * SPEED, 0];
 }
 const _hip = V(0, 0), _foot = V(0, 0), _d = V(0, 0), _f = V(0, 0), _q = new THREE.Quaternion(), DOWNWARD = V(0, -1), _lamp = V(0, 0);
+// is it going by where colophon can see it? That view stands still by day, and is drawn only for this (main.js)
+export const passing = time => { const t = (time - FIRST) % EVERY; return t > SEEN[0] && t < SEEN[1]; };
 let met = false; // the first frame, behind the loading cover, has him in it whatever the time, or the card would stall when he walks on
 export function walk(time) {
   const t = ((time - FIRST) % EVERY + EVERY) % EVERY, [s, still] = gone(t);

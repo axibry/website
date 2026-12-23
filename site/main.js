@@ -6,7 +6,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
 import { sky, animate, hangMoon } from "./extras.js";
-import { walker, settle } from "./walker.js";
+import { walker, settle, passing } from "./walker.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
@@ -23,9 +23,10 @@ const screenNdc = new THREE.Vector3();
 const LIVE_DAY = new Set(["home", "about", "projects", "links"]);
 const LIVE_NIGHT = new Set(["home", "about", "projects", "links", "colophon"]);
 
-function idleMs() {
+function idleMs(t) {
   const g = view.goal;
   if ((shared.night.value > 0 ? LIVE_NIGHT : LIVE_DAY).has(g)) return IDLE;
+  if (g === "colophon" && passing(t)) return IDLE; // the beast outside, in the corner of the window
   if (g === "writing") return SCREEN_MS;
   return Infinity;
 }
@@ -172,7 +173,7 @@ function run() {
     const gap = ms - previous;
     const hadPrev = previous > 0;
     previous = ms;
-    const wait = calm.matches ? Infinity : idleMs();
+    const wait = calm.matches ? Infinity : idleMs(ms / 1000);
     const wantDraw = awake || (ms - last >= wait - 4);
     const busy = wantDraw && gpuBusy() && awake;
     drew = wantDraw && !busy;
