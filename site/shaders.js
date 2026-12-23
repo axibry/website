@@ -256,7 +256,7 @@ void main(){
 #if OUTSIDE==1
  // stepped aerial perspective, teal, then rose, against the gold sky
 #if KIND==11
- float af=shines?0.:1./6.; // less than the trees at his distance, so that he stands out, and all of him the same: the edge of a step would slide over him
+ float af=shines?0.:clamp((length(carried.xyz-cameraPosition)-5.2)/49.,0.,1.); // by how far off his lantern is, so all of him the same: the edge of a step would slide over him. Less than the trees there, so that he stands out
 #else
  float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.;
 #endif

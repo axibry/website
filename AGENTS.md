@@ -26,9 +26,10 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
 | `site/view.js` | The camera's spring, leaning after the pointer, picking and highlighting stations |
 | `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, smoke from the censer and the kettle |
+| `site/walker.js` | The beast that walks past the window now and then (every 95 s, from 8 s on): its shapes, coat, path and gait. One mesh, posed by joints. Where it is depends only on the time |
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
-| `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `sway`, `two`, `lw`, `jit`, `out`, `sky`) |
+| `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `sway`, `two`, `lw`, `jit`, `out`, `sky`), and the beast's colours (`WALKER`) |
 | `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `smokeVert` and `smokeFrag`: smoke, painted over the inked picture. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments |
@@ -39,7 +40,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `bench.mjs` times frames, `art.mjs` makes `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `check.mjs` tests navigation and runtime invariants |
 | `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
-| `IDEAS.md` | Ideas for the room's look that nobody has tried yet, with notes on where to start |
+| `IDEAS.md` | Ideas for the room's look that aren't settled yet, with notes on where to start |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -101,7 +102,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 - If `--gpu` renders come out black or in scattered triangles, compare with a SwiftShader render of the same view. When only the card's is wrong, the Linux container's graphics are at fault, not the page, and restarting the machine has fixed it. Timings taken in that state mean nothing, even with no GL error.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
 
-URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?fps` shows the live FPS/frame-gap HUD, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at)` draws the home view again from another camera (Blender coordinates) at the window's present size, without loading the room again: `art.mjs` takes all of a theme's pictures from one page this way. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
+URL parameters, mostly for tools: `?still` draws one fixed frame and ignores the pointer, `?ss=` sets supersampling, `?fps` shows the live FPS/frame-gap HUD, `?lit=` highlights a station, `?eye=&at=` move the home camera (comma separated), `?lamps` works out the night lamps live instead of using the baked light, `?solo=stove,cat` loads only those sound sources when audio is turned on, `?cats=breath,blink,ears,look,tail` chooses what the cats do (`none`: nothing), `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl` holds both cats in one pose (degrees; blink and breath 0 to 1), with `?still` too. `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at)` draws the home view again from another camera (Blender coordinates) at the window's present size, without loading the room again: `art.mjs` takes all of a theme's pictures from one page this way. `CABIN.shoot(eye, at, time)` draws another moment than the usual 3.2 s: the beast outside stands at the window from 22.4 to 28.4 s, and no other still shows it. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
 
 ## Performance & Benchmarking
 
@@ -125,6 +126,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 - **Ink follows part ids.** Each primitive gets a random `pid`, and a line is drawn where it changes. To make several primitives read as one body (the cats, the driftwood), give them the same `pid` *and* `tint` *and* the same material — `postFrag` checks `id + seed` in the `RGBA8` `oI` buffer (`seed = ++made / 255` in `stage.js`), so different materials always get an ink seam between them. Lines also appear at creases and depth steps.
 - **The cats move.** Whatever is built inside `with rig(f)` (`geo.py`) carries `_RIG`: which part of which cat it is, how much the head's turn and the breath carry it, how far along the tail it lies. `build.py` also writes each cat's frame and where its head, ears, eyes and tail joints turn (`RIGS`) into the `.glb`'s scene extras, and `cats.js` reads them. Add anything to a cat inside the right `rig` block, or it stays put while the cat moves. Only the meshes that carry `_RIG` get the pose in their vertex shader (`#define RIG`). The sun's shadow is drawn once, in the pose the cats were modelled in, so keep motions small. Check a pose close up with `?catpose=` and the free camera.
+- **Light and haze on a thing that moves must belong to it.** The forest's patches of light are placed by world position, and its haze steps by distance; on the beast outside both slid over its side as it walked, and looked wrong at once. Pattern 11 lights it by the way each lock of its coat faces, and hazes all of it the same.
 - **Long fur reads through its outline.** `fur()` (in the cat tree section of `build.py`) lays pointed locks on any surface function, flush with it at the root and lifted at the tip, so ink lands only on the tips. Each is painted with the coat beneath it, so stripes run on. Curl and fan them (the ginger cat's bib parts down the middle) or they read as feathers.
 - **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane. Run `.venv-blender/bin/python scene/check_geo.py` after any geometry change.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
@@ -155,6 +157,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Moving the table:** the orrery and the kettle's steam (`SMOKE`, from the spout) are placed by hand in `extras.js`, the orrery's light in `lamps.js`, and `AT.orrery` in `sound.js`.
 - **Moving the censer, or anything near its smoke:** `SMOKE` in `extras.js` is the path, by hand: out of the slit, in front of the bunting, under the purlin and up behind the front beam.
 - **Moving lamps, stove or window:** the lights are in `lamps.js`, `DAY` and `NIGHT`. They are not read from the model. **After changing `NIGHT`, or moving anything, rebuild the room**: that light is baked. The robot, the terminal and the desk lantern have night lights too. Update `AT` in `sound.js` if the window, stove, terminal, robot or cat tree moves.
+- **Moving trees, toadstools or the ground outside:** the beast's `PATH` in `walker.js` runs between them, by hand; its feet find the ground by themselves when the room loads. After moving the window or `colophon`'s camera, check `SEEN` there: the seconds of each visit in which that view shows it.
 - **Changing the orrery's ring speeds:** `RINGS` in `extras.js` sets how fast the planets go round, and each planet strikes one chime per orbit: `ORBITS` (and `TURN`, the whole orrery's spin) in `sound.js` must match.
 - **Adding or removing an audio file:** list it in `FILES` in `sound.js` (`lint.mjs` checks that the files exist and stay under 2.5 MB in all) and credit it in `site/assets/audio/SOURCES.md`; use only CC0 or Public Domain recordings. List and link it in `content/colophon.md` too (it names each recording, its author and where it plays) and run `node tools/content.mjs`, and change how many audio fetches `check.mjs` expects (`audioHits.length >= 5`).
 - **Reshaping a cat:** its pivots are in its own frame, so moving or turning a whole cat needs only a rebuild. After reshaping a head or tail, check `RIGS` in `build.py` (the neck pivot, the breath's centre, where the tail's joints start) with `?catpose=`. `TAIL_JOINTS` in `cats.js` must match the joints `tailrig()` writes (`lint.mjs` checks).
@@ -202,7 +205,7 @@ Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake` (paced to at most 2 in-flight GPU frames via `gpuBusy()`/`paintTracked()`): the camera, the pointer's lean, a highlight or day/night dusk is moving.
 - At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — smoke, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
 - At ~8 fps (`SCREEN_MS`, 120 ms) on `writing` while the desk terminal screen updates (and `screen.draw()` is skipped whenever the terminal is off-screen or `view.travelling`).
-- At 0 fps (stopped) once settled on daytime `colophon`, or anywhere under `prefers-reduced-motion` (where time is frozen too).
+- At 0 fps (stopped) once settled on daytime `colophon`, except for the 22 s in every 95 in which the beast outside goes by its corner of the window (`passing()` in `walker.js`, at 30 fps), or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
 See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and frame-pacing details. **Anything new that changes the picture must set `awake = true`.**
 
@@ -215,7 +218,7 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 
 ## Not done yet
 
-- Four ideas for the room's look: see [IDEAS.md](IDEAS.md).
+- Three ideas for the room's look: see [IDEAS.md](IDEAS.md).
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.
