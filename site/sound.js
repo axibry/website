@@ -1,9 +1,11 @@
 // Ambient sound for the cabin: CC0 / Public Domain field recordings placed in the room,
 // paired with subtle Web Audio hums for the stove boiler, orrery, desk terminal and dozing robot.
+// The beast that goes by outside is heard as well: its steps land when its feet do (visit.js).
 // Nothing is fetched until the visitor turns sound on. The listener rides on the camera,
 // and day/night forest ambience cross-fades with shared.night.
 import * as THREE from "three";
-import { P } from "./common.js";
+import { P, calm } from "./common.js";
+import { EVERY, FIRST, BREATH, T2, T3, gone, along, footfalls } from "./visit.js";
 
 // Where each sound stands, in Blender coordinates (x right, y toward window, z up)
 export const AT = {
@@ -13,9 +15,10 @@ export const AT = {
   terminal: [-2.70, 2.88, 1.15], // round survey terminal on the desk (Writing)
   robot:    [1.95,  2.35, 0.65], // old robot dozing by its charging box (Colophon)
   cat:      [-1.05, 2.54, 1.15], // driftwood cat tree beside the window (About)
+  beast:    [1.00,  9.98, 1.50], // the beast outside, where it stops to look in. It moves (visit.js)
 };
 
-export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat"];
+export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat", "steps", "breath"];
 export const COMP_THRESHOLD = -10;
 
 // The orrery's ring speeds and its whole turn in rad/s, as in extras.js (RINGS, animate): they time its chimes
@@ -28,7 +31,11 @@ export const FILES = {
   forestDay:    "assets/audio/forest-day.mp3",
   forestNight:  "assets/audio/forest-night.mp3",
   space:        "assets/audio/space.mp3",
+  steps:        "assets/audio/steps.mp3",
+  breath:       "assets/audio/breath.mp3",
 };
+// Not loops but sets of short sounds, one every so many seconds, each played by itself (voice)
+const SETS = { steps: 1, breath: 2 };
 
 const STORE = "cabin-sound";
 const FADE_IN = 0.9;
@@ -115,8 +122,9 @@ function loopNode(ctx, buf, rate = 1, offset = 0) {
   return s;
 }
 
-// Build the full cabin audio graph onto any BaseAudioContext (live AudioContext or OfflineAudioContext)
-function buildGraph(ctx, buffers, only = null) {
+// Build the full cabin audio graph onto any BaseAudioContext (live AudioContext or OfflineAudioContext). from: the moment
+// on the page's clock at which an offline recording begins
+function buildGraph(ctx, buffers, only = null, from = 0) {
   const want = name => !only || only.includes(name);
 
   // Master bus with gentle warm glue and safety limiter
@@ -370,6 +378,71 @@ function buildGraph(ctx, buffers, only = null) {
     loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(g).connect(foc).connect(pan).connect(addBus("cat"));
   }
 
+  // ---- 8. The beast outside (walker.js): every footfall as that foot comes down, and the breath of something large that has
+  // come to smell the window. Both are heard through it, so what counts is how near to it the beast is, and the glass dulls them
+  const voices = [], waiting = new Set(); // waiting: booked, and not over yet
+  const cues = []; // what it does in one visit, each { t: seconds into the visit, play(when, visit) }
+  const nearest = Math.min(...footfalls.map(f => f.at.distanceTo(winPos))); // metres from the window: there its steps are loudest
+  function voice(name, level, lead) { // lead: seconds from the start of a sound to its moment, such as the weight coming down
+    const lp = ctx.createBiquadFilter(), g = ctx.createGain(), pan = makePanner(ctx, AT.beast, 7, 1.5);
+    lp.type = "lowpass";
+    lp.Q.value = 0.5;
+    lp.connect(g).connect(pan).connect(addBus(name));
+    voices.push({ lp, g, level });
+    return (t, at, pick, gain, rate = 1) => cues.push({ t, play(when, visit) {
+      const s = ctx.createBufferSource(), v = ctx.createGain(), sounds = Math.round(buffers[name].duration / SETS[name]);
+      s.buffer = buffers[name];
+      s.playbackRate.value = rate;
+      v.gain.value = gain * Math.min(1, nearest / at.distanceTo(winPos)) ** 4;
+      const start = Math.max(ctx.currentTime, when - lead / rate);
+      pan.positionX.setValueAtTime(at.x, start);
+      pan.positionY.setValueAtTime(at.y, start);
+      pan.positionZ.setValueAtTime(at.z, start);
+      s.connect(v).connect(lp);
+      s.start(start, (pick(visit) % sounds) * SETS[name], SETS[name] - 0.03);
+      waiting.add(s);
+      s.onended = () => waiting.delete(s);
+    } });
+  }
+  if (want("steps")) {
+    const step = voice("steps", 0.5, 0.095);
+    // the fore feet carry more of it. No two steps running are the same, nor two visits
+    footfalls.forEach(({ t, at, fore }, i) => step(t, at, visit => i * 3 + (i >> 3) + visit * 5, (fore ? 1 : 0.78) * (1 + 0.16 * Math.sin(i * 7.3)), 1 + 0.05 * Math.sin(i * 4.7)));
+  }
+  if (want("breath")) { // four blows, then four sniffs
+    const breathe = voice("breath", 0.23, 0.05), nose = t => along(gone(t)[0] + 1.6).setY(2.7);
+    // it breathes out as its flanks fall (walker.js), more softly on the move, and as they rise at the window it smells the air
+    for (let k = 0; k < 8; k++) { const t = ((k + 0.25) * TAU) / BREATH; breathe(t, nose(t), visit => (k + visit) % 4, t > T2 - 1 && t < T3 ? 1 : 0.45); }
+    [1.5, 2.1, 2.75].forEach((wait, n) => breathe(T2 + wait, nose(T2), visit => 4 + ((n + visit) % 4), 0.55 + 0.1 * n));
+  }
+  // Book everything heard between two moments of the page's clock. shift: what turns that clock into the audio's
+  function book(a, b, shift) {
+    for (let visit = Math.max(0, Math.floor((a - FIRST) / EVERY)); ; visit++) {
+      const start = FIRST + visit * EVERY;
+      if (start + cues[0].t >= b) return;
+      for (const c of cues) if (start + c.t >= a && start + c.t < b) c.play(start + c.t + shift, visit);
+    }
+  }
+  let booked = 0;
+  // when the sound goes off, the audio's clock stands still but the beast walks on: what it was about to do would come too late
+  function unbook() {
+    for (const s of waiting) s.stop();
+    waiting.clear();
+    booked = 0;
+  }
+  if (cues.length) {
+    cues.sort((a, b) => a.t - b.t);
+    if (ctx instanceof OfflineAudioContext) book(from, from + ctx.length / ctx.sampleRate, -from);
+    else {
+      timers.push(setInterval(() => {
+        if (ctx.state !== "running" || calm.matches) return; // with less motion asked for, it never comes
+        const now = performance.now() / 1000, a = Math.max(booked, now + 0.1);
+        booked = now + 1.2;
+        book(a, booked, ctx.currentTime - now - (ctx.outputLatency || 0));
+      }, 500));
+    }
+  }
+
   // Update AudioListener orientation/position, directional gaze focus, window glass occlusion, and day/night crossfade
   function update(eye, at, night = 0, instant = false) {
     const now = ctx.currentTime;
@@ -404,13 +477,17 @@ function buildGraph(ctx, buffers, only = null) {
       setParam(s.gain.gain, gain, now, instant);
     }
 
+    const d = camPos.distanceTo(winPos);
+    toSrc.copy(winPos).sub(camPos).normalize();
+    const facing = smoothstep(0.35, 0.96, toSrc.dot(fwd));
+    const near = clamp((9.0 - d) / 5.0, 0, 1);
+    // Opening the glass: strongest when actually close to AND facing the round window (About)
+    const open = near * facing;
+    for (const { lp, g, level } of voices) {
+      setParam(lp.frequency, 900 + open * 2600, now, instant);
+      setParam(g.gain, level * (0.45 + 0.55 * facing) * (1 + open * 0.3), now, instant);
+    }
     if (winBus) {
-      const d = camPos.distanceTo(winPos);
-      toSrc.copy(winPos).sub(camPos).normalize();
-      const facing = smoothstep(0.35, 0.96, toSrc.dot(fwd));
-      const near = clamp((9.0 - d) / 5.0, 0, 1);
-      // Opening the glass: strongest when actually close to AND facing the round window (About)
-      const open = near * facing;
       setParam(winDayLp.frequency, 1050 + open * 2800, now, instant);
       setParam(winNightLp.frequency, 2200 + open * 3000, now, instant);
       setParam(winBus.gain, 0.16 + open * 0.28 + facing * 0.05, now, instant);
@@ -422,7 +499,7 @@ function buildGraph(ctx, buffers, only = null) {
     }
   }
 
-  return { master, comp, mix, update, timers };
+  return { master, comp, mix, update, unbook, timers };
 }
 
 // A soft-mallet glass strike loop (a beating fundamental pair + two inharmonic overtones ringing down across the loop
@@ -468,6 +545,7 @@ async function loadBuffers(ctx, only = null, base = "./", cache = null) {
   if (want("cat")) need.add("purr");
   if (want("window")) { need.add("forestDay"); need.add("forestNight"); }
   if (want("terminal")) need.add("space");
+  for (const name in SETS) if (want(name)) need.add(name);
 
   const entries = await Promise.all(
     [...need].map(async key => {
@@ -476,7 +554,7 @@ async function loadBuffers(ctx, only = null, base = "./", cache = null) {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`audio ${FILES[key]}: ${res.status}`);
       const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
-      const buf = seamless(ctx, decoded);
+      const buf = SETS[key] ? decoded : seamless(ctx, decoded);
       cache?.set(url, buf);
       return [key, buf];
     }),
@@ -567,7 +645,9 @@ export function makeSound(button, only = null) {
     graph.master.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
     if (suspend) {
       fadeTimer = setTimeout(() => {
-        if (!want || document.hidden) ctx?.suspend().catch(() => {});
+        if (want && !document.hidden) return;
+        graph.unbook();
+        ctx?.suspend().catch(() => {});
       }, FADE_OUT * 1000 + 60);
     }
   }
@@ -683,11 +763,11 @@ export function makeSound(button, only = null) {
 
 // Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
 const offlineCache = new Map();
-export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./") {
+export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./", from = 0) {
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.round(sr * seconds), sr);
   const buffers = await loadBuffers(ctx, only, base, offlineCache);
-  const graph = buildGraph(ctx, buffers, only);
+  const graph = buildGraph(ctx, buffers, only, from);
   graph.update(P(...eye), P(...at), night, true);
   // Gentle 0.4 s fade-in and fade-out for clean WAV auditioning
   const m = graph.master.gain;

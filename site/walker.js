@@ -1,27 +1,12 @@
 // The walker: a horned beast, kin to the skull over the bed, that crosses the forest now and then. It comes out from behind
-// the trees on the left, stops to look in at the window, and goes on. Where it is depends only on the time, so renders repeat.
+// the trees on the left, stops to look in at the window, and goes on. Where it is depends only on the time (visit.js), so renders repeat.
 // Shapes are in the beast's own metres: x forward, y up, z to its right, which is the side the window sees.
 import * as THREE from "three";
-import { P } from "./common.js";
 import { WALKER } from "./materials.js";
 import { mat, shared } from "./stage.js";
+import { EVERY, FIRST, SIZE, BREATH, curve, LENGTH, HALT, T1, T2, T3, gone, smooth, FEET, STRIDE, DOWN, LATE } from "./visit.js";
 
-// ---- when it comes
-const EVERY = 95;    // seconds from one visit to the next
-const FIRST = 8;     // the first starts this long after the page opened. Stills and the loading picture (1.8 to 4.6 s) never see it
-const SPEED = 0.62;  // metres a second
-const LOOK = 6;      // seconds it stands and looks in
-const EASE = 1.6;    // seconds to stop, and to set off again
 const SEEN = [6.5, 28.5]; // the seconds of a visit in which the corner of the window that colophon shows could have it in view
-const SIZE = 1.22;
-
-// ---- where it goes: Blender's x and y, between the trees and round the toadstools
-const PATH = [[-7.2, 8.3], [-5, 8.6], [-3.35, 8.95], [-0.9, 9.75], [1.5, 10], [4.3, 10], [6.4, 9.9], [8.6, 9.6]];
-const curve = new THREE.CatmullRomCurve3(PATH.map(([x, y]) => P(x, y, 0)));
-const LENGTH = curve.getLength();
-const STRIDE = 1.62 * SIZE, DOWN = 0.8; // metres to a full stride, and how much of it each foot spends on the ground
-const reach = x => { let i = 0; while (i < 400 && curve.getPointAt(i / 400).x < x) i++; return (i / 400) * LENGTH; };
-const HALT = reach(1.0); // where it stops: its head clear of the window's hub
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -182,8 +167,8 @@ const brush = new Shape(tail, "coat").tube([tail.about, V(-1.08, 1.8), V(-1.17, 
 for (let k = 0; k < 7; k++) { const a = k * 0.9, out = V(Math.cos(a), 0.1, Math.sin(a)).normalize(); brush.lock(V(-1.16, 1.36, 0), V(Math.cos(a) * 0.16, -1, Math.sin(a) * 0.16).normalize(), out, rnd(0.3, 0.42), 0.09, COAT, 0, { as: out, lift: PALE }); }
 
 // ---- legs: two long bones each, solved from where the foot stands. Fore legs bend forwards at the knee, hind legs back at the hock
-const LEGS = [[-0.62, 1, 0, -1], [0.56, 1, 0.25, 1], [-0.62, -1, 0.5, -1], [0.56, -1, 0.75, 1]].map(([x, s, phase, bend]) => { // hip x, side, when it steps, which way it bends
-  const upper = 0.80, lower = 0.92, top = joint(root, 0, 0, true), shin = joint(root, 0, 0, true), part = 89 + Math.round(26 * phase), b = new Shape(shin, "coat"), lift = s > 0 ? 0.1 : -0.3; // the far pair is in shade
+const LEGS = FEET.map(([x, s, phase]) => { // hip x, side, when it steps
+  const bend = Math.sign(x), upper = 0.80, lower = 0.92, top = joint(root, 0, 0, true), shin = joint(root, 0, 0, true), part = 89 + Math.round(26 * phase), b = new Shape(shin, "coat"), lift = s > 0 ? 0.1 : -0.3; // the far pair is in shade
   new Shape(top, "coat").tube([V(0, 0.2), V(0, -0.1), V(0, -upper * 0.6), V(0, -upper)], t => (0.15 - 0.095 * Math.min(1, t * 1.25)) * Math.min(1, 0.45 + t * 2.4), part, { n: 10, steps: 4, lift: y => lift - 0.8 * THREE.MathUtils.smoothstep(y, -0.55, -0.35) }).ball(V(0, -upper), 0.075, part, { n: 12, s: [1, 1.15, 0.9], lift }); // and so are the thighs, under the belly
   b.tube([V(0, 0), V(0, -lower * 0.45), V(0, -lower * 0.92)], t => 0.05 - 0.014 * Math.sin(Math.min(1, t * 1.2) * 2.6), part, { n: 9, steps: 4, lift });
   for (let k = 0; k < 5; k++) { const c = (k / 5) * 6.283; b.lock(V(Math.cos(c) * 0.03, -lower * 0.78, Math.sin(c) * 0.03), V(Math.cos(c) * 0.3, -1, Math.sin(c) * 0.3).normalize(), V(Math.cos(c), 0.2, Math.sin(c)).normalize(), 0.17, 0.075, part, 0, { lift }); }
@@ -225,16 +210,7 @@ export function settle(mesh) {
 }
 const height = (lane, s) => { const f = THREE.MathUtils.clamp(s / LENGTH, 0, 1) * STEPS, i = Math.min(STEPS - 1, Math.floor(f)); return ground[lane][i] + (ground[lane][i + 1] - ground[lane][i]) * (f - i); };
 
-// ---- how far along it is, t seconds into a visit, and how much it is standing still (0..1)
-const smooth = u => u * u * (3 - 2 * u), half = u => u * u * u - (u * u * u * u) / 2;
-const T1 = (HALT - (SPEED * EASE) / 2) / SPEED, T2 = T1 + EASE, T3 = T2 + LOOK, T4 = T3 + EASE;
-function gone(t) {
-  if (t < T1) return [t * SPEED, 0];
-  if (t < T2) { const u = (t - T1) / EASE; return [HALT - (SPEED * EASE) / 2 + SPEED * EASE * (u - half(u)), smooth(u)]; }
-  if (t < T3) return [HALT, 1];
-  if (t < T4) { const u = (t - T3) / EASE; return [HALT + SPEED * EASE * half(u), 1 - smooth(u)]; }
-  return [HALT + (SPEED * EASE) / 2 + (t - T4) * SPEED, 0];
-}
+// ---- as it goes by
 const _hip = V(0, 0), _foot = V(0, 0), _d = V(0, 0), _f = V(0, 0), _q = new THREE.Quaternion(), DOWNWARD = V(0, -1), _lamp = V(0, 0);
 // is it going by where colophon can see it? That view stands still by day, and is drawn only for this (main.js)
 export const passing = time => { const t = (time - FIRST) % EVERY; return t > SEEN[0] && t < SEEN[1]; };
@@ -247,18 +223,18 @@ export function walk(time) {
   const u = Math.min(1, s / LENGTH), p = curve.getPointAt(u), d = curve.getTangentAt(u), beat = ((s - HALT) / STRIDE) * Math.PI * 2, go = 1 - still;
   root.position.copy(p).setY(0); root.rotation.y = Math.atan2(-d.z, d.x);
   const L = 0.62 * SIZE, front = (height(0, s + L) + height(1, s + L)) / 2, rear = (height(0, s - L) + height(1, s - L)) / 2;
-  body.position.y = ((front + rear) / 2) / SIZE - 0.02 + 0.022 * Math.cos(beat * 2 + 0.6) * go + 0.008 * Math.sin(t * 1.5) * still;
+  body.position.y = ((front + rear) / 2) / SIZE - 0.02 + 0.022 * Math.cos(beat * 2 + 0.6) * go + 0.008 * Math.sin(t * BREATH) * still;
   body.rotation.set(0.025 * Math.sin(beat) * go, 0, Math.atan2(front - rear, 2 * L) + 0.014 * Math.sin(beat * 2 + 1.4) * go);
   // as it stands it turns its head to the window; the head nods with each step
   const look = THREE.MathUtils.smoothstep(t, T1 + 0.5, T2 + 1.2) - THREE.MathUtils.smoothstep(t, T3 - 1, T3 + 0.8);
-  neck.rotation.set(0.1 * look, -0.92 * look + 0.05 * Math.sin(beat) * go, 0.05 * Math.sin(beat * 2) * go - 0.05 - 0.1 * look + 0.015 * Math.sin(t * 1.5) * still, "YZX");
+  neck.rotation.set(0.1 * look, -0.92 * look + 0.05 * Math.sin(beat) * go, 0.05 * Math.sin(beat * 2) * go - 0.05 - 0.1 * look + 0.015 * Math.sin(t * BREATH) * still, "YZX");
   head.rotation.set(0.07 * look * Math.sin(t * 0.9), -0.82 * look, -0.42 * look, "YZX");
   tail.rotation.set(0.22 * Math.sin(t * 1.7), 0, 0.08 * Math.sin(t * 1.1));
   lamp.rotation.set(-neck.rotation.x + 0.1 * Math.sin(beat + 0.8) * go, 0, -neck.rotation.z - body.rotation.z + 0.12 * Math.sin(beat * 2 - 0.9) * go + 0.03 * Math.sin(t * 2.2));
   body.updateMatrix();
   for (const l of LEGS) {
-    const c = (s - HALT) / STRIDE + 0.02 + l.phase, n = Math.floor(c), f = c - n, swing = f > DOWN ? (f - DOWN) / (1 - DOWN) : 0;
-    const stand = HALT + (n - 0.02 - l.phase + smooth(swing)) * STRIDE + (DOWN * STRIDE) / 2, lane = l.s > 0 ? 1 : 0, where = stand + l.x * SIZE;
+    const c = (s - HALT) / STRIDE + LATE + l.phase, n = Math.floor(c), f = c - n, swing = f > DOWN ? (f - DOWN) / (1 - DOWN) : 0;
+    const stand = HALT + (n - LATE - l.phase + smooth(swing)) * STRIDE + (DOWN * STRIDE) / 2, lane = l.s > 0 ? 1 : 0, where = stand + l.x * SIZE;
     _foot.set((where - s) / SIZE, height(lane, where) / SIZE + 0.24 * Math.sin(Math.PI * swing) + 0.035, l.s * 0.17);
     _hip.set(l.x, 1.66, l.s * 0.18).applyMatrix4(body.matrix);
     _d.subVectors(_foot, _hip); const a = l.upper, b = l.lower, far = Math.min(_d.length(), (a + b) * 0.999); _d.normalize();

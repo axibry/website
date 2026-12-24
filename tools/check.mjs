@@ -271,7 +271,7 @@ try {
       }));
       check(
         "#sound loads assets and turns on",
-        onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
+        onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 7,
         JSON.stringify({ ...onSt, fetched: audioHits.length })
       );
 
@@ -313,6 +313,25 @@ try {
         "#sound turns off cleanly",
         offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
         JSON.stringify(offSt)
+      );
+
+      // The beast outside is heard as its feet land (visit.js), and not while it is away: recorded offline, as listen.mjs does
+      const tread = await p.evaluate(async () => {
+        const { record } = await import("./sound.js"), { footfalls, FIRST } = await import("./visit.js");
+        const from = 15, about = [[0.2, -0.6, 1.85], [0.35, 4, 1.95]];
+        const [there, away] = [await record(...about, 0, 3, ["steps"], "./", from), await record(...about, 0, 1, ["steps"], "./", 60)];
+        const level = (a, b) => {
+          const x = there.getChannelData(0).subarray((a - from) * there.sampleRate, (b - from) * there.sampleRate);
+          return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+        };
+        const due = footfalls.map(f => f.t + FIRST).filter(t => t > from + 0.4 && t < from + 2.6);
+        const heard = due.filter(t => level(t - 0.03, t + 0.07) > 4 * level(t - 0.22, t - 0.12));
+        return { due: due.length, heard: heard.length, whileAway: Math.max(...away.getChannelData(0).map(Math.abs)) };
+      });
+      check(
+        "the beast's steps are heard as its feet land",
+        tread.due === 3 && tread.heard === 3 && tread.whileAway === 0,
+        JSON.stringify(tread)
       );
     }
 

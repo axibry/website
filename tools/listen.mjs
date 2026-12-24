@@ -1,10 +1,12 @@
-// node tools/listen.mjs out-dir [view,view,…] [seconds] [--only source,source]
-// node tools/listen.mjs --matrix [views] [seconds] [--geom]
+// node tools/listen.mjs out-dir [view,view,…] [seconds] [--only source,source] [--from seconds]
+// node tools/listen.mjs --matrix [views] [seconds] [--geom] [--from seconds]
 // node tools/listen.mjs --geom [views]
 //
 // Renders the cabin's ambient sound (site/sound.js) offline from each view to 16-bit stereo WAVs
 // and prints RMS and peak dBFS levels. Views are home, a station name, optional night- prefix, or "all".
-// --only isolates specific sources (room, window, stove, orrery, terminal, robot, cat).
+// --only isolates specific sources (room, window, stove, orrery, terminal, robot, cat, steps, breath).
+// --from is when on the page's clock to start: 18 unless told otherwise, as the beast outside (steps, breath) walks up to the
+// window. It is heard from about 8 s to 42 s, and stands at the window from 22.4 to 28.4 s (site/visit.js).
 // --matrix prints a view × source RMS & peak dBFS table across views without writing WAVs.
 // --geom prints distance (m) and gaze dot(fwd, toSrc) from each view to each spatial source in AT.
 import { chromium } from "playwright-core";
@@ -30,6 +32,7 @@ const takeOpt = name => {
 const matrix = takeFlag("--matrix");
 const geom = takeFlag("--geom");
 const onlyArg = takeOpt("--only");
+const from = +(takeOpt("--from") ?? 18);
 const only = onlyArg ? onlyArg.split(",").map(s => s.trim()).filter(Boolean) : null;
 
 const HOME = { eye: [-0.1, -5.0, 1.75], at: [0.12, 0, 1.62] };
@@ -140,11 +143,11 @@ if (matrix) {
     const place = resolvePlace(name);
     if (!place) { console.log("no such view:", name); continue; }
     const night = name.startsWith("night-") ? 1 : 0;
-    const stats = await p.evaluate(async ([eye, at, night, seconds, cols]) => {
+    const stats = await p.evaluate(async ([eye, at, night, seconds, cols, from]) => {
       const { record } = await import("./sound.js");
       const out = {};
       for (const col of cols) {
-        const buf = await record(eye, at, night, seconds, col === "ALL" ? null : [col], "./");
+        const buf = await record(eye, at, night, seconds, col === "ALL" ? null : [col], "./", from);
         const n = buf.length, l = buf.getChannelData(0), r = buf.getChannelData(1);
         let sum = 0, peak = 0;
         for (let i = 0; i < n; i++) {
@@ -157,7 +160,7 @@ if (matrix) {
         out[col] = { rms: db(Math.sqrt(sum / (n * 2))), peak: db(peak) };
       }
       return out;
-    }, [place.eye, place.at, night, +seconds, cols]);
+    }, [place.eye, place.at, night, +seconds, cols, from]);
     rows.push({ name, stats });
   }
 
@@ -197,9 +200,9 @@ if (matrix) {
     if (!place) { console.log("no such view:", name); continue; }
     const night = name.startsWith("night-") ? 1 : 0;
     const t = Date.now();
-    const { wav, rms, peak } = await p.evaluate(async ([eye, at, night, seconds, only]) => {
+    const { wav, rms, peak } = await p.evaluate(async ([eye, at, night, seconds, only, from]) => {
       const { record } = await import("./sound.js");
-      const buf = await record(eye, at, night, seconds, only, "./");
+      const buf = await record(eye, at, night, seconds, only, "./", from);
       const n = buf.length, ch = [buf.getChannelData(0), buf.getChannelData(1)];
       const bytes = new DataView(new ArrayBuffer(44 + n * 4));
       const str = (o, s) => [...s].forEach((c, i) => bytes.setUint8(o + i, c.charCodeAt(0)));
@@ -217,7 +220,7 @@ if (matrix) {
       const u = new Uint8Array(bytes.buffer);
       for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
       return { wav: btoa(bin), rms: Math.sqrt(sum / (n * 2)), peak };
-    }, [place.eye, place.at, night, +seconds, only]);
+    }, [place.eye, place.at, night, +seconds, only, from]);
     fs.writeFileSync(path.join(out, `${name}.wav`), Buffer.from(wav, "base64"));
     const db = x => (20 * Math.log10(x || 1e-9)).toFixed(1);
     console.log(`${name.padEnd(16)} rms ${db(rms)} dBFS  peak ${db(peak)} dBFS  ${Date.now() - t} ms`);
