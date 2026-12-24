@@ -7,9 +7,9 @@ Reference for how the 3D cabin stays smooth on weak integrated GPUs (profiled an
 - **Live HUD (`?fps`):** Append `?fps` (optionally with `&ss=1` or `&ss=0.5`) to inspect real-time painted WebGL FPS, worst active frame gap (ignoring idle waits), supersampling scale, canvas dimensions, and `active`/`idle` state.
 - **Offline benchmark (`tools/bench.mjs`):**
   ```sh
-  node tools/bench.mjs [view,view,…] [width] [height] [supersampling] [frames] [--root dir] [--gpu]
+  node tools/bench.mjs [view,view,…] [width] [height] [supersampling] [frames] [--root version] [--gpu]
   ```
-  Defaults to `home,night-home 1280 720 2 15`. Loads `?still`, times `frames` calls of `paint()` (waited for via a 1-pixel `readPixels`), and reports median/fastest ms and ready time. To compare against another branch without switching, check it out in a worktree and pass `--root /tmp/base/site`.
+  Defaults to `home,night-home 1280 720 2 15`. Loads `?still`, times `frames` calls of `paint()` (waited for via a 1-pixel `readPixels`), and reports median/fastest ms and ready time. To compare against another branch, pass `--root look/stone`: it is read from git, with nothing to check out (a folder works too). Leave out `--fast`: llvmpipe's timings say nothing about either of the renderers below.
 - **SwiftShader vs `--gpu`:**
   - Headless Chromium uses SwiftShader (CPU). Fragment shading dominates there, so it ranks fragment-ALU changes and checks byte-exact pixel parity (`shot.mjs` + `cmp`), but says nothing about draw-call overhead, GPU bandwidth, or Early-Z (SwiftShader runs fragment shaders even for occluded fragments; count shaded fragments with an additive render target instead). In SwiftShader, vertex shader code also costs even behind a never-taken runtime `if` — guard mesh-specific vertex paths behind a `#define` (`RIG` for the cats).
   - `--gpu` launches a visible Chromium window reaching the real graphics card (`tools/browser.mjs`). In a ChromeOS Linux container it runs through `virgl`, which adds IPC/driver overhead: compare branches rather than treating `bench.mjs --gpu` numbers as native visitor frame rates.

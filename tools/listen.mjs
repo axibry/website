@@ -12,11 +12,11 @@
 // --heard prints how loud each of those sources seems while everything else plays (ear.mjs), on a laptop's speakers and on
 // headphones: in sones, and as a share of all the rest at that moment. Use it whenever one sound has to be made out among the others.
 // --geom prints distance (m) and gaze dot(fwd, toSrc) from each view to each spatial source in AT.
-// --root dir takes another checkout's site/ folder, to compare two versions.
+// --root listens to another version: a branch, tag, commit or folder (site.mjs).
 import { chromium } from "playwright-core";
-import http from "http";
 import fs from "fs";
 import path from "path";
+import { reader, serve } from "./site.mjs";
 
 const args = process.argv.slice(2);
 const takeFlag = name => {
@@ -31,8 +31,9 @@ const takeOpt = name => {
   return args.splice(i, 2)[1];
 };
 
-const root = path.resolve(takeOpt("--root") ?? path.join(import.meta.dirname, "../site"));
-const { STATIONS } = await import(path.join(root, "stations.js"));
+const version = takeOpt("--root") ?? undefined, read = reader(version);
+const [SOUND, stations] = (await Promise.all([read("sound.js"), read("stations.js")])).map(String);
+const { STATIONS } = await import(`data:text/javascript,${encodeURIComponent(stations)}`);
 const matrix = takeFlag("--matrix");
 const heard = takeOpt("--heard")?.split(",");
 const geom = takeFlag("--geom");
@@ -56,8 +57,7 @@ function resolvePlace(name) {
 
 // Parse AT = { name: [x, y, z], ... } from site/sound.js so --geom works without launching Chromium
 function readSoundPositions() {
-  const src = fs.readFileSync(path.join(root, "sound.js"), "utf8");
-  const block = src.match(/export const AT\s*=\s*\{([\s\S]*?)\};/);
+  const block = SOUND.match(/export const AT\s*=\s*\{([\s\S]*?)\};/);
   if (!block) throw new Error("could not locate `export const AT = {...}` in site/sound.js");
   const at = {};
   for (const m of block[1].matchAll(/(\w+)\s*:\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/g)) {
@@ -68,8 +68,7 @@ function readSoundPositions() {
 
 // Likewise the names of the sources and the compressor's threshold
 function readSoundConstants() {
-  const src = fs.readFileSync(path.join(root, "sound.js"), "utf8");
-  return { sources: JSON.parse(src.match(/export const SOURCES\s*=\s*(\[[^\]]*\])/)[1]), threshold: +src.match(/export const COMP_THRESHOLD\s*=\s*(-?[\d.]+)/)[1] };
+  return { sources: JSON.parse(SOUND.match(/export const SOURCES\s*=\s*(\[[^\]]*\])/)[1]), threshold: +SOUND.match(/export const COMP_THRESHOLD\s*=\s*(-?[\d.]+)/)[1] };
 }
 
 function printGeom(viewSpec) {
@@ -106,33 +105,10 @@ if (geom && !matrix) {
   process.exit(0);
 }
 
-const MT = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".css": "text/css",
-  ".mp3": "audio/mpeg",
-  ".ogg": "audio/ogg",
-  ".wav": "audio/wav",
-};
-const HARNESS = `<!DOCTYPE html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>`;
-
-const srv = http
-  .createServer((q, r) => {
-    const clean = path.normalize(decodeURIComponent(q.url.split("?")[0]));
-    if (clean === "/_listen.html") {
-      r.writeHead(200, { "content-type": "text/html" });
-      r.end(HARNESS);
-      return;
-    }
-    const f = clean === "/_ear.mjs" ? path.join(import.meta.dirname, "ear.mjs") : path.join(root, clean);
-    fs.readFile(f, (e, b) => {
-      r.writeHead(e ? 404 : 200, { "content-type": MT[path.extname(f)] || "application/octet-stream" });
-      r.end(b);
-    });
-  })
-  .listen(0, "127.0.0.1");
-await new Promise(r => srv.once("listening", r));
+const srv = await serve(version, 0, {
+  "_listen.html": '<!DOCTYPE html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>',
+  "_ear.mjs": fs.readFileSync(path.join(import.meta.dirname, "ear.mjs")),
+});
 
 // Runs fn in a page for each view, in three browsers side by side, and gives the results in the views' order. One render in
 // fifty or so hangs or crashes inside Chromium: then, or after LIMIT ms, it is tried again in a new browser
@@ -144,7 +120,7 @@ async function eachView(views, fn, ...rest) {
     const b = await chromium.launch(), p = await b.newPage();
     p.on("pageerror", e => console.log("PAGEERROR", e.message));
     p.on("console", m => { if (m.type() === "error") console.log("CONSOLE", m.text()); });
-    await p.goto(`http://127.0.0.1:${srv.address().port}/_listen.html`);
+    await p.goto(`${srv.url}_listen.html`);
     return [b, p];
   };
   await Promise.all(Array.from({ length: Math.min(3, views.length) }, async () => {
