@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
+import { canvas, cam, scene, renderer, shared, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
 import { sky, animate, hangMoon } from "./extras.js";
 import { walker, settle, passing } from "./walker.js";
 import { places, makeView } from "./view.js";
@@ -14,12 +14,10 @@ import { makeCats, RIG } from "./cats.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
 const IDLE = 1000 / 30;   // ms between frames when smoke, fire, orrery or night stars move
-const SCREEN_MS = 120;    // ms between desk terminal redraws
+const SCREEN_MS = 120;    // ms between frames at the desk, where only the screen of the terminal moves
 const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a live rAF gap longer than this many ms is slow
 const PROBE_SLOW = 18;    // a pure GPU frame over ~18 ms cannot hold 60 fps during camera transitions
-const SCREEN_POS = P(-2.7, 2.88, 1.15);
-const screenNdc = new THREE.Vector3();
 const LIVE_DAY = new Set(["home", "about", "projects", "links"]);
 const LIVE_NIGHT = new Set(["home", "about", "projects", "links", "colophon"]);
 
@@ -29,11 +27,6 @@ function idleMs(t) {
   if (g === "colophon" && passing(t)) return IDLE; // the beast outside, in the corner of the window
   if (g === "writing") return SCREEN_MS;
   return Infinity;
-}
-
-function screenVisible() {
-  screenNdc.copy(SCREEN_POS).project(cam);
-  return screenNdc.z > -1 && screenNdc.z < 1 && Math.abs(screenNdc.x) < 1.25 && Math.abs(screenNdc.y) < 1.25;
 }
 
 // ---- the pointer
@@ -152,7 +145,7 @@ const fpsHud = !STILL && query.has("fps") ? (() => {
 })() : null;
 
 function run() {
-  let last = -Infinity, screenAt = 0, previous = 0, drew = false, wasBusy = false, wasAwake = false, consecutive = 0, slow = 0;
+  let last = -Infinity, previous = 0, drew = false, wasBusy = false, wasAwake = false, consecutive = 0, slow = 0;
   renderer.setAnimationLoop(ms => {
     // A slow graphics card gets fewer pixels. Count slow frames only across consecutive awake frames (including GPU-paced
     // skips while awake) so 30 fps idle skips don't mask slow transitions, and one long gap doesn't look like a slow card
@@ -186,10 +179,6 @@ function run() {
     // Waking after idle skipped frames (0 fps colophon, 8 fps writing, 30 fps home): step by one rAF interval instead of
     // lurching, but keep true elapsed dt after a GPU-paced skip during active travel so camera speed stays constant
     const wakeCap = !wasDrew && !prevAwake && awake ? (hadPrev ? Math.min(0.1, Math.max(1 / 120, gap / 1000)) : 1 / 60) : 0.1;
-    if (!calm.matches && !view.travelling && ms - screenAt >= SCREEN_MS - 4 && screenVisible()) {
-      screen.draw(t);
-      screenAt = ms;
-    }
     draw(t, false, wakeCap, true);
   });
 }
@@ -251,7 +240,7 @@ async function start() {
 
   // Upload procedural textures in small slices so the page stays responsive, then bind all precompiled shaders
   const upload = [];
-  room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) upload.push(t); });
+  room.traverse(o => { if (o.isMesh) for (const k of ["tex", "dial"]) if (o.material.uniforms?.[k]?.value) upload.push(o.material.uniforms[k].value); });
   for (let i = 0; i < upload.length; i++) {
     renderer.initTexture(upload[i]);
     if (step && i % 4 === 3) await step();
