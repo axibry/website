@@ -113,6 +113,7 @@ export const shared = {
   sunDir: { value: sunDir },
   baked: { value: 0 }, // 1 when the model holds the night lamps' light
   night: { value: 0 }, // 0 is day, 1 is night
+  carried: { value: new THREE.Vector4() }, // the walker's lantern: where it is, and 1 while it is out there
   sunMap: { value: shadowRT.depthTexture },
   sunMat: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) },
   // the box of the station being pointed at, and how strongly it glows
@@ -124,14 +125,12 @@ export const shared = {
   crackBox: { value: new THREE.Vector4(1e6, 1e6, 1, 1) }, // far away: until bakeCracks runs, frag works the cracks out itself
 };
 
-export let screen = null; // the desk terminal, initialised while cabin.glb downloads
-let textures = null;
+let textures = null, terminal = null; // painted while cabin.glb downloads
 export function initTextures() {
   if (textures) return;
-  screen = makeScreen();
+  terminal = makeScreen();
   textures = makeTextures();
-  textures.screen = screen.t;
-  screen.draw(1);
+  textures.screen = terminal.map;
 }
 
 const rgb = hex => {
@@ -160,6 +159,7 @@ export function mat(name) {
       sway: { value: new THREE.Vector3(...(o.sway || [0, 0, 0])) },
       seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },
+      ...(name === "screen" && { dial: { value: terminal?.dial || null } }), // the instruments over the terminal's map
     },
   });
 }
@@ -493,6 +493,7 @@ export function warmup(step) {
     jobs.push([mesh, cam_, target]);
   };
   for (const [, kind, o = {}] of Object.values(MATS)) {
+    if (kind === 11) continue; // the walker is in the scene already, with defines of its own
     const side = o.two || kind === 4 ? THREE.DoubleSide : THREE.FrontSide;
     const key = `${kind}|${o.out ? 1 : 0}|${o.sky ? 1 : 0}|${side}`;
     if (seen.has(key)) continue;

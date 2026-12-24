@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { P } from "./common.js";
 import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
 import { skyFrag, smokeVert, smokeFrag } from "./shaders.js";
+import { walker, walk } from "./walker.js";
+
+scene.add(walker);
 
 // The model's vertex colours carry part id, tint and baked shadow; shapes made here need them too
 function plain(geometry) {
@@ -116,6 +119,7 @@ const SMOKE = [
 
 export function animate(t) {
   if (moon) moveMoon();
+  walk(t);
   for (const [spin, speed] of orbits) spin.rotation.z = (t + 9) * speed;
   orrery.rotation.y = t * 0.15;
   orrery.position.y = FLOAT + Math.sin(t) * 0.015;
