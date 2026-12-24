@@ -326,13 +326,19 @@ try {
         };
         const due = footfalls.map(f => f.t + FIRST).filter(t => t > from + 0.4 && t < from + 2.6);
         const heard = due.filter(t => level(t - 0.03, t + 0.07) > 4 * level(t - 0.22, t - 0.12));
-        return { due: due.length, heard: heard.length, whileAway: Math.max(...away.getChannelData(0).map(Math.abs)) };
+        const crickets = async from => {
+          const x = (await record(...about, 1, 1, ["window"], "./", from)).getChannelData(0);
+          return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+        };
+        const hush = (await crickets(25)) / (await crickets(65));
+        return { due: due.length, heard: heard.length, whileAway: Math.max(...away.getChannelData(0).map(Math.abs)), hush };
       });
       check(
         "the beast's steps are heard as its feet land",
         tread.due === 3 && tread.heard === 3 && tread.whileAway === 0,
         JSON.stringify(tread)
       );
+      check("the crickets fall quiet for it, by night", tread.hush > 0.25 && tread.hush < 0.5, JSON.stringify(tread));
     }
 
     // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night. On the hand-driven clock: holding still
