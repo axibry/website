@@ -1,10 +1,10 @@
-# Look ideas, not tried yet
+# Look ideas, not settled yet
 
-Four ideas for bringing the room closer to `refs/inspo_desert.png` and `refs/temperate.png`, in the order they seem worth trying. Nobody has mocked them up. Facts about today's room were checked on 22 December 2026; the approaches are suggestions, untested unless it says so.
+Three ideas for bringing the room closer to `refs/inspo_desert.png` and `refs/temperate.png`, in the order they seem worth trying. Each is mocked up on a branch of its own (`look/stone`, `look/rust`, `look/panel-edges`) and waits for the owner. Facts about today's room were checked on 22 December 2026; the approaches are suggestions, untested unless it says so.
 
 For each: render variants side by side, let the owner pick, and only then build it, on its own `look/*` branch. The geometry ones need a rebuild; all of them need the pictures remade at the end (`AGENTS.md`).
 
-Already settled: smoke and smooth wall shadows are in. New pen strokes and shafts of light from the window were turned down. A jade window with an open middle, and a stove gilded with suns, are mocked up and wait for the owner.
+Already settled: smoke, smooth wall shadows and a beast that passes outside the window (`site/walker.js`) are in. New pen strokes and shafts of light from the window were turned down. A jade window with an open middle, and a stove gilded with suns, are mocked up and wait for the owner; that window would also show the beast's middle, which the crystal hub hides while it looks in.
 
 ## 1. Fitted, mossy stone instead of lavender blocks
 
@@ -21,15 +21,7 @@ Already settled: smoke and smooth wall shadows are in. New pen strokes and shaft
 - **Carving: not the front beam.** That was the first idea, but on a wide screen the navigation bar hides nearly all of it from `home`; only phones show it. Carve the bed's lintel and corbels (`# carved timber alcove frame`), which `home` and `links` both show, or the beam over the window at y=1.6.
 - **Start with** a painted texture on a thin `sheet` just proud of the wood. The table's `apron` (`apronTex` in `textures.js`) already does this.
 
-## 3. A creature passing outside the window
-
-- **Why:** the forest never does anything. A rare visitor would make it feel inhabited, and reward staying.
-- **Where it can be seen** (tried with 3 m stand-ins): crossing at about y=9.7, from x=-3 to 4, it shows well from `home` (about a fifth of the picture's height) and `about` (a third). At y=17 it is lost behind the mushrooms and haze. In the middle it passes behind the window's crystal hub, so settle the jade window first: that one has no hub.
-- **Start with** something that drifts or floats, large, slow and calm. That needs only its position moved. Walking needs a walk cycle in `vert`, like the cats' `_RIG`.
-- **How:** build it in `outside()` with an `o_` material, which leaves it out of the sun's shadow and hides it when the window is out of view. Move it in `extras.js`, as the moon is, and leave it out of the matrix freeze in `main.js`.
-- **Watch out:** work out when it passes from `time`, not `Math.random`, so that renders repeat. Keep it out of sight at 1.8 to 4.6 s: stills and reduced motion show 3.2 s, and the loading picture loops over the rest. At night it needs a glow or a pale edge to be seen at all.
-
-## 4. Inked, hand-drawn edges on the text panels
+## 3. Inked, hand-drawn edges on the text panels
 
 - **Why:** every line in the room wanders like a pen's, and then the panel, its buttons and its quotes have ruler-straight borders.
 - **How** (tried on the live panel by day, and it works): `border-image` with a small repeating SVG that holds the ink line, the paper to its right and the shadow to its left. It stays put while the text scrolls, where a pseudo-element would scroll away.

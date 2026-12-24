@@ -34,9 +34,10 @@ export const vert=`invariant gl_Position; in vec4 color; in vec3 _lamp; out vec3
 // frame (Blender's axes), q
 #ifdef RIG
 in vec4 _rig; uniform float rig;
-uniform mat4 catW[2],catL[2],tailM[${2 * TAIL_JOINTS}]; uniform vec4 headQ[2],earQ[4],breath[2],blink; uniform vec3 headP[2],earP[4],eyeC[4],eyeU[4],breathC[2]; uniform vec2 tailS[2];
+uniform mat4 catW[2],catL[2],tailM[${2 * TAIL_JOINTS}]; uniform vec4 headQ[2],neckQ[2],crane[2],earQ[4],breath[2],blink; uniform vec3 headP[2],earP[4],eyeC[4],eyeU[4],breathC[2]; uniform vec2 tailS[2];
 vec3 qrot(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 vec4 qpart(vec4 q,float h){ float a=acos(clamp(q.w,-1.,1.)),s=sin(a); return s<1e-5?vec4(0,0,0,1):vec4(q.xyz*(sin(h*a)/s),cos(h*a)); }
+vec2 ramp(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return vec2(t*t*(3.-2.*t),6.*t*(1.-t)/(b-a)); } // smoothstep and its slope
 void pose(inout vec3 p,inout vec3 n){
  int g=int(_rig.x*31.+.5),c=g>8?1:0,k=g-8*c; vec3 q=(catL[c]*vec4(p,1.)).xyz,m=mat3(catL[c])*n;
  if(k==3||k==4){ int e=2*c+k-3; q=earP[e]+qrot(earQ[e],q-earP[e]); m=qrot(earQ[e],m); }
@@ -45,10 +46,26 @@ void pose(inout vec3 p,inout vec3 n){
   if(u>0.){ int j=int(u); mat4 T; if(j>=${TAIL_JOINTS}) T=tailM[c*${TAIL_JOINTS}+${TAIL_JOINTS - 1}]; else { float f=smoothstep(0.,1.,fract(u)); T=(j>0?tailM[c*${TAIL_JOINTS}+j-1]:mat4(1.))*(1.-f)+tailM[c*${TAIL_JOINTS}+j]*f; }
    q=(T*vec4(q,1.)).xyz; m=mat3(T)*m; } }
  q+=breath[c].x*_rig.z*(q-breathC[c])*breath[c].yzw;
- if(_rig.y>0.){ vec4 r=qpart(headQ[c],_rig.y); q=headP[c]+qrot(r,q-headP[c]); m=qrot(r,m); }
+ vec3 o=q;
+ if(_rig.y>0.){ vec4 r=qpart(k==1?neckQ[c]:headQ[c],_rig.y); q=headP[c]+qrot(r,q-headP[c]); m=qrot(r,m); }
+ // craning: the head goes all the way, the sitting one's body the higher up the more, the lying one's the nearer its neck
+ if(k<7){ float u=1.; vec3 g=vec3(0),T=crane[c].xyz;
+  if(k==1&&c==0){ vec2 z=ramp(.05,.26,o.z); u=z.x; g.z=z.y; }
+  else if(k==1){ vec2 d=o.xy-headP[1].xy; float l=max(length(d),1e-4); vec2 a=ramp(.15,.045,l),z=ramp(.02,.1,o.z); u=a.x*z.x; g=vec3(d/l*a.y*z.x,a.x*z.y); }
+  m=normalize(m-g*dot(T,m)/(1.+dot(T,g)));
+  float t=crane[c].w*u,S=sin(t),C=cos(t); mat2 R=mat2(C,S,-S,C); vec2 h=headP[c].xy;
+  q+=T*u; q.xy=h+R*(q.xy-h); m.xy=R*m.xy; }
  p=(catW[c]*vec4(q,1.)).xyz; n=mat3(catW[c])*m; }
 #endif
-void main(){ vec4 w=modelMatrix*vec4(position,1.); vec3 nw=mat3(modelMatrix)*normal;
+#ifdef WALKER
+uniform mat4 joints[WALKER]; // the beast outside (walker.js): color.a is the joint that moves this point
+#endif
+void main(){
+#ifdef WALKER
+ mat4 J=joints[int(color.a+.5)]; vec4 w=J*vec4(position,1.); vec3 nw=mat3(J)*normal;
+#else
+ vec4 w=modelMatrix*vec4(position,1.); vec3 nw=mat3(modelMatrix)*normal;
+#endif
 #ifdef RIG
  if(rig>.5&&_rig.x>.01){ vec3 p=w.xyz; pose(p,nw); w.xyz=p; }
 #endif
@@ -74,7 +91,10 @@ export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam,sheen;
+uniform float night,gleam,sheen; uniform vec4 carried; // the walker's lantern
+#if KIND==11
+uniform vec3 hues[HUES];
+#endif
 ${NOISE}
 #if KIND==2
 ${VORO}
@@ -130,7 +150,9 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
 #endif
 void main(){
  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 Vd=normalize(cameraPosition-vP); vec3 c=base; float ink=0.,id=vC.r,w=px;
-#if KIND!=4 && KIND!=10
+#if KIND==11
+ int hue_=int(vC.g+.5); c=hues[hue_]; bool shines=hue_>=HUES-2; // vC: part, colour, how much lighter than its shape says, joint
+#elif KIND!=4 && KIND!=10
  c=mix(c,hue(c,(vC.g-.5)*.5)*(.82+.36*vC.g),jit);
 #endif
 #if IS_SKY==1
@@ -175,6 +197,9 @@ void main(){
  float s=OUTSIDE>0?2.2:9.; vec2 q=p*s+id*20.; float n=fbm(q*1.6)*5.; ink=ln(fract(n)-.5,w*.75)*step(.5,vn(q*2.7))*fine(q*1.6,.5)*.9; c*=mod(floor(n),2.)==0.?1.:.88; if(OUTSIDE==0) ink=max(ink*.0,ln(vUv.x-.5,w*.7));
 #elif KIND==8
  float v=vUv.y*22.+id*5.; float b=floor(v/2.); if(h1(b+id*3.)>.62){ float z=abs(fract(vUv.x*14.)-.5)*1.4; float y=fract(v/2.)-.15; c=y>z?hue(c,1.1)*1.15:c; ink=ln(y-z,w*.8)*fine(vec2(vUv.x*14.,v),.4); } ink=max(ink,ln(fract(v/2.+.5)-.5,w*.7)*fine(vec2(v),.4));
+#elif KIND==11
+ vec2 q=vec2(vUv.x*4.5+h1(floor(vUv.y*15.))*7.,vUv.y*15.); float row=floor(q.y); // short strokes, lying along u
+ ink=ln(fract(q.y)-.5+.3*sin(q.x*2.3+row*2.),w*.7)*step(.6,h2(vec2(row,floor(q.x))+id*9.))*smoothstep(0.,.2,fract(q.x))*fine(q,.6)*(hue_==0?.85:0.);
 #elif KIND==10
  vec2 q=vec2(vP.x*.7+vP.z*.7,vP.y)*9.; float f=fbm(vec2(q.x*1.2,q.y*.8-time*2.2)+id)+.22-(q.y-5.6)*.12; c=f>.8?vec3(1.,.96,.7):f>.6?vec3(1.,.75,.2):f>.42?vec3(1.,.42,.12):vec3(.8,.16,.2);
 #endif
@@ -185,12 +210,27 @@ void main(){
  if(base.r>.9&&base.g>.7&&base.b<.5) lit*=1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.);
 #endif
 #elif OUTSIDE==1
- float b=fbm(p*1.1+3.);
- if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82); }
- if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5; vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
+#if KIND==11
+ float b=.5+2.*(hue_>0||gl_FrontFacing?vC.b:-.6), m0=.55; // no patches of light: they belong to the forest, and would slide over him as he walks. The inside of his coat is dark
+#else
+ float b=fbm(p*1.1+3.), m0=0.;
+#endif
+ if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82);
+#if KIND==11
+  if(hue_==0) lit=I>.3?c*(.95+.1*fract(vC.b*60.+.5)):I>.12?c*vec3(.76,.71,.88):c*vec3(.5,.48,.82); // his coat: no highlight, but a half-tone, and no two locks quite alike
+#endif
+ }
+ if(night>0.){ float m=dot(N,normalize(vec3(-.25,.85,-.35)))+b*.5+m0; vec3 nl=m>.95?c*vec3(.4,.66,.86)+vec3(.05,.12,.2):m>.3?c*vec3(.2,.34,.56)+vec3(.015,.04,.11):c*vec3(.1,.14,.34)+vec3(.015,.02,.085);
   vec3 G=${GATE}-vP; float g2=dot(G,G); float g=clamp(dot(N,G)*inversesqrt(g2)*.6+.4,0.,1.)/(1.+g2*(1./14.))+(b-.5)*.1; if(g>.12) nl=mix(nl,c*vec3(1.,.74,.42),g>.3?.8:.4); // the gate lights the path
+  if(carried.w>0.){ vec3 K=carried.xyz-vP; float k2=dot(K,K), k=clamp(dot(N,K)*inversesqrt(k2)*.65+.35,0.,1.)/(1.+k2*1.5)+(b-.5)*.1; if(k>.13) nl=mix(nl,c*vec3(1.1,.78,.42)+vec3(.05,.02,0.),k>.36?.92:.5); } // and the lantern what it passes
+#if KIND==11
+  if(hue_==HUES-3) nl=c*(m>.6?1.12:.86)+.05;
+#endif
   if(gleam>0.) nl=c*(m>.6?1.12:.86)+.05; // mushrooms make their own light
   lit=night<1.?mix(lit,nl,night):nl; }
+#if KIND==11
+ if(shines) lit=(dot(N,Vd)>.6?mix(c,vec3(1.,1.,.9),.6):c)*mix(vec3(1.),vec3(.98,.74,.46),night)*(1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.));
+#endif
 #else
  float ao=vC.b; float sun=dot(N,sunDir)>.05?step(.5,shadow()):0.;
  float edge=(fbm(p*5.)-.5)*.07; float dark=0.;
@@ -224,7 +264,12 @@ void main(){
  float dist=-vV.z; float lw=lineW;
 #if OUTSIDE==1
  // stepped aerial perspective, teal, then rose, against the gold sky
- float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.; vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
+#if KIND==11
+ float af=shines?0.:clamp((length(carried.xyz-cameraPosition)-5.2)/49.,0.,1.); // by how far off his lantern is, so all of him the same: the edge of a step would slide over him. Less than the trees there, so that he stands out
+#else
+ float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.;
+#endif
+ vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
 #if KIND!=6
  lit=mix(lit,air,af*.72);
 #endif
@@ -235,7 +280,12 @@ void main(){
 #if KIND!=6 && KIND!=10
  lit=mix(lit,inkc,clamp(ink,0.,1.));
 #endif
- oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id,seed,clamp(lw,0.,1.),OUTSIDE>0?1.:hot*.9);
+#if KIND==11
+ oI=vec4(id,seed+float(hue_)/255.,clamp(lw,0.,1.),1.); // a line between two colours, too
+#else
+ oI=vec4(id,seed,clamp(lw,0.,1.),OUTSIDE>0?1.:hot*.9);
+#endif
+ oC=vec4(lit,1.); oN=vec4(N,dist);
 #endif
 }`;
 export const postFrag=`precision highp float; in vec2 vUv; in vec3 vRay; out vec4 o; uniform sampler2D tC,tN,tI; uniform vec2 res; uniform float lw,time,night; uniform vec3 camFwd,NL[${NIGHT_LAMPS}],NCW[${NIGHT_LAMPS}]; uniform float NL2[${NIGHT_LAMPS}];

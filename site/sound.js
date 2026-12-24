@@ -1,9 +1,11 @@
 // Ambient sound for the cabin: CC0 / Public Domain field recordings placed in the room,
 // paired with subtle Web Audio hums for the stove boiler, orrery, desk terminal and dozing robot.
+// The beast that goes by outside is heard as well: its steps land when its feet do (visit.js), and the crickets hush for it.
 // Nothing is fetched until the visitor turns sound on. The listener rides on the camera,
 // and day/night forest ambience cross-fades with shared.night.
 import * as THREE from "three";
-import { P } from "./common.js";
+import { P, calm } from "./common.js";
+import { EVERY, FIRST, BREATH, T2, T3, gone, along, footfalls } from "./visit.js";
 
 // Where each sound stands, in Blender coordinates (x right, y toward window, z up)
 export const AT = {
@@ -15,7 +17,7 @@ export const AT = {
   cat:      [-1.05, 2.54, 1.15], // driftwood cat tree beside the window (About)
 };
 
-export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat"];
+export const SOURCES = ["room", "window", "stove", "orrery", "terminal", "robot", "cat", "steps", "breath"];
 export const COMP_THRESHOLD = -10;
 
 // The orrery's ring speeds and its whole turn in rad/s, as in extras.js (RINGS, animate): they time its chimes
@@ -28,7 +30,17 @@ export const FILES = {
   forestDay:    "assets/audio/forest-day.mp3",
   forestNight:  "assets/audio/forest-night.mp3",
   space:        "assets/audio/space.mp3",
+  steps:        "assets/audio/steps.mp3",
+  breath:       "assets/audio/breath.mp3",
 };
+// Not loops but sets of short sounds, one every so many seconds, each played by itself (voice)
+const SETS = { steps: 1, breath: 2 };
+// What window glass does to them. The thinner the pane, the higher up it starts to dull, and this is thin old glass, 2 mm: next to 250 Hz
+// it takes 3 dB more off at 500 Hz, 9 at 1000, 15 at 2000 and 16 at 4000, and one high shelf follows that to within a decibel
+const GLASS = { hz: 800, db: -16 };
+const THUD = { hz: 160, db: -5 }; // less of the very lowest, which the stove hides anyway and small speakers can't play
+const ECHO = 0.45; // how much of the room's echo goes with it
+const HUSH = 0.65; // how much of the crickets' song stops while it is near
 
 const STORE = "cabin-sound";
 const FADE_IN = 0.9;
@@ -115,6 +127,30 @@ function loopNode(ctx, buf, rate = 1, offset = 0) {
   return s;
 }
 
+// The room's answer to a sound that comes in from outside, softly and for about a third of a second: noise that dies away,
+// one for each ear, the same every time
+function makeEcho(ctx) {
+  const sr = ctx.sampleRate, n = Math.round(sr * 0.3), buf = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    let seed = 7 + c, low = 0, lower = 0, sum = 0;
+    for (let i = 0; i < n; i++) {
+      seed = (seed * 16807) % 2147483647;
+      low += (seed / 1073741823.5 - 1 - low) * 0.2; // nothing much over 1500 Hz, where the rugs and quilts take it,
+      lower += (low - lower) * 0.02; // nor under 140, where it would boom
+      d[i] = (low - lower) * Math.min(1, i / (0.012 * sr)) * Math.exp(-i / (0.055 * sr));
+      sum += d[i] * d[i];
+    }
+    for (let i = 0; i < n; i++) d[i] /= Math.sqrt(sum);
+  }
+  const echo = ctx.createConvolver();
+  echo.channelCount = 1;
+  echo.channelCountMode = "explicit";
+  echo.normalize = false;
+  echo.buffer = buf;
+  return echo;
+}
+
 // Build the full cabin audio graph onto any BaseAudioContext (live AudioContext or OfflineAudioContext)
 function buildGraph(ctx, buffers, only = null) {
   const want = name => !only || only.includes(name);
@@ -172,7 +208,7 @@ function buildGraph(ctx, buffers, only = null) {
   }
 
   // ---- 2. Alien forest outside the great round window (stereo, day/night crossfade + glass filter)
-  let winDayGain = null, winNightGain = null, winDayLp = null, winNightLp = null, winPan = null, winBus = null;
+  let winDayGain = null, winNightGain = null, winDayLp = null, winNightLp = null, winPan = null, winBus = null, crickets = null;
   if (want("window")) {
     winBus = ctx.createGain();
     winBus.gain.value = 0.24;
@@ -193,7 +229,8 @@ function buildGraph(ctx, buffers, only = null) {
     winNightLp.Q.value = 0.55;
     winNightGain = ctx.createGain();
     winNightGain.gain.value = 0;
-    loopNode(ctx, buffers.forestNight, 1, 0.7).connect(winNightLp).connect(winNightGain).connect(winPan);
+    crickets = ctx.createGain(); // see hush()
+    loopNode(ctx, buffers.forestNight, 1, 0.7).connect(winNightLp).connect(crickets).connect(winNightGain).connect(winPan);
 
     winPan.connect(winBus).connect(addBus("window"));
   }
@@ -370,8 +407,92 @@ function buildGraph(ctx, buffers, only = null) {
     loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(g).connect(foc).connect(pan).connect(addBus("cat"));
   }
 
+  // ---- 8. The beast outside (walker.js): every footfall as that foot comes down, and the breath of something large that has
+  // come to smell the window. All of it comes in through the window, so what counts is how near to that the beast is
+  const voices = [], waiting = new Set(); // waiting: booked, and not over yet
+  const cues = []; // what it does in one visit, each { t: seconds into the visit, play(when, visit) }
+  const nearest = Math.min(...footfalls.map(f => f.at.distanceTo(winPos))); // metres from the window: there its steps are loudest
+  let echo = null;
+  if (want("steps") || want("breath")) {
+    const wet = ctx.createGain();
+    wet.gain.value = ECHO;
+    echo = makeEcho(ctx);
+    echo.connect(wet).connect(master);
+  }
+  // the spot on the window that a sound out there comes in by, on its way to the camera. From behind the wall, that is the window's edge
+  const spot = new THREE.Vector3();
+  const entry = at => spot.lerpVectors(camPos, at, (winPos.z - camPos.z) / (at.z - camPos.z)).sub(winPos).clampLength(0, 1.2).add(winPos);
+  function voice(name, level, lead) { // lead: seconds from the start of a sound to its moment, such as the weight coming down
+    const glass = ctx.createBiquadFilter(), thud = ctx.createBiquadFilter(), g = ctx.createGain(), pan = makePanner(ctx, AT.window, 4, 0.85), bus = addBus(name);
+    glass.type = "highshelf";
+    glass.frequency.value = GLASS.hz;
+    glass.gain.value = GLASS.db;
+    thud.type = "lowshelf";
+    thud.frequency.value = THUD.hz;
+    thud.gain.value = THUD.db;
+    glass.connect(thud).connect(g).connect(pan).connect(bus).connect(echo);
+    voices.push({ g, level });
+    return (t, at, pick, gain, rate = 1) => cues.push({ t, play(when, visit) {
+      const s = ctx.createBufferSource(), v = ctx.createGain(), sounds = Math.round(buffers[name].duration / SETS[name]);
+      s.buffer = buffers[name];
+      s.playbackRate.value = rate;
+      v.gain.value = gain * Math.min(1, nearest / at.distanceTo(winPos)) ** 4;
+      const start = Math.max(ctx.currentTime, when - lead / rate);
+      entry(at);
+      pan.positionX.setValueAtTime(spot.x, start);
+      pan.positionY.setValueAtTime(spot.y, start);
+      pan.positionZ.setValueAtTime(spot.z, start);
+      s.connect(v).connect(glass);
+      s.start(start, (pick(visit) % sounds) * SETS[name], SETS[name] - 0.03);
+      waiting.add(s);
+      s.onended = () => waiting.delete(s);
+    } });
+  }
+  if (want("steps")) {
+    const step = voice("steps", 0.53, 0.095);
+    // the fore feet carry more of it. No two steps running are the same, nor two visits
+    footfalls.forEach(({ t, at, fore }, i) => step(t, at, visit => i * 3 + (i >> 3) + visit * 5, (fore ? 1 : 0.78) * (1 + 0.16 * Math.sin(i * 7.3)), 1 + 0.05 * Math.sin(i * 4.7)));
+  }
+  if (want("breath")) { // four blows, then four sniffs
+    const breathe = voice("breath", 0.26, 0.05), nose = t => along(gone(t)[0] + 1.6).setY(2.7);
+    // it breathes out as its flanks fall (walker.js), more softly on the move, and as they rise at the window it smells the air
+    for (let k = 0; k < 8; k++) { const t = ((k + 0.25) * TAU) / BREATH; breathe(t, nose(t), visit => (k + visit) % 4, t > T2 - 1 && t < T3 ? 1 : 0.45); }
+    [1.5, 2.1, 2.75].forEach((wait, n) => breathe(T2 + wait, nose(T2), visit => 4 + ((n + visit) % 4), 0.55 + 0.1 * n));
+  }
+  // Book everything heard between two moments of the page's clock. shift: what turns that clock into the audio's
+  function book(a, b, shift) {
+    for (let visit = Math.max(0, Math.floor((a - FIRST) / EVERY)); cues.length; visit++) {
+      const start = FIRST + visit * EVERY;
+      if (start + cues[0].t >= b) return;
+      for (const c of cues) if (start + c.t >= a && start + c.t < b) c.play(start + c.t + shift, visit);
+    }
+  }
+  let booked = 0;
+  // when the sound goes off, the audio's clock stands still but the beast walks on: what it was about to do would come too late
+  function unbook() {
+    for (const s of waiting) s.stop();
+    waiting.clear();
+    booked = 0;
+  }
+  if (cues.length) {
+    cues.sort((a, b) => a.t - b.t);
+    if (!(ctx instanceof OfflineAudioContext)) timers.push(setInterval(() => { // record() books its own
+      if (ctx.state !== "running" || calm.matches) return; // with less motion asked for, it never comes
+      const now = performance.now() / 1000, lag = ctx.outputLatency || 0, a = Math.max(booked, now + lag + 0.1); // any sooner would be too late
+      booked = now + lag + 1.2;
+      book(a, booked, ctx.currentTime - now - lag);
+    }, 500));
+  }
+
+  // The crickets fall quiet for the beast, as they do for anything that heavy: they feel it before you hear it, and take their time to
+  // start again. time: seconds on the page's clock, when: the same moment on the audio's
+  function hush(time, when, instant = false) {
+    const t = calm.matches ? -1 : (time - FIRST) % EVERY; // seconds into a visit. With less motion asked for, there are none
+    setParam(crickets.gain, 1 - HUSH * (smoothstep(0, 8, t) - smoothstep(T3 + 4, T3 + 22, t)), when, instant);
+  }
+
   // Update AudioListener orientation/position, directional gaze focus, window glass occlusion, and day/night crossfade
-  function update(eye, at, night = 0, instant = false) {
+  function update(eye, at, night = 0, instant = false, time = performance.now() / 1000) {
     const now = ctx.currentTime;
     camPos.copy(eye);
     fwd.copy(at).sub(eye).normalize();
@@ -404,11 +525,11 @@ function buildGraph(ctx, buffers, only = null) {
       setParam(s.gain.gain, gain, now, instant);
     }
 
+    toSrc.copy(winPos).sub(camPos).normalize();
+    const facing = smoothstep(0.35, 0.96, toSrc.dot(fwd));
+    for (const { g, level } of voices) setParam(g.gain, level * (0.45 + 0.55 * facing), now, instant);
     if (winBus) {
-      const d = camPos.distanceTo(winPos);
-      toSrc.copy(winPos).sub(camPos).normalize();
-      const facing = smoothstep(0.35, 0.96, toSrc.dot(fwd));
-      const near = clamp((9.0 - d) / 5.0, 0, 1);
+      const near = clamp((9.0 - camPos.distanceTo(winPos)) / 5.0, 0, 1);
       // Opening the glass: strongest when actually close to AND facing the round window (About)
       const open = near * facing;
       setParam(winDayLp.frequency, 1050 + open * 2800, now, instant);
@@ -419,10 +540,11 @@ function buildGraph(ctx, buffers, only = null) {
       setParam(winNightGain.gain, Math.sin(n * Math.PI * 0.5) * 0.66, now, instant);
       // Gentle stereo pan toward the window without collapsing stereo width
       setParam(winPan.pan, clamp(toSrc.dot(right) * 0.45, -0.45, 0.45), now, instant);
+      hush(time, now, instant);
     }
   }
 
-  return { master, comp, mix, update, timers };
+  return { master, comp, mix, update, hush, book, unbook, timers };
 }
 
 // A soft-mallet glass strike loop (a beating fundamental pair + two inharmonic overtones ringing down across the loop
@@ -468,6 +590,7 @@ async function loadBuffers(ctx, only = null, base = "./", cache = null) {
   if (want("cat")) need.add("purr");
   if (want("window")) { need.add("forestDay"); need.add("forestNight"); }
   if (want("terminal")) need.add("space");
+  for (const name in SETS) if (want(name)) need.add(name);
 
   const entries = await Promise.all(
     [...need].map(async key => {
@@ -476,7 +599,7 @@ async function loadBuffers(ctx, only = null, base = "./", cache = null) {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`audio ${FILES[key]}: ${res.status}`);
       const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
-      const buf = seamless(ctx, decoded);
+      const buf = SETS[key] ? decoded : seamless(ctx, decoded);
       cache?.set(url, buf);
       return [key, buf];
     }),
@@ -567,7 +690,9 @@ export function makeSound(button, only = null) {
     graph.master.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
     if (suspend) {
       fadeTimer = setTimeout(() => {
-        if (!want || document.hidden) ctx?.suspend().catch(() => {});
+        if (want && !document.hidden) return;
+        graph.unbook();
+        ctx?.suspend().catch(() => {});
       }, FADE_OUT * 1000 + 60);
     }
   }
@@ -683,12 +808,14 @@ export function makeSound(button, only = null) {
 
 // Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
 const offlineCache = new Map();
-export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./") {
+export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./", from = 0) {
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.round(sr * seconds), sr);
   const buffers = await loadBuffers(ctx, only, base, offlineCache);
   const graph = buildGraph(ctx, buffers, only);
-  graph.update(P(...eye), P(...at), night, true);
+  graph.update(P(...eye), P(...at), night, true, from);
+  graph.book(from, from + seconds, -from);
+  if (graph.mix.window) for (let t = 0.1; t < seconds; t += 0.1) graph.hush(from + t, t);
   // Gentle 0.4 s fade-in and fade-out for clean WAV auditioning
   const m = graph.master.gain;
   m.setValueAtTime(0.0001, 0);

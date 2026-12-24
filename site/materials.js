@@ -1,4 +1,4 @@
-// name: [base colour, pattern, options (gleam: how much it glows at night)].  Patterns: 0 plain 1 wood 2 plaster 3 stone 4 texture 5 metal 6 glow 7 foliage 8 cloth 9 glass 10 fire
+// name: [base colour, pattern, options (gleam: how much it glows at night)].  Patterns: 0 plain 1 wood 2 plaster 3 stone 4 texture 5 metal 6 glow 7 foliage 8 cloth 9 glass 10 fire 11 the walker
 export const MATS={
  floor:["#d48648",1,{jit:.5}], roof:["#b85c42",1,{jit:.45}], beam:["#9c433b",1], wood:["#d9772f",1], wood2:["#a8483a",1], trim:["#8c3350",1], cutwood:["#f6cf86",0], dark:["#2a1230",0],
  plaster:["#eda47e",2,{two:1}], stone:["#9383ba",3,{jit:.8}], slate:["#6e6c9e",3], frieze:["#fff",4], glyph:["#fff",4,{gleam:1}],
@@ -9,4 +9,7 @@ export const MATS={
  cloth1:["#e8364c",0,{two:1}], flagB:["#22a7a2",0,{two:1}], flagC:["#ffbe3d",0,{two:1}], flagD:["#7f45c0",0,{two:1}], flagE:["#ff7fa6",0,{two:1}], fringe:["#f7dc9a",0,{lw:.35}], cord:["#5b2a78",0], cable1:["#3a55d0",0], cable2:["#e2366a",0], cable3:["#24b09a",0], herb:["#e8723a",0,{lw:.6}], leafA:["#2fae6a",7,{two:1}], leafB:["#1fa3a0",7,{two:1}], shroom:["#f25a7a",0],
  glowcyan:["#7dfbe8",6], glowwarm:["#ffd05a",6], glowpink:["#ff86b4",6], fire:["#ffb02e",10], screen:["#fff",6,{tex:1}], dial:["#fff",4],
  o_ground:["#2f9c78",7,{out:1}], o_trunk:["#5c3f94",1,{out:1}], o_leafA:["#18a08c",7,{out:1,two:1,sway:[.05,2,2.5]}], o_leafB:["#ef5f8c",7,{out:1,two:1,sway:[.05,2,2.5]}], o_leafC:["#f79a5a",7,{out:1,sway:[.05,0,0]}], o_fern:["#7fce5a",7,{out:1,two:1,sway:[.032,1,0]}], o_shroom:["#ff7a3c",0,{out:1,gleam:1}], o_shroom2:["#f24f9a",0,{out:1,gleam:1}], o_stem:["#ffe2b0",0,{out:1}], o_rock:["#8f8fd0",3,{out:1}],
+ o_walker:["#fff",11,{out:1,two:1,jit:0}],
  o_gate:["#4a62b8",3,{out:1}], o_glow:["#fff2a0",6,{out:1}], o_portal:["#fff0b0",6,{out:1}], o_portal2:["#ff9a5c",6,{out:1}], o_planet:["#ea568e",0,{sky:1}], o_ring:["#fff4c4",0,{sky:1,two:1}], o_moon:["#bff0e0",0,{sky:2}] };
+// the beast outside (walker.js): one mesh in many colours. The last three glow, in this order: mushrooms at night, eyes and lamp always
+export const WALKER={ coat:"#f8e2bd", face:"#fff1da", mark:"#3a2766", horn:"#eab04a", hoof:"#2b1a44", moss:"#3fa66b", stem:"#ffe2b0", sprig:"#86cf5c", strap:"#d8344a", brass:"#f5b83a", shroom:"#ff7a3c", eye:"#ffe06a", lamp:"#ffd05a" };

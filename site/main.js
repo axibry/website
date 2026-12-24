@@ -6,6 +6,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, screen, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
 import { sky, animate, hangMoon } from "./extras.js";
+import { walker, settle, passing } from "./walker.js";
 import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
@@ -22,9 +23,10 @@ const screenNdc = new THREE.Vector3();
 const LIVE_DAY = new Set(["home", "about", "projects", "links"]);
 const LIVE_NIGHT = new Set(["home", "about", "projects", "links", "colophon"]);
 
-function idleMs() {
+function idleMs(t) {
   const g = view.goal;
   if ((shared.night.value > 0 ? LIVE_NIGHT : LIVE_DAY).has(g)) return IDLE;
+  if (g === "colophon" && passing(t)) return IDLE; // the beast outside, in the corner of the window
   if (g === "writing") return SCREEN_MS;
   return Infinity;
 }
@@ -115,7 +117,7 @@ function draw(t, snap, maxDt = 0.1, track = false) {
   before = t;
   const turning = turn(dt, snap);
   animate(moment);
-  cats?.step(moment, dt, cam.position, STILL || calm.matches);
+  cats?.step(moment, dt, cam.position, STILL || calm.matches, shared.carried.value);
   awake = view.step(dt, snap) || turning;
   sound.listen(cam, shared.night.value);
   if (track) paintTracked();
@@ -171,7 +173,7 @@ function run() {
     const gap = ms - previous;
     const hadPrev = previous > 0;
     previous = ms;
-    const wait = calm.matches ? Infinity : idleMs();
+    const wait = calm.matches ? Infinity : idleMs(ms / 1000);
     const wantDraw = awake || (ms - last >= wait - 4);
     const busy = wantDraw && gpuBusy() && awake;
     drew = wantDraw && !busy;
@@ -238,7 +240,8 @@ async function start() {
   room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
   cats = makeCats(room);
 
-  const castNothing = [sky]; // nor does the forest outside
+  room.traverse(o => { if (o.isMesh && o.material.name === "o_ground") settle(o); });
+  const castNothing = [sky, walker]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
   castSun(castNothing);
   setProgress(0.84);
@@ -328,10 +331,10 @@ window.CABIN = {
 // pixel and reads nothing of the frame before. The caller waits for the page to hear of a new size first, or that wipes it
 if (STILL) {
   const usual = { eye: places.home.eye.clone(), at: places.home.at.clone() };
-  window.CABIN.shoot = (eye, at) => {
+  window.CABIN.shoot = (eye, at, time = MOMENT) => {
     places.home.eye.copy(eye ? P(...eye) : usual.eye);
     places.home.at.copy(at ? P(...at) : usual.at);
-    draw(MOMENT, true);
+    draw(time, true);
   };
 }
 
