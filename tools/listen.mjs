@@ -188,6 +188,7 @@ if (heard) {
       return own.map(sound => { // its loudest moment in each second in which it really sounds, and the middle one of those
         const alone = inSeconds(loudness(sound, [], through), a => Math.max(...a)), top = Math.max(...alone);
         const amid = inSeconds(loudness(sound, [rest], through), a => Math.max(...a)), on = amid.map((_, s) => s).filter(s => alone[s] > top / 3);
+        if (!on.length) return { rest: middle(others) }; // it doesn't play in this time at all
         const sones = middle(on.map(s => amid[s]));
         return { sones, share: sones / middle(on.map(s => others[s])), rest: middle(others), least: Math.min(...on.map(s => amid[s])), most: Math.max(...amid) };
       });
@@ -198,7 +199,7 @@ if (heard) {
     const hdr = through.padEnd(20) + "REST".padStart(6) + heard.map(n => n.padStart(26)).join("");
     console.log(`\n${hdr}\n${"-".repeat(hdr.length)}`);
     views.forEach((name, v) => {
-      const cells = tables[v][i].map(h => `${h.sones.toFixed(1)} (${h.least.toFixed(1)}-${h.most.toFixed(1)}) ${(h.share * 100).toFixed(0).padStart(3)}%`.padStart(26));
+      const cells = tables[v][i].map(h => (h.sones === undefined ? "silent" : `${h.sones.toFixed(1)} (${h.least.toFixed(1)}-${h.most.toFixed(1)}) ${(h.share * 100).toFixed(0).padStart(3)}%`).padStart(26));
       console.log(name.padEnd(20) + tables[v][i][0].rest.toFixed(1).padStart(6) + cells.join(""));
     });
   }

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { P } from "./common.js";
 
-export const EVERY = 95;    // seconds from one visit to the next
+export const EVERY = 120;   // seconds from one visit to the next
 export const FIRST = 8;     // the first starts this long after the page opened. Stills and the loading picture (1.8 to 4.6 s) never see it
 export const SPEED = 0.62;  // metres a second
 export const LOOK = 6;      // seconds it stands and looks in
