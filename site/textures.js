@@ -364,6 +364,15 @@ const tortieTex=()=>canvas(512,512,(g,w,h)=>{ // richly brindled painterly torto
     const cx=(gx+.3)*w/6+Math.cos(gx*4+gy*3)*14, cy=(gy+.7)*h/6+Math.sin(gx*2+gy*6)*14;
     if((gx+gy)%3===0) dab(cx,cy,13,8,gx*.7,"#241b32"); else dab(cx,cy,9,5.5,-gy*.5,"#f8e4b8"); }
   furStrokes(g,w,h,"#1a1226",75,14,2,.26); },true);
+const capeTex=()=>canvas(1024,320,(g,w,h)=>{ // the robot's cape, from the neck (top) to the hem: tall rays like a rising sun, between a dark yoke and a striped border
+  g.fillStyle="#f3a93a"; g.fillRect(0,0,w,h); const n=18, s=w/n;
+  for(let i=0;i<n;i++){ const x=i*s, m=x+s/2; poly(g,[[x,258],[m,52],[x+s,258]],i%2?"#d8344a":"#b8285c",4.5); poly(g,[[x+s*.24,258],[m,136],[x+s*.76,258]],"#fbe3ae",3.5); poly(g,[[x+s*.36,258],[m,186],[x+s*.64,258]],"#1c7f8c",3); disc(g,x,96,6.5,"#fbe3ae",2.5); disc(g,x,128,4.5,"#d8344a",2); }
+  g.fillStyle="#3c2f86"; g.fillRect(0,0,w,46); for(const [y,t,c] of [[46,9,"#fbe3ae"],[258,11,"#3c2f86"],[269,9,"#fbe3ae"],[278,26,"#1c7f8c"],[304,16,"#d8344a"]]){ g.fillStyle=c; g.fillRect(0,y,w,t); }
+  g.lineWidth=3.5; for(const y of [46,55,258,269,278,304]){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); } for(let i=0;i<n*2;i++) disc(g,(i+.5)*s/2,24,6,"#f3a93a",2.5);
+  for(let i=0;i<n*3;i++){ const x=i*s/3; poly(g,[[x,304],[x+s/6,281],[x+s/3,304]],"#f3a93a",2.5); } weave(g,w,h,.12); });
+const scarfTex=()=>canvas(128,512,(g,w,h)=>{ // the end of his scarf
+  g.fillStyle="#7a3fb8"; g.fillRect(0,0,w,h); for(const [y,t,c] of [[250,14,"#f7c55a"],[276,44,"#d8344a"],[332,14,"#f7c55a"],[372,60,"#24a79c"],[450,16,"#f7c55a"]]){ g.fillStyle=c; g.fillRect(0,y,w,t); g.lineWidth=4; g.strokeRect(-5,y,w+10,t); }
+  for(let i=0;i<4;i++) star(g,16+i*32,402,14,4,"#fbe3ae",2.5,.4); weave(g,w,h,.14); });
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
   blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
@@ -372,6 +381,7 @@ export function makeTextures(){ const T={
   cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),
   glyph:canvas(1024,192,(g,w,h)=>{ g.fillStyle="#2f6fa0"; g.fillRect(0,0,w,h); for(let i=0;i<9;i++) glyph(g,(i+.5)*w/9,h/2,44,"#ffd27a",13); },true),
-  map:map1(), map2:map2(), map3:map3(), label:labelTex(), dial:dialTex() };
+  map:map1(), map2:map2(), map3:map3(), label:labelTex(), dial:dialTex(),
+  cape:capeTex(), scarf2:scarfTex() };
   return T; }
 // the desk terminal: redrawn a few times a second
