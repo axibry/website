@@ -1,5 +1,6 @@
 import { DAY, NIGHT, NIGHT_LAMPS } from "./lamps.js";
 import { TAIL_JOINTS } from "./cats.js";
+import { SCREEN_GLSL } from "./screen.js";
 // Static lamp arrays compiled as GLSL constants so Three.js doesn't re-flatten and compare 138 floats across 123 materials every frame
 const glF = n => { const s = Number(n).toFixed(6).replace(/0+$/, ""); return s.endsWith(".") ? s + "0" : s; };
 const glV3 = ([x, y, z]) => `vec3(${glF(x)},${glF(y)},${glF(z)})`;
@@ -88,7 +89,10 @@ vec2 cracks(vec2 p,bool big,bool small){ vec2 u=(p-crackBox.xy)*crackBox.zw;
 float ln(float d,float w){float f=max(fwidth(d),1e-6);return (1.-smoothstep(w-.6,w+.6,abs(d)/f));}
 float fine(vec2 p,float n){return 1.-smoothstep(n*.5,n,max(length(dFdx(p)),length(dFdy(p))));}
 vec3 hue(vec3 c,float a){const vec3 k=vec3(.57735);return c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a));}
-#if IS_SKY==0 && OUTSIDE==0 && KIND!=6 && KIND!=10
+#if KIND==12
+${SCREEN_GLSL}
+#endif
+#if IS_SKY==0 && OUTSIDE==0 && KIND!=6 && KIND!=10 && KIND!=12
 ${LAMPS_GLSL}
 float shadow(){ vec3 n=normalize(vN); vec4 s=sunMat*vec4(vP+n*.03,1.); vec3 q=s.xyz*.5+.5; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 0.; return texture(sunMap,vec3(q.xy,q.z-.0012)); }
 // the room after dark: four flat tones again, but in the colours of whichever lamps are near, and I is how bright it is
@@ -170,7 +174,9 @@ void main(){
 #elif KIND==5
  vec2 s=p*14.+id*9.,sc=floor(s); if(h2(sc)>.92){ vec2 r=s-sc-.5; float dd=max(abs(r.x+r.y*.6)-.035,abs(r.y)-.24); ink=(1.-smoothstep(0.,.03,dd))*fine(s,.35)*.38; }
 #elif KIND==6
- if(base.r>.99&&base.b>.99){ c=texture(tex,vUv).rgb; } else { float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c; }
+ float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c;
+#elif KIND==12
+ c=terminal(vUv);
 #elif KIND==7
  float s=OUTSIDE>0?2.2:9.; vec2 q=p*s+id*20.; float n=fbm(q*1.6)*5.; ink=ln(fract(n)-.5,w*.75)*step(.5,vn(q*2.7))*fine(q*1.6,.5)*.9; c*=mod(floor(n),2.)==0.?1.:.88; if(OUTSIDE==0) ink=max(ink*.0,ln(vUv.x-.5,w*.7));
 #elif KIND==8
@@ -179,7 +185,7 @@ void main(){
  vec2 q=vec2(vP.x*.7+vP.z*.7,vP.y)*9.; float f=fbm(vec2(q.x*1.2,q.y*.8-time*2.2)+id)+.22-(q.y-5.6)*.12; c=f>.8?vec3(1.,.96,.7):f>.6?vec3(1.,.75,.2):f>.42?vec3(1.,.42,.12):vec3(.8,.16,.2);
 #endif
  vec3 lit=c;
-#if KIND==6 || KIND==10
+#if KIND==6 || KIND==10 || KIND==12
  lit=c*mix(vec3(1.),vec3(.98,.74,.46),night*float(OUTSIDE));
 #if KIND==6
  if(base.r>.9&&base.g>.7&&base.b<.5) lit*=1.+.045*sin(time*5.3+id*19.)+.025*sin(time*11.7+id*7.);
@@ -232,7 +238,7 @@ void main(){
 #endif
  vec3 inkc=OUTSIDE>0?mix(vec3(.1,.16,.34),vec3(.02,.03,.12),night):mix(vec3(.13,.055,.17),vec3(.06,.02,.11),night);
  float hot=all(greaterThan(vP,hotA))&&all(lessThan(vP,hotB))?hotK:0.; lit=mix(lit,lit*1.1+vec3(.09,.07,.03),hot); // a station being pointed at
-#if KIND!=6 && KIND!=10
+#if KIND!=6 && KIND!=10 && KIND!=12
  lit=mix(lit,inkc,clamp(ink,0.,1.));
 #endif
  oC=vec4(lit,1.); oN=vec4(N,dist); oI=vec4(id,seed,clamp(lw,0.,1.),OUTSIDE>0?1.:hot*.9);
