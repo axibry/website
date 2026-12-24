@@ -1,8 +1,9 @@
-// node tools/check.mjs [--lofi] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
+// node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
 // dark mode, #theme toggle, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
-// Exits 1 if anything fails. Takes a few minutes without a GPU, nearly all of it in the 3D cabin. With --lofi it checks only
-// the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
-import { chromium } from "playwright-core";
+// Exits 1 if anything fails. Takes a few minutes without a GPU, nearly all of it in the 3D cabin: --fast runs the same checks
+// on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only the plain pages (basic.html and the writing
+// posts, their pictures, 404s and console), in seconds: for changes to them alone
+import { launch } from "./browser.mjs";
 import http from "http";
 import fs from "fs";
 import path from "path";
@@ -39,9 +40,7 @@ const srv = http
   .listen(0, "127.0.0.1");
 await new Promise(r => srv.once("listening", r));
 
-const b = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-});
+const b = await launch();
 const U = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0;
 const consoleIssues = [];
