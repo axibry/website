@@ -35,7 +35,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `smokeVert` and `smokeFrag`: smoke, painted over the inked picture. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/script.js` | The script round the window: an alphabet of its own, the words it spells (`TEXT`), and `layScript()`, which lays the ring along the lines of its texture. `SCRIPT.md` shows which sign is which letter and how to change the words |
-| `site/screen.js` | The desk terminal's screen: a scrolling contour map under fixed instruments, each painted once; `SCREEN_GLSL` moves the map |
+| `site/screen.js` | The desk terminal's screen: a contour map with a station in the middle, painted once; `SCREEN_GLSL` adds the pings |
 | `site/cats.js` | The cats' breathing, blinks, ears, glances and tail swishes, and how they crane after the beast outside: where each part has got to, frame by frame, for `vert` |
 | `site/sound.js` | Optional 3D ambient soundscape: CC0/Public Domain loops in `site/assets/audio/` + Web Audio synthesis (hums, the orrery's chimes, the terminal's ping), and the beast's steps and breath outside, lazy-loaded via `#sound` |
 | `site/ui.js` | HUD, panel and label. The address hash is the only navigation state |
@@ -180,7 +180,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake` (paced to at most 2 in-flight GPU frames via `gpuBusy()`/`paintTracked()`): the camera, the pointer's lean, a highlight or day/night dusk is moving.
 - At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — smoke, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
-- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing`, where only the desk terminal's screen moves. Its map slides by the time alone, in the shader, so it keeps up with every frame that is drawn, whatever the rate.
+- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing`, where only the desk terminal's screen moves. Its pings spread by the time alone, in the shader, so they keep up with every frame that is drawn, whatever the rate.
 - At 0 fps (stopped) once settled on daytime `colophon`, except for the 22 s in every 120 in which the beast outside goes by its corner of the window (`passing()` in `walker.js`, at 30 fps), or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
 See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and frame-pacing details. **Anything new that changes the picture must set `awake = true`.**

@@ -1,20 +1,18 @@
-// The desk terminal's round screen: a window onto a survey map that scrolls past a small craft.
-// The map and the instruments over it are each drawn once. The shader slides the map along, by the time alone (SCREEN_GLSL), so
-// nothing is drawn or uploaded again, and it goes on as smoothly while the camera moves.
+// The desk terminal's round screen: a survey map with a station in the middle, which pings the sites around it.
+// The map and the scale round it are painted once. The shader adds the pings, by the time alone (SCREEN_GLSL), so nothing is
+// drawn or uploaded again, and they go on as smoothly while the camera moves.
 import * as THREE from "three";
 
 const SIZE = 512, MID = SIZE / 2;
-const LENGTH = 1536;        // of the map, which repeats end to end
-const CELL = 8;             // the height field's grid, in pixels
-const SPEED = 9;            // pixels a second
-const REACH = 209;          // how far a ping spreads: to the rim
+const CORNER = [3680, 4728]; // the part of the endless land that the map shows: here the station stands on an island
+const CELL = 8;              // the height field's grid, in pixels
+const REACH = 209;           // how far a ping spreads: to the rim
 const C = { deep: "#0a444f", water: "#0d5560", shelf: "#146b72", land: "#1d8584", line: "#7dffe0", site: "#ff8fb0", mark: "#ffd27a" };
 
-// things to sample: where they are on the map, and their size
-const SITES = [[150, 130, 10], [186, 168, 7], [352, 330, 11], [120, 520, 9], [392, 610, 7], [366, 655, 11],
-  [170, 800, 8], [330, 960, 10], [140, 1110, 11], [112, 1152, 7], [390, 1260, 9], [200, 1400, 8]];
+// things to sample: where they are on the map, and their size. Each at another distance, so a ping lights them one by one
+const SITES = [[206, 178, 7], [136, 306, 11], [394, 208, 10], [302, 406, 9], [196, 106, 9], [400, 352, 8]];
 
-// ---- the land: gradient noise whose rows wrap, so the map's ends meet
+// ---- the land: gradient noise
 const hash = (x, y) => {
   let n = Math.imul(x + 101, 374761393) + Math.imul(y + 57, 668265263);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -23,33 +21,26 @@ const hash = (x, y) => {
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a, b, t) => a + (b - a) * t;
 
-function noise(x, y, rows, salt) {
+function noise(x, y, salt) {
   const X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y;
   const slope = (i, j) => {
-    const a = hash(X + i + salt, (Y + j) % rows) * Math.PI * 2;
+    const a = hash(X + i + salt, Y + j) * Math.PI * 2;
     return Math.cos(a) * (fx - i) + Math.sin(a) * (fy - j);
   };
   return mix(mix(slope(0, 0), slope(1, 0), ease(fx)), mix(slope(0, 1), slope(1, 1), ease(fx)), ease(fy));
 }
 
-const height = (x, y) =>
-  noise(x / 128, y / 128, LENGTH / 128, 0) + 0.4 * noise(x / 64, y / 64, LENGTH / 64, 40) + 0.12 * noise(x / 32, y / 32, LENGTH / 32, 80);
+const height = (x, y) => noise(x / 128, y / 128, 0) + 0.4 * noise(x / 64, y / 64, 40) + 0.12 * noise(x / 32, y / 32, 80);
 
 // ---- the map
-function drawMap() {
-  const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = LENGTH;
-  const g = canvas.getContext("2d");
-  g.lineCap = g.lineJoin = "round";
-
-  const cols = SIZE / CELL, rows = LENGTH / CELL, field = [];
-  for (let j = 0; j <= rows; j++) field.push(Array.from({ length: cols + 1 }, (_, i) => height(i * CELL, (j % rows) * CELL)));
+function drawMap(g) {
+  const cells = SIZE / CELL, field = [];
+  for (let j = 0; j <= cells; j++) field.push(Array.from({ length: cells + 1 }, (_, i) => height(CORNER[0] + i * CELL, CORNER[1] + j * CELL)));
 
   // Marching squares. Each cell gives the part of itself above `level` (to fill) and the edge of that part (to stroke)
   function contour(level, fill, width, strength = 1) {
     const above = new Path2D(), edge = new Path2D();
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
       const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, y]) => [x * CELL, y * CELL, field[y][x] - level]);
       const inside = [], cuts = [];
       corners.forEach((a, k) => {
@@ -81,7 +72,7 @@ function drawMap() {
   }
 
   g.fillStyle = C.deep;
-  g.fillRect(0, 0, SIZE, LENGTH);
+  g.fillRect(0, 0, SIZE, SIZE);
   contour(-0.2, C.water, 2, 0.35);
   contour(-0.04, C.shelf, 2, 0.45);
   contour(0.08, C.land, 6); // the shore
@@ -101,16 +92,10 @@ function drawMap() {
     g.arc(x, y, r, 0, 7);
     g.fill();
   }
-  return canvas;
 }
 
-// ---- the instruments, which stay still
-function drawDial() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
-  const g = canvas.getContext("2d");
-  g.lineCap = "round";
-
+// ---- the instruments over it
+function drawDial(g) {
   // a dark rim with a scale around it
   g.strokeStyle = C.deep;
   g.lineWidth = 50;
@@ -131,70 +116,44 @@ function drawDial() {
     g.stroke();
   }
 
-  // the course: a lane from the dock at the bottom to an arrow at the top
-  g.globalAlpha = 0.55;
-  g.fillStyle = C.deep;
-  g.fillRect(MID - 15, 52, 30, 370);
-  g.globalAlpha = 1;
-  g.lineWidth = 5;
-  g.beginPath();
-  for (const x of [MID - 15, MID + 15]) {
-    g.moveTo(x, 58);
-    g.lineTo(x, 400);
-  }
-  g.stroke();
-  g.fillStyle = C.line;
-  g.beginPath();
-  g.moveTo(MID, 18);
-  g.lineTo(MID + 25, 60);
-  g.lineTo(MID - 25, 60);
-  g.fill();
-  g.fillStyle = C.shelf;
-  g.strokeStyle = C.mark;
-  g.lineWidth = 7;
-  g.beginPath();
-  g.arc(MID, 424, 32, 0, 7);
-  g.fill();
-  g.stroke();
-
   // a bearing, picked out on the scale
+  g.strokeStyle = C.mark;
   g.lineWidth = 12;
   g.beginPath();
   g.arc(MID, MID, 227, -0.72, -0.44);
   g.stroke();
 
-  // the craft
+  // the station
   for (const [r, colour] of [[20, C.deep], [14, C.mark]]) {
     g.fillStyle = colour;
     g.beginPath();
     g.arc(MID, MID, r, 0, 7);
     g.fill();
   }
-  return canvas;
 }
 
 export function makeScreen() {
-  const [map, dial] = [drawMap(), drawDial()].map(canvas => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.flipY = false;
-    t.anisotropy = 8;
-    return t;
-  });
-  map.wrapT = THREE.RepeatWrapping;
-  dial.premultiplyAlpha = true; // so that its edges keep their colour where it turns clear
-  return { map, dial };
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
+  canvas.width = canvas.height = SIZE;
+  g.lineCap = g.lineJoin = "round";
+  drawMap(g);
+  drawDial(g);
+  const t = new THREE.CanvasTexture(canvas);
+  t.flipY = false;
+  t.anisotropy = 8;
+  return t;
 }
 
 const colour = hex => `vec3(${[1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4)).join(",")})`;
-// The picture at u, for frag (shaders.js): `tex` is the map, `dial` the instruments
-export const SCREEN_GLSL = `uniform sampler2D dial;
-const vec3 SITES[${SITES.length}]=vec3[](${SITES.map(s => `vec3(${s.map(n => n.toFixed(1)).join(",")})`).join(",")});
+// The picture at u, for frag (shaders.js), with `tex` the canvas painted above
+export const SCREEN_GLSL = `const vec3 SITES[${SITES.length}]=vec3[](${SITES.map(s => `vec3(${s.map(n => n.toFixed(1)).join(",")})`).join(",")});
 float ring(float d,float r,float w,float f){ return 1.-smoothstep(w-f*.5,w+f*.5,abs(d-r)); }
 vec3 terminal(vec2 u){
- vec2 q=u*${SIZE}.; float d=length(q-${MID}.),f=max(fwidth(q.x)+fwidth(q.y),.01)*.7,slid=mod(time*${SPEED}.,${LENGTH}.);
- vec3 c=texture(tex,vec2(u.x,(q.y-slid)/${LENGTH}.)).rgb;
- // a ping spreads from the craft, and the sites it has just passed light up
- float ping=fract(time*.3)*${REACH}.; c=mix(c,${colour(C.mark)},(1.-ping/${REACH}.)*ring(d,ping,2.5,f));
- for(int i=0;i<${SITES.length};i++){ vec2 s=vec2(SITES[i].x,mod(SITES[i].y+slid,${LENGTH}.)); float behind=ping-length(s-${MID}.);
-  if(behind>0.&&behind<70.) c=mix(c,${colour(C.site)},ring(length(q-s),SITES[i].z+9.,2.,f)*smoothstep(0.,6.,behind)*smoothstep(70.,50.,behind)); }
- vec4 k=texture(dial,u); return c*(1.-k.a)+k.rgb; }`;
+ vec2 q=u*${SIZE}.; float d=length(q-${MID}.),f=max(fwidth(q.x)+fwidth(q.y),.01)*.7;
+ vec3 c=texture(tex,u).rgb;
+ // a ping spreads from the station, and the sites it has just passed light up. The outermost are still lit as the next one sets off.
+ // The .69 is so that stills, taken at 3.2 s, catch it halfway out
+ float ping=fract(time*.3+.69)*${REACH}.; if(ping>20.) c=mix(c,${colour(C.mark)},(1.-ping/${REACH}.)*ring(d,ping,2.5,f));
+ for(int i=0;i<${SITES.length};i++){ vec2 s=SITES[i].xy; float behind=mod(ping-length(s-${MID}.),${REACH}.);
+  if(behind<70.) c=mix(c,${colour(C.site)},ring(length(q-s),SITES[i].z+9.,2.,f)*smoothstep(0.,6.,behind)*smoothstep(70.,50.,behind)); }
+ return c; }`;

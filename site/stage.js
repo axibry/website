@@ -125,12 +125,11 @@ export const shared = {
   crackBox: { value: new THREE.Vector4(1e6, 1e6, 1, 1) }, // far away: until bakeCracks runs, frag works the cracks out itself
 };
 
-let textures = null, terminal = null; // painted while cabin.glb downloads
+let textures = null; // painted while cabin.glb downloads
 export function initTextures() {
   if (textures) return;
-  terminal = makeScreen();
   textures = makeTextures();
-  textures.screen = terminal.map;
+  textures.screen = makeScreen();
 }
 
 const rgb = hex => {
@@ -160,7 +159,6 @@ export function mat(name) {
       sway: { value: new THREE.Vector3(...(o.sway || [0, 0, 0])) },
       seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },
-      ...(name === "screen" && { dial: { value: terminal?.dial || null } }), // the instruments over the terminal's map
     },
   });
 }
