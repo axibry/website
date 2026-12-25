@@ -1,8 +1,9 @@
-// node tools/check.mjs [--lofi] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
+// node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
 // dark mode, #theme toggle, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
-// Exits 1 if anything fails. Takes a few minutes without a GPU, nearly all of it in the 3D cabin. With --lofi it checks only
-// the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
-import { chromium } from "playwright-core";
+// Exits 1 if anything fails. Takes a few minutes without a GPU, nearly all of it in the 3D cabin: --fast runs the same checks
+// on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only the plain pages (basic.html and the writing
+// posts, their pictures, 404s and console), in seconds: for changes to them alone
+import { launch } from "./browser.mjs";
 import http from "http";
 import fs from "fs";
 import path from "path";
@@ -39,9 +40,7 @@ const srv = http
   .listen(0, "127.0.0.1");
 await new Promise(r => srv.once("listening", r));
 
-const b = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-});
+const b = await launch();
 const U = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0;
 const consoleIssues = [];
@@ -271,7 +270,7 @@ try {
       }));
       check(
         "#sound loads assets and turns on",
-        onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 5,
+        onSt.state === "on" && onSt.pressed === "true" && onSt.cls && audioHits.length >= 7,
         JSON.stringify({ ...onSt, fetched: audioHits.length })
       );
 
@@ -314,6 +313,31 @@ try {
         offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
         JSON.stringify(offSt)
       );
+
+      // The beast outside is heard as its feet land (visit.js), and not while it is away: recorded offline, as listen.mjs does
+      const tread = await p.evaluate(async () => {
+        const { record } = await import("./sound.js"), { footfalls, FIRST } = await import("./visit.js");
+        const from = 15, about = [[0.2, -0.6, 1.85], [0.35, 4, 1.95]];
+        const [there, away] = [await record(...about, 0, 3, ["steps"], "./", from), await record(...about, 0, 1, ["steps"], "./", 60)];
+        const level = (a, b) => {
+          const x = there.getChannelData(0).subarray((a - from) * there.sampleRate, (b - from) * there.sampleRate);
+          return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+        };
+        const due = footfalls.map(f => f.t + FIRST).filter(t => t > from + 0.4 && t < from + 2.6);
+        const heard = due.filter(t => level(t - 0.03, t + 0.07) > 4 * level(t - 0.22, t - 0.12));
+        const crickets = async from => {
+          const x = (await record(...about, 1, 1, ["window"], "./", from)).getChannelData(0);
+          return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+        };
+        const hush = (await crickets(25)) / (await crickets(65));
+        return { due: due.length, heard: heard.length, whileAway: Math.max(...away.getChannelData(0).map(Math.abs)), hush };
+      });
+      check(
+        "the beast's steps are heard as its feet land",
+        tread.due === 3 && tread.heard === 3 && tread.whileAway === 0,
+        JSON.stringify(tread)
+      );
+      check("the crickets fall quiet for it, by night", tread.hush > 0.25 && tread.hush < 0.5, JSON.stringify(tread));
     }
 
     // 4. Reduced motion holds still, navigates cleanly, and snaps straight to night. On the hand-driven clock: holding still
@@ -406,13 +430,22 @@ try {
         `passes=${passes} fps=${fpsHome}`
       );
 
-      // Static station (#colophon in daytime) should draw 0 frames once settled
+      // Static station (#colophon in daytime) should draw 0 frames once settled. It does draw while the beast outside goes by
+      // its corner of the window (walker.js), so wait for a second without a frame first; again if he walks in just then
       await fp.click('#hud a[href="#colophon"]');
       const dfStatic = await fp.evaluate(() => {
         window.__tick(80, 100);
-        const a = CABIN.frames;
-        window.__tick(120, 1000 / 60);
-        return CABIN.frames - a;
+        let drawn = 1;
+        for (let tries = 0; tries < 3 && drawn; tries++) {
+          for (let a = -1, s = 0; a !== CABIN.frames && s < 40; s++) {
+            a = CABIN.frames;
+            window.__tick(1, 1000);
+          }
+          const a = CABIN.frames;
+          window.__tick(120, 1000 / 60);
+          drawn = CABIN.frames - a;
+        }
+        return drawn;
       });
       check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
 
