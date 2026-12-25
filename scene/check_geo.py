@@ -13,6 +13,10 @@ Checks:
   6. Station click boxes: positive extents, clickable screen coverage from desktop home,
      and non-overlapping along rays from home to each clamped box center.
   7. Lamps in site/lamps.js sit inside the cabin envelope with positive reach.
+
+With --cuts cape,scarf,scarf2 it also lists where things of these materials cut through anything else, the most first.
+It lists and doesn't fail, because much of that is meant: a limb in its joint, a pole in its socket. Look for a pair that
+should only touch, such as a scarf and the poncho under it.
 """
 import collections
 import math
@@ -118,7 +122,7 @@ def caller_loc():
     fr = sys._getframe(2)
     while fr is not None:
         fn = os.path.basename(fr.f_code.co_filename)
-        if fn in ("props.py", "build.py"):
+        if fn in ("props.py", "robot.py", "build.py"):
             parts.append(f"{fn}:{fr.f_lineno}")
             if fn == "build.py":
                 break
@@ -216,6 +220,38 @@ def check_manifold(verts, faces):
     return "closed", vol
 
 
+def list_cuts(emitted, names):
+    """Print every pair of parts whose surfaces cross, where one of the two is made of a material in names."""
+    parts = []
+    for mat, _pid, loc, verts, faces in emitted:
+        lo = [min(p[k] for p in verts) for k in range(3)]
+        hi = [max(p[k] for p in verts) for k in range(3)]
+        parts.append((mat, loc.split(" <- ")[0], lo, hi, verts, faces))
+    trees = {}
+
+    def tree(i):
+        if i not in trees:
+            trees[i] = BVHTree.FromPolygons([V(p) for p in parts[i][4]], parts[i][5])
+        return trees[i]
+
+    found = {}
+    for i, a in enumerate(parts):
+        if a[0] not in names:
+            continue
+        for j, b in enumerate(parts):
+            if i == j or (b[0] in names and j < i) or any(a[2][k] > b[3][k] or b[2][k] > a[3][k] for k in range(3)):
+                continue
+            hits = tree(i).overlap(tree(j))
+            if hits:
+                face = a[5][hits[0][0]]
+                spot = tuple(round(sum(a[4][v][k] for v in face) / len(face), 2) for k in range(3))
+                rec = found.setdefault((a[0], a[1], b[0], b[1]), [0, 0, spot])
+                rec[0] += 1
+                rec[1] += len(hits)
+    for (ma, la, mb, lb), (places, n, spot) in sorted(found.items(), key=lambda kv: -kv[1][1]):
+        print(f"  CUTS   {ma} ({la}) and {mb} ({lb}): {places} places, {n} triangles, one at {spot}")
+
+
 # Known intentional open-shell backfaces visible from some angles (e.g. inside mouth of open ceramic pots)
 ALLOW_BACKFACE = {
     ("potA", "props.py:20"),
@@ -226,6 +262,7 @@ ALLOW_BACKFACE = {
 
 def main():
     t0 = time.time()
+    cuts = sys.argv[sys.argv.index("--cuts") + 1].split(",") if "--cuts" in sys.argv else []
     mats = parse_materials()
     cams, boxes = parse_stations()
     lamps = parse_lamps()
@@ -266,6 +303,9 @@ def main():
     src = open(build_path, encoding="utf-8").read().split("objs=build(")[0]
     sys.argv = [build_path, "--no-ao"]
     exec(compile(src, build_path, "exec"), {"__file__": build_path, "__name__": "__main__"})
+
+    if cuts:
+        list_cuts(emitted, cuts)
 
     # 1. prism() CCW check
     for mat, area, loc in sorted(set(prism_issues)):

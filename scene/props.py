@@ -1,4 +1,4 @@
-"""Things both rooms share: small props, plants, textiles, the robot and the forest outside."""
+"""Things both rooms share: small props, plants, textiles and the forest outside."""
 from geo import *
 U=R.uniform; H90=pi/2
 def disc_face(m,r,z=0,n=24,**k):
@@ -102,30 +102,6 @@ def vine(P,n,m='leafA',r=.013):
     for i in range(n//7):
         q=Q[R.randrange(len(Q))]; bp=q+V((U(-.03,.03),U(-.03,.03),-.045))
         tube('leafB',[q,bp],.005,4,k=1); ball(R.choice(['shroom','glowpink','gold']),bp,.026,8)
-def robot(c,rz):
-  """sits against the wall, legs out, hands on its knees. Faces -y"""
-  with at(c,(0,0,rz)):
-    with at((0,0,.15),(-.1,0,0)):                  # body, leaning back a little
-        lathe('botBody',[(0,0),(.13,0),(.19,.05),(.225,.2),(.225,.33),(.19,.43),(.1,.49),(0,.5)],n=32,sharp=50,uvn=1); ring('copper',.208,.016,(0,0,.1),n=32,m=8); lathe('copper',[(.1,.485),(.1,.515),(.075,.525),(0,.525)],n=24)
-        for z in(.54,.565,.59): ring('metal2',.055,.016,(0,-.004,z),n=20,m=8)          # neck
-        with at((0,-.215,.27),(H90+.05,0,0)): lathe('brass',[(.078,-.02),(.078,.02),(.056,.026)],n=24); lathe('glowpink',[(.056,.02),(.03,.034),(0,.038)],n=20)
-        with at((0,-.01,.595),(.3,.05,.16)):       # head: a dome on a jaw
-            lathe('enamel',[(0,0),(.1,0),(.135,.03),(.142,.07)],n=32,sharp=60); ring('copper',.146,.012,(0,0,.08),n=32,m=8); lathe('enamel',[(.15,.085),(.16,.15),(.145,.23),(.095,.29),(.04,.315),(0,.32)],n=32,sharp=60)
-            for i in range(10): a=i*tau/10; ball('brass',(cos(a)*.152,sin(a)*.152,.08),.009,6)
-            ball('glowcyan',(.11,-.10,.22),.015,10)
-            for s in(-1,1):
-                with at((s*.066,-.142,.165),(H90,0,s*.42)): lathe('brass',[(.054,-.03),(.054,.026),(.041,.03),(.041,.02)],n=24); lathe('glowwarm',[(.041,.022),(.02,.03),(0,.032)],n=20)
-                with at((s*.155,0,.165),(0,s*H90,0)): lathe('metal2',[(.05,-.03),(.05,.02),(.035,.035),(0,.035)],n=20)
-            for i in(-1,0,1): box('iron',(i*.032,-.136+.004*abs(i),.045),(.012,.016,.03),(0,0,i*.24))
-            tube('metal2',[(.05,.02,.3),(.07,.03,.38),(.15,.03,.43)],.008,7); ball('glowpink',(.16,.03,.432),.026,12)
-    for s in(-1,1):
-        j=lambda x,y,z:V((s*x,y,z)); sh,el,wr=j(.255,.0,.5),j(.4,-.1,.33),j(.25,-.33,.425); hip,kn,an=j(.115,-.1,.17),j(.2,-.41,.335),j(.23,-.69,.11)
-        ball('copper',sh,.066,16); limb('metal2',sh,el,.034,.034); ball('copper',el,.046,14); limb('enamel',el.lerp(wr,.1),wr.lerp(el,.04),.044,.056)
-        ball('copper',hip,.062,14); limb('metal2',hip,kn,.042,.042); ball('copper',kn,.06,16); limb('enamel',kn.lerp(an,.12),an.lerp(kn,.06),.05,.066)
-        ball('copper',an,.046,14)
-        with at(an+V((0,-.035,0)),(-.2,0,s*.18)): lathe('enamel2',[(0,-.085),(.074,-.085),(.08,-.06),(.07,-.01),(.045,.03),(0,.045)],n=24,s=(1,1.5,1),sharp=60)
-        hd=j(.213,-.39,.425); ball('enamel',hd,.04,12,(1,1.15,.65))
-        for i in(-1,0,1): tube('metal2',[hd+V((i*.022,-.03,.002)),hd+V((i*.027,-.066,-.018)),hd+V((i*.028,-.078,-.062))],.0115,7,k=4)
 def outside(WC):
     global ground,gz,tree,shroom
     def ground(u,v): x=(u-.5)*44; y=3.6+v*38; d=abs(x-WC[0]-1.2*sin(y*.35)); return (x,y,-.35+.5*noise.noise(V((x*.25,y*.25,3)))*min(1,y/8)+min(2.6,max(0,d-1.1)*.22)+.1*noise.noise(V((x*1.2,y*1.2,0))))
