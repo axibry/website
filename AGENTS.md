@@ -43,7 +43,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `compare.mjs` lays versions of the room over each other on a page, `serve.mjs` serves several at once, `clip.mjs` films what moves, `bench.mjs` times frames, `listen.mjs` renders the sound and says what can be heard in it (with `ear.mjs`, a model of hearing), `script.mjs` writes words out in the window's script, `art.mjs` makes `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `edges.mjs` draws the panel's ink lines, `panel.mjs` photographs the HUD and panel without the room, `check.mjs` tests navigation and runtime invariants |
 | `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
-| `IDEAS.md` | Ideas for the room's look that aren't settled yet, with notes on where to start |
+| `IDEAS.md` | What was tried for the room's look: what is in, what was turned down, what waits for the owner |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -253,7 +253,7 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 
 ## Not done yet
 
-- Three ideas for the room's look: see [IDEAS.md](IDEAS.md).
+- Looks that wait for the owner's choice: see [IDEAS.md](IDEAS.md).
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.
