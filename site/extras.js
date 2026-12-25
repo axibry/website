@@ -1,8 +1,10 @@
-// The parts of the scene that aren't in the model: the sky, the projector's orrery, and smoke from the censer and the kettle.
+// The parts of the scene that aren't in the model: the sky, the projector's orrery, smoke from the censer and the kettle, and
+// the fireflies outside.
 import * as THREE from "three";
 import { P } from "./common.js";
 import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
-import { skyFrag, smokeVert, smokeFrag } from "./shaders.js";
+import { skyFrag, smokeVert, smokeFrag, flyVert, flyFrag } from "./shaders.js";
+import { STATIONS } from "./stations.js";
 import { walker, walk } from "./walker.js";
 
 scene.add(walker);
@@ -117,8 +119,52 @@ const SMOKE = [
   inkPass.add(smoke);
 }
 
+// ---- fireflies between the trees, after dark. Each climbs a little as it lights up, and sinks back once it is out. Like the smoke
+// they are drawn over the finished picture (flyVert and flyFrag), or their glow couldn't be seen through
+const FLIES = 72;
+const flies = (() => {
+  let seed = 11;
+  const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + ((b - a) * seed) / 2147483647; };
+  // half of them live where the home view (view.js) sees them through the window, half where About does
+  const EYES = [STATIONS.about.eye, [-0.1, -5, 1.75]];
+  const shown = (x, y, z, [ex, ey, ez]) => { const k = (3.2 - ey) / (y - ey); return Math.hypot(ex + (x - ex) * k - 0.35, ez + (z - ez) * k - 2) < 1.45; };
+  const data = { position: [], uv: [], fly: [] }, index = [];
+  for (let i = 0; i < FLIES; i++) {
+    let x, y, z, up;
+    do { // over the path and the ferns either side of it, most of them near and low. The ground climbs away from the path (outside() in props.py)
+      y = 4.1 + 9.5 * rnd(0, 1) ** 1.4;
+      const off = rnd(-1, 1) * (1 + 0.3 * y);
+      x = 0.35 + 1.2 * Math.sin(y * 0.35) + off;
+      up = 0.22 + 2.7 * rnd(0, 1) ** 1.9;
+      z = -0.3 + Math.max(0, Math.abs(off) - 1.1) * 0.22 + up;
+    } while (!shown(x, y, z, EYES[i % 2]));
+    const at = P(x, y, z), fly = [rnd(3.6, 6.5), rnd(0, 1), rnd(0.8, 1.25), up < 0.55 ? 1 : 0]; // see flyVert
+    for (const corner of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { data.position.push(...at); data.uv.push(...corner); data.fly.push(...fly); }
+    index.push(...[0, 1, 2, 0, 2, 3].map(k => i * 4 + k));
+  }
+  const geometry = new THREE.BufferGeometry().setIndex(index);
+  for (const name in data) geometry.setAttribute(name, new THREE.Float32BufferAttribute(data[name], data[name].length / (FLIES * 4)));
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    premultipliedAlpha: true, // the glow covers what is behind it, and the light it throws is added on top
+    depthTest: false, // as for the smoke
+    depthWrite: false,
+    vertexShader: flyVert,
+    fragmentShader: flyFrag,
+    uniforms: { time: shared.time, night: shared.night, tC: ink.tC, tN: ink.tN, tI: ink.tI, view: { value: cam.matrixWorldInverse }, proj: { value: cam.projectionMatrix } },
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1; // the smoke is nearer
+  inkPass.add(mesh);
+  return mesh;
+})();
+let met = false; // drawn once behind the loading cover, by day too, so that nothing is left to set up when night falls
+
 export function animate(t) {
   if (moon) moveMoon();
+  flies.visible = !met || shared.night.value > 0;
+  met = true;
   walk(t);
   for (const [spin, speed] of orbits) spin.rotation.z = (t + 9) * speed;
   orrery.rotation.y = t * 0.15;
