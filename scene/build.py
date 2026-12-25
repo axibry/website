@@ -117,12 +117,11 @@ for s in(-1,1):
 R.seed(21)
 with at((WC[0],Y1-.08,WC[1]),(H90,0,0)):       # local: x right, y up, z toward the room
     band('metal',WR-.02,WR+.3,.16,n=96); sheet('glyph',lambda u,v:(cos((1-u)*tau)*(WR+.05+.18*v),sin((1-u)*tau)*(WR+.05+.18*v),.086),96,1,uv=lambda u,v:((1-u)*10,v)); band('brass',WR+.285,WR+.335,.2,n=96); band('metal2',WR-.07,WR,.26,n=96)
-    band('metal',.93,1.02,.12,n=72); band('brass',.96,.99,.16,n=72); band('metal2',.4,.45,.1,n=48)
+    band('metal',.93,1.02,.12,n=72); band('brass',.96,.99,.16,n=72)
     for i in range(8):
         a=i*tau/8+tau/16
         with at((0,0,0),(0,0,a)):
             box('metal',(1.24,0,0),(.5,.06,.1)); 
-            if i%2==0: box('metal2',(.69,0,0),(.5,.035,.07))
             ball('brass',(.975,0,.07),.05,12); ball('brass',(WR-.02,0,.1),.045,12)
             tube('metal2',[(1.04,.02,0),(1.15,.13,0),(1.32,.16,0),(1.36,.08,0),(1.28,.06,0)],.014,6); tube('metal2',[(1.04,-.02,0),(1.15,-.13,0),(1.32,-.16,0),(1.36,-.08,0),(1.28,-.06,0)],.014,6)
     for i in range(16):
@@ -131,8 +130,6 @@ with at((WC[0],Y1-.08,WC[1]),(H90,0,0)):       # local: x right, y up, z toward 
         if i%4==0: 
             with at((cos(a)*(WR+.33),sin(a)*(WR+.33),0),(0,0,a)): prism('metal',[(-.06,-.2),(.06,-.13),(.16,0),(.06,.13),(-.06,.2)],.22); lathe('glowcyan',[(.06,0),(.05,.03),(0,.05)],(.03,0,.11),n=14); band('brass',.06,.085,.06,(.03,0,.12),n=18)
         else: cyl('brass',(cos(a)*(WR+.31),sin(a)*(WR+.31),.1),.035,.06,n=10)
-    prism('crystal',[(-.12,0),(0,-.16),(.12,0),(0,.16)],.05,(0,0,.0)); band('brass',.15,.19,.07,n=28)
-    for i in range(4): a=i*tau/4+tau/16; box('brass',(cos(a)*.3,sin(a)*.3,0),(.24,.03,.05),(0,0,a))
 # ---------------------------------------------------------------- props
 R.seed(11)
 def shelf(wall,a,b,z,d=.24):
