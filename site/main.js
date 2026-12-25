@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
 import { canvas, cam, scene, renderer, shared, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
+import { layScript } from "./script.js";
 import { sky, animate, hangMoon } from "./extras.js";
 import { walker, settle, passing } from "./walker.js";
 import { places, makeView } from "./view.js";
@@ -214,6 +215,7 @@ async function start() {
   room.traverse(o => {
     if (!o.isMesh) return;
     o.material = mat(o.material.name);
+    if (o.material.name === "glyph") o.geometry = layScript(o.geometry);
     if (o.geometry.attributes._lamp && !query.has("lamps")) shared.baked.value = 1;
     if (o.geometry.attributes._rig) { // it holds part of a cat: only these get the pose (shaders.js) and the cats' uniforms
       o.material.vertexShader = "#define RIG\n" + o.material.vertexShader; // its depth twin copies this
