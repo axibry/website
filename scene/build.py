@@ -80,7 +80,11 @@ box('beam',(0,(Y0+Y1)/2,RIDGE-.14),(.24,Y1-Y0,.28),j=.01)
 for yy in(FY,1.6): 
     box('beam',(0,yy,3.14),(3.96,.2,.24),j=.008); box('beam',(0,yy,3.83),(.17,.17,1.2),j=.008)
     for x in(-1.9,1.9,0): 
-        box('metal',(x,yy,3.13),(.34,.24,.3)); [ball('brass',(x+dx,yy-.125,3.13+dz),.022,8) for dx in(-.12,.12) for dz in(-.08,.08)]
+        box('arch',(x,yy,3.13),(.34,.24,.3)); [ball('brass',(x+dx,yy-.125,3.13+dz),.022,8) for dx in(-.12,.12) for dz in(-.08,.08)]
+def weep(face,x,y,z,l,q):                      # rust run down from under a rivet: a thin painted tongue, a hair proud of the iron
+    w=q.uniform(.013,.019); k=q.uniform(-.006,.006); g=q.random()
+    f=lambda u,v: (u-.5)*2*w*(1-.72*v**.8)*(1+.25*sin(v*9+g*6))+k*v*v
+    with aside(): sheet('rust2',(lambda u,v:(x+f(u,v),y,z+.012-(l+.012)*v)) if face=='y' else (lambda u,v:(x,y-f(u,v),z+.012-(l+.012)*v)),2,6,uv=lambda u,v:(u*.03,v*l),smooth=False,pid=.2+.6*g,tint=.5)
 def arch(yy,s,zf,xw):
     """an iron arch. A flat leg lies against the wall (at x=xw) from zf to the roof and a second follows the roof to the tie beam;
     a twin rail grows out of the foot and curves across the corner to the beam's end, braced back to both legs"""
@@ -91,23 +95,27 @@ def arch(yy,s,zf,xw):
         for e in range(4):
             emit(m,[c[q] for c in C for q in(e,(e+1)%4)],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(L-1)],[[(i*.08,0),(i*.08,.1),(i*.08+.08,.1),(i*.08+.08,0)] for i in range(L-1)],e%2==0,pid=pid,tint=tint)
         emit(m,C[0]+C[-1],[(3,2,1,0),(4,5,6,7)],[[(0,0),(.1,0),(.1,.1),(0,.1)]]*2,pid=pid,tint=tint)
-    def brace(A,E,w=.06,t=.034): d=E-A; box('metal2',(A+E)/2,(d.length,w,t),(0,-math.atan2(d.z,d.x),0))
+    def brace(A,E,w=.06,t=.034): d=E-A; box('arch2',(A+E)/2,(d.length,w,t),(0,-math.atan2(d.z,d.x),0))
     with at((0,0,0),(0,0,0),(s,1,1)):
-        strip('metal',-.05,0,.2); strip('metal',.1,.13,.13)
-        for i in range(2,N,2): p,n=Q[i]; tube('metal2',[p-n*.01,p+n*.11],.017,8,k=1)             # rungs
-        box('metal',(xw+.07,yy,(zf+2.7)/2),(.26,.2,2.7-zf)); th=math.atan(.5); x0,x1=1.99,xw-.02  # the two legs
-        box('metal',((x0+x1)/2,yy,RC+.034-.25*(x0+x1)),((x1-x0)/cos(th),.18,.06),(0,th,0)); box('metal',(x0+.03,yy,3.34),(.07,.16,.24))
+        strip('arch',-.05,0,.2); strip('arch',.1,.13,.13)
+        with aside(): strip('rust',.0,.1,.014)                                                    # the web behind the rungs, gone to rust
+        for i in range(2,N,2): p,n=Q[i]; tube('arch2',[p-n*.01,p+n*.11],.017,8,k=1)             # rungs
+        box('arch',(xw+.07,yy,(zf+2.7)/2),(.26,.2,2.7-zf)); th=math.atan(.5); x0,x1=1.99,xw-.02  # the two legs
+        box('arch',((x0+x1)/2,yy,RC+.034-.25*(x0+x1)),((x1-x0)/cos(th),.18,.06),(0,th,0)); box('arch',(x0+.03,yy,3.34),(.07,.16,.24))
         E=[]
         for i in(5,8,11,15,19,23):
             p,n=Q[i]; d=min((xw-.05-p.x)/max(n.x,1e-6),(RC-.5*p.x-p.z)/(.5*n.x+n.z)); E.append((p+n*.12,p+n*(d+.02),d))
         for (u,v,d),(u2,v2,d2) in zip(E,E[1:]):
             if d>.17: brace(u,v)
             if d2>.17: brace(u,v2,.045,.028)
-        p,n=Q[12]; d=min((xw-.05-p.x)/n.x,(RC-.5*p.x-p.z)/(.5*n.x+n.z)); c=p+n*(d+.13)/2; cyl('metal',c,.088,.1,(H90,0,0),24); ball('glowcyan',c+V((0,-.04,0)),.045,14); band('brass',.048,.07,.05,c+V((0,-.045,0)),(H90,0,0),n=22)
+        p,n=Q[12]; d=min((xw-.05-p.x)/n.x,(RC-.5*p.x-p.z)/(.5*n.x+n.z)); c=p+n*(d+.13)/2; cyl('arch',c,.088,.1,(H90,0,0),24); ball('glowcyan',c+V((0,-.04,0)),.045,14); band('brass',.048,.07,.05,c+V((0,-.045,0)),(H90,0,0),n=22)
         # the foot: no deeper than the rail, cut away underneath
-        prism('metal',[(xw+.2,zf-.1),(xw+.2,zf+.2),(xw-.215,zf+.2),(xw-.215,zf+.04),(xw-.08,zf-.1)],.24,(0,yy,0),(H90,0,0))
+        prism('arch',[(xw+.2,zf-.1),(xw+.2,zf+.2),(xw-.215,zf+.2),(xw-.215,zf+.04),(xw-.08,zf-.1)],.24,(0,yy,0),(H90,0,0))
         for dy in(-.075,.075): ball('brass',(xw-.213,yy+dy,zf+.12),.02,8); [ball('brass',(xw-.058,yy+dy,z),.015,8) for z in(2.35,2.6)]
         for dx,dz in((-.16,.14),(-.16,.07),(-.04,.14),(-.04,-.03)): ball('brass',(xw+dx,yy-.12,zf+dz),.018,8)
+        q=random.Random(int(yy*10)+s*7)
+        for x,y,z,l in[(xw+dx,-.1212,zf+dz,q.uniform(.05,.09)) for dx,dz in((-.16,.07),(-.04,-.03),(-.04,.14))]: weep('y',x,yy+y,z,l,q)
+        for dy in(-.075,.075): weep('x',xw-.2162,yy+dy,zf+.12,q.uniform(.045,.07),q)
 arch(1.6,1,1.5,3.47); arch(1.6,-1,1.5,3.47); arch(FY,1,1.5,3.47); arch(FY,-1,1.84,3.47)        # front left bolts to the wall above the nook's lintel
 for s in(-1,1):
     box('beam',(s*(W-.06),Y1-.06,H/2+.1),(.2,.2,H+.1),j=.006)
