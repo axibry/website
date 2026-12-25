@@ -156,6 +156,7 @@ export function mat(name) {
       sky: { value: o.sky ?? 0 },
       gleam: { value: o.gleam ?? 0 },
       sheen: { value: o.sheen ?? 1 },
+      rust: { value: o.rust ?? 0 },
       sway: { value: new THREE.Vector3(...(o.sway || [0, 0, 0])) },
       seed: { value: ++made / 255 },
       tex: { value: textures?.[name] || null },

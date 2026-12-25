@@ -17,7 +17,7 @@ const PATH = [[-7.2, 8.3], [-5, 8.6], [-3.35, 8.95], [-0.9, 9.75], [1.5, 10], [4
 export const curve = new THREE.CatmullRomCurve3(PATH.map(([x, y]) => P(x, y, 0)));
 export const LENGTH = curve.getLength();
 const reach = x => { let i = 0; while (i < 400 && curve.getPointAt(i / 400).x < x) i++; return (i / 400) * LENGTH; };
-export const HALT = reach(1.0); // where it stops: its head clear of the window's hub
+export const HALT = reach(1.0); // where it stops: in the middle of the window, seen from home
 // the point s metres along, straight on past either end
 export function along(s) { const u = THREE.MathUtils.clamp(s / LENGTH, 0, 1); return curve.getPointAt(u).addScaledVector(curve.getTangentAt(u), s - u * LENGTH); }
 

@@ -11,4 +11,4 @@ A personal website set in a cel-shaded cabin in an alien forest.
 - `tools/shot.mjs` renders previews in a headless browser: `node tools/shot.mjs /tmp/previews home,projects 1280 760 1.5`. `name@x_y_z@x_y_z` looks from one point to another. Needs `npm install` in `tools/` and `npx playwright-core install chromium-headless-shell`.
 - `tools/art.mjs` makes the pictures and woven bands on `site/basic.html` from the room itself. Run `node tools/art.mjs` when the room changes.
 
-See `AGENTS.md` for how it works, how to render previews, and what to watch for. The `organic` branch keeps a second, grown version of the room; its model is `site/assets/grown.glb`.
+See `AGENTS.md` for how it works and what to watch for, and `TOOLS.md` for the tools: which one to use when, and how. The `organic` branch keeps a second, grown version of the room; its model is `site/assets/grown.glb`.

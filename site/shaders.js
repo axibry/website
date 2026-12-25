@@ -92,11 +92,14 @@ export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
-uniform float night,gleam,sheen; uniform vec4 carried; // the walker's lantern
+uniform float night,gleam,sheen,rust; uniform vec4 carried; // the walker's lantern
 #if KIND==11
 uniform vec3 hues[HUES];
 #endif
 ${NOISE}
+#if KIND==5
+float dull=0.; // 1 where the metal has rusted: it doesn't shine there
+#endif
 #if KIND==2
 ${VORO}
 // the plaster's cracks and low-frequency fbm fields, drawn once by bakeCracks into textures over crackBox (corner, 1/size)
@@ -143,6 +146,7 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
  vec3 t=I<.14?c*vec3(.18,.18,.37)+vec3(.04,.035,.12):I<.36?c*vec3(.42,.32,.5)+vec3(.04,.02,.09):I<.8?c*mix(vec3(.74,.64,.74),tn*.85,.5):c*mix(vec3(1.),tn,.6)*1.14+tn*.07;
  if(moon>.5) t=max(t,c*vec3(.5,.72,1.)+vec3(.05,.12,.24));
 #if KIND==5
+ if(dull>.5) return t;
  vec3 S=shine/max(.001,max(shine.r,max(shine.g,shine.b)));
  if(best>th) t=mix(t,mix(t*1.2+c*.15,S,.35+.65*sheen),.24+.5*sheen);
  else if(dot(H,normalize(vec3(.1,.45,-1.)))>.935-edge*.18) t=mix(t,vec3(.42,.6,.9),.22+.38*sheen);
@@ -195,6 +199,11 @@ void main(){
  c=texture(tex,vUv).rgb;
 #elif KIND==5
  vec2 s=p*14.+id*9.,sc=floor(s); if(h2(sc)>.92){ vec2 r=s-sc-.5; float dd=max(abs(r.x+r.y*.6)-.035,abs(r.y)-.24); ink=(1.-smoothstep(0.,.03,dd))*fine(s,.35)*.38; }
+ if(rust>0.){ // where water sits: up from the feet, where the arches meet the beam, and in corners. The rest is sound paint
+  float zf=vP.x<0.&&vP.z>0.?1.74:1.4, foot=smoothstep(.40,.0,vP.y-zf)*step(2.6,abs(vP.x)), head=smoothstep(.34,.05,length(vec2(abs(vP.x)-2.05,vP.y-3.0)));
+  float m=vn(p*5.+9.)*.34+vn(p*13.+2.)*.2+vn(vec2(p.x*34.,p.y*2.6))*.46+.46*foot+.2*head+.3*smoothstep(.42,.16,vC.b)-.86+(rust-1.)*.62;
+  if(m>-.05){ float e=rust<1.5?ln(m,w*.8):0.; if(m>0.){ dull=1.; float dp=m+(vn(p*17.)-.5)*.1; c=rust>1.5?(vn(p*6.)+.3*vn(vec2(p.x*30.,p.y*4.))>.72?vec3(.40,.24,.36):vec3(.30,.19,.36)):dp<.05?vec3(.93,.55,.25):dp<.2?vec3(.76,.36,.17):vec3(.52,.21,.15);
+    vec2 u=p*52.,uc=floor(u); ink=h2(uc+7.)>.88?step(length(u-uc-.25-.5*h22(uc)),.17)*fine(u,.35)*.7:0.; } ink=max(ink,e); } }
 #elif KIND==6
  float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c;
 #elif KIND==12
@@ -250,7 +259,7 @@ void main(){
   if(sun>.5){ vec3 hi=c*vec3(1.22,1.15,.88)+vec3(.12,.10,.02); lit=hi/(1.+max(vec3(0.),hi-.82)*.75); }
 #if KIND==5
   vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.))); float s2_=dot(H,normalize(LP[0]-vP));
-  float sh=.35+.65*sheen;
+  float sh=(.35+.65*sheen)*(1.-dull);
   if(sp>.905-edge*.2) lit=mix(lit,vec3(.82,1.,.93),.75*sh); else if(s2_>.865-edge*.2) lit=mix(lit,vec3(1.,.86,.5),.75*sh); else if(sp<-.25&&sp>-.5) lit*=mix(vec3(1.),vec3(.75,.68,.9),sh);
 #elif KIND==9
   vec3 H=reflect(-Vd,N); float sp=dot(H,normalize(vec3(.1,.45,-1.)));

@@ -17,7 +17,7 @@ const [width, height] = option("--size", "1280x720").split("x").map(Number), fps
 const [,, out, name, from, to] = argv;
 if (!out || !(+to > +from)) throw new Error("node tools/clip.mjs out.mp4 view from to");
 if (width <= 760) console.log("760 px wide or less is a phone's view, through a wider lens");
-const { colorScheme, address } = view(name), station = address.startsWith("#") ? address.slice(1) : null;
+const { colorScheme, address, params, station } = view(name);
 
 // requestAnimationFrame and performance.now on a clock worked by hand. It stands still while the room loads, however long that
 // takes, so that every film begins alike
@@ -59,7 +59,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme });
   page.on("pageerror", e => console.log("PAGEERROR", e.message));
   await page.addInitScript(handClock);
-  await page.goto(`${site.url}?ss=${ss}${station ? "" : address}`);
+  await page.goto(`${site.url}?ss=${ss}${station ? params : address}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("shown"), null, { timeout: 240000 });
   await page.evaluate(() => FILM.hold());
   await page.waitForFunction(() => FILM.held, null, { polling: 20 });
