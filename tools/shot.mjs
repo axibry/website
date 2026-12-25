@@ -1,8 +1,20 @@
-// node tools/shot.mjs out-dir view[,view] [w] [h] [ss] [--gpu] : view is home, a station's name, lit-<station> (pointed at), or name@x_y_z@x_y_z (from one point toward another, as in stations.js). put night- in front of any of them for dark mode, when it is night. renders ?still frames of the site in a headless browser, or with --gpu on the graphics card (browser.mjs)
-import {launch, argv} from "./browser.mjs"; import http from "http"; import fs from "fs"; import path from "path";
-const root=path.resolve(import.meta.dirname,"../site"), [,,out,views="home",w=1600,h=900,ss=2]=argv, MT={".html":"text/html",".js":"text/javascript",".glb":"model/gltf-binary",".css":"text/css",".woff2":"font/woff2",".wasm":"application/wasm",".svg":"image/svg+xml",".jpg":"image/jpeg",".webp":"image/webp"};
-const srv=http.createServer((q,r)=>{ const f=path.join(root,path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/,"/index.html")); fs.readFile(f,(e,b)=>{ r.writeHead(e?404:200,{"content-type":MT[path.extname(f)]||"application/octet-stream"}); r.end(b); }); }).listen(0,"127.0.0.1"); await new Promise(r=>srv.once("listening",r));
-const b=await launch();
-for(const name of views.split(",")){ const night=name.startsWith("night-"), v=name.replace(/^night-/,""), p=await b.newPage({viewport:{width:+w,height:+h},colorScheme:night?"dark":"light"}); p.on("console",m=>{ if(["error","warning"].includes(m.type())&&!/ReadPixels|404/.test(m.text())) console.log(m.type(),m.text().slice(0,1500)); }); p.on("pageerror",e=>console.log("PAGEERROR",e.message));
-  const t=Date.now(); await p.goto(`http://127.0.0.1:${srv.address().port}/?still&ss=${ss}${v.startsWith('lit-')?'&lit='+v.slice(4):v.includes('@')?'&eye='+v.split('@')[1].replaceAll('_',',')+'&at='+v.split('@')[2].replaceAll('_',','):v==='home'?'':'#'+v}`); try{ await p.waitForFunction("window.READY",null,{timeout:240000}); await p.waitForTimeout(1000); await p.screenshot({path:`${out}/${name.split('@')[0]}.png`,timeout:120000}); console.log(name,Date.now()-t,"ms"); }catch(e){ console.log("FAIL",name,e.message.slice(0,200)); } await p.close(); }
-await b.close(); srv.close();
+// node tools/shot.mjs out-dir view[,view] [w] [h] [ss] [--root version] [--fast|--gpu] : a picture of each view, a ?still frame of
+// the site in a headless browser (browser.mjs says what --fast and --gpu do). Views are named as in site.mjs: home, a station,
+// lit-<station>, name@x_y_z@x_y_z, night-<any of these>. --root shows another version: a branch, tag, commit or folder
+import fs from "fs";
+import { launch, argv, option } from "./browser.mjs";
+import { photograph, serve, view } from "./site.mjs";
+
+const site = await serve(option("--root")), [,, out, views = "home", w = 1600, h = 900, ss = 2] = argv, browser = await launch();
+fs.mkdirSync(out, { recursive: true });
+for (const name of views.split(",")) {
+  const t = Date.now();
+  try {
+    fs.writeFileSync(`${out}/${view(name).file}.png`, await photograph(browser, site, name, w, h, ss));
+    console.log(name, Date.now() - t, "ms");
+  } catch (e) {
+    console.log("FAIL", name, e.message.slice(0, 200));
+  }
+}
+await browser.close();
+site.close();

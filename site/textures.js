@@ -327,8 +327,10 @@ const calicoHeadTex=()=>canvas(512,256,(g,w,h)=>{ // white calico head & muzzle 
   g.bezierCurveTo(cx+34,114,cx+14,82,cx-4,84);
   g.bezierCurveTo(cx-24,86,cx-36,102,cx-68,102);
   g.bezierCurveTo(cx-108,102,cx-128,74,w*.45,58);
-  g.bezierCurveTo(w*.32,46,w*.16,56,0,64);
-  g.closePath(); g.fillStyle="#241b32"; g.fill(); g.clip();
+  g.bezierCurveTo(w*.32,46,w*.16,56,0,64); g.closePath();
+  // and on down her nape, seen only when she turns right round to the window (drawn the same way round, so the two join)
+  g.moveTo(44,40); g.lineTo(216,40); g.bezierCurveTo(228,96,206,146,160,150); g.bezierCurveTo(140,152,136,180,110,178); g.bezierCurveTo(72,176,38,120,44,40); g.closePath();
+  g.fillStyle="#241b32"; g.fill(); g.clip();
   // painterly organic fur-tuft tortoiseshell dabs across the cap & upper crown
   const tuft=(x,y,rx,ry,rot,col)=>{ g.save(); g.translate(x,y); g.rotate(rot); g.fillStyle=col; g.beginPath();
     for(let i=0;i<=18;i++){ const a=i*Math.PI*2/18, r=1+.24*Math.sin(a*3+x*.1)+.15*Math.cos(a*5+y*.1);
@@ -340,7 +342,8 @@ const calicoHeadTex=()=>canvas(512,256,(g,w,h)=>{ // white calico head & muzzle 
     [cx-38,34,14,7,.5,"#241b32"],[cx+52,36,15,7,-.4,"#241b32"],[cx-8,66,14,7,.2,"#241b32"],[cx+48,78,13,6,-.3,"#241b32"],
     [cx-54,68,10,5,.3,"#f7dfae"],[cx+12,38,11,5,-.2,"#f7dfae"],[cx+82,46,10,5,.4,"#f7dfae"],[cx+54,100,10,5,-.2,"#f7dfae"],
     [48,24,26,12,.2,"#d86626"],[112,28,24,11,-.3,"#e99e38"],[176,22,24,11,.25,"#c85422"],[228,32,20,10,-.2,"#e99e38"],
-    [76,48,20,9,-.25,"#e99e38"],[146,44,22,9,.3,"#d86626"],[204,48,18,9,-.3,"#f7dfae"],[486,36,24,11,.2,"#d86626"]]){ tuft(x,y,rx,ry,rot,c); }
+    [76,48,20,9,-.25,"#e99e38"],[146,44,22,9,.3,"#d86626"],[204,48,18,9,-.3,"#f7dfae"],[486,36,24,11,.2,"#d86626"],
+    [150,92,70,46,.15,"#dc6f2a"],[170,64,44,20,-.1,"#dc6f2a"],[112,146,34,24,.3,"#dc6f2a"],[182,112,24,13,-.4,"#e99e38"],[128,74,22,10,.3,"#e99e38"],[118,128,16,9,-.4,"#e99e38"],[84,84,26,22,.4,"#241b32"],[166,98,15,7,-.3,"#a8481c"],[140,118,12,6,.4,"#a8481c"],[102,104,10,5,.3,"#f7dfae"]]){ tuft(x,y,rx,ry,rot,c); }
   furStrokes(g,w,h,"#1d1428",65,12,2.1,.32);
   g.restore();
   // delicate feline philtrum, tiny peaceful mouth & whisker dots on white muzzle

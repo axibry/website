@@ -10,6 +10,7 @@ The ambient soundscape mixes CC0 and public domain field recordings with sounds 
 - the cats: [Whiskers' purr](https://commons.wikimedia.org/wiki/File:Whiskers%27_purr_edit.ogg) by Adam Cuerden, edited by X!
 - the forest by day: [20090610 ambience](https://commons.wikimedia.org/wiki/File:20090610_0_ambience.ogg) by nille, from PDSounds
 - the forest by night: [Crickets Ambient Noise](https://opengameart.org/content/crickets-ambient-noise-loopable) by Wolfgang_ and [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) by LokiF
+- the creature in the forest: its hooves are [Footsteps Moss](https://freesound.org/people/Vrymaa/sounds/770095/) by Vrymaa and [Horse steps on grass](https://freesound.org/people/Luisa_Sanchez/sounds/813383/) by Luisa_Sanchez, its breath is [Breath of cow](https://freesound.org/people/bodot/sounds/51178/) by bodot
 - the terminal: [Jupiter's plasma waves, recorded by Cassini](https://commons.wikimedia.org/wiki/File:Cassini_RPWS_Jupiter_010104.ogg) (NASA/JPL, University of Iowa)
 
 Headings are set in Londrina Solid, text in Alegreya Sans.

@@ -56,7 +56,7 @@ function check(label, problems) {
             if (!(reqAttr in attrs)) missingAttr.push(`${mname}:${reqAttr}`);
           }
           const kind = MATS[mname][1];
-          const needsLamp = !mname.startsWith("o_") && kind !== 6 && kind !== 10;
+          const needsLamp = !mname.startsWith("o_") && kind !== 6 && kind !== 10 && kind !== 12;
           if (needsLamp && !("_LAMP" in attrs)) missingLamp.push(mname);
         }
       }

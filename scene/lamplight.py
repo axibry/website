@@ -26,7 +26,7 @@ def split_long_faces(me):
 
 def bake(objs):
     t0=time.time(); lamps,mats=lamps_and_materials(); rays=0
-    glows=lambda n: mats[n][1] in(6,10); outside=lambda n: n.startswith('o_')
+    glows=lambda n: mats[n][1] in(6,10,12); outside=lambda n: n.startswith('o_')
     inside=[o for o in objs if not outside(o.name) and not glows(o.name)]
     for o in inside:
         if o.name!='dark': split_long_faces(o.data)   # nobody sees the backing
