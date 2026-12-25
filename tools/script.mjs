@@ -1,6 +1,7 @@
 // node tools/script.mjs [out.svg "words to try"] : the script round the window (site/script.js), drawn so that it can be read.
 // By itself it remakes refs/window-script.svg, the chart of the alphabet in SCRIPT.md: run it after changing a letter's shape.
-// With words it writes those out instead, each with its letters under it, and says whether they would fit round the ring
+// With words it writes those out instead, each with its letters under it, and says whether they would fit round the ring. A verse has
+// a "/" between its lines
 import fs from "fs";
 import path from "path";
 
@@ -21,7 +22,7 @@ class Line {
   }
 }
 globalThis.Path2D = Line;
-const { write, width, read, spread, TEXT } = await import("../site/script.js");
+const { write, width, read, lay, TEXT } = await import("../site/script.js");
 
 // as much of a canvas as write() uses
 class Pen {
@@ -38,16 +39,21 @@ class Pen {
 const word = (text, x, y) => { const pen = new Pen(); write(pen, [[text, 0, width(text)]], -1, 99); return `<g transform="translate(${one(x)} ${one(y)})">${pen.svg}</g>`; };
 const label = (text, x, y, size = 22, more = "") => `<text x="${one(x)}" y="${one(y)}" font-size="${size}" ${more}>${text}</text>`;
 const page = (wide, high, inside) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${high}" width="${wide}" height="${high}" font-family="Georgia,serif" fill="#fff3d6"><rect width="${wide}" height="${high}" fill="#2f6fa0"/>${inside}</svg>\n`;
-// each word with its letters under it, wrapped into lines
-function written(words, wide, left = 40, top = 30) {
-  let x = left, y = top, out = "";
-  for (const w of words) {
-    const w_ = Math.max(width(w) * UNIT, w.length * 11);
-    if (x + w_ > wide - left) { x = left; y += 150; }
-    out += word(w, x + (w_ - width(w) * UNIT) / 2, y) + label(w, x + w_ / 2, y + 122, 22, 'text-anchor="middle"');
-    x += w_ + 34;
+// each word with its letters under it, line by line. What is wider than the page is wrapped
+const room = w => Math.max(width(w) * UNIT, w.length * 11);
+function written(lines, wide, left = 40, top = 30) {
+  let y = top, out = "";
+  for (const words of lines) {
+    let x = left;
+    for (const w of words) {
+      const w_ = room(w);
+      if (x + w_ > wide - left) { x = left; y += 150; }
+      out += word(w, x + (w_ - width(w) * UNIT) / 2, y) + label(w, x + w_ / 2, y + 122, 22, 'text-anchor="middle"');
+      x += w_ + 34;
+    }
+    y += 150;
   }
-  return [out, y + 150];
+  return [out, y];
 }
 function chart() {
   const wide = 980, cell = (wide - 80) / 7, middle = 'text-anchor="middle"';
@@ -64,20 +70,21 @@ function chart() {
   heading("At the start of a word, or after another vowel, it sits on a stem");
   row(["a", "e", "i", "o", "u", "."]);
   heading("So this reads");
-  const [words, end] = written(read("come in and sit down"), wide, 40, y);
+  const [words, end] = written([read("come in and sit down")], wide, 40, y);
   return page(wide, end + 6, out + words);
 }
 
 const [,, out, text] = process.argv;
 if (out && !text) throw new Error('say which words: node tools/script.mjs out.svg "words to try"');
 if (text) {
-  const words = read(text), [inside, high] = written(words, 1400);
-  fs.writeFileSync(out, page(1400, high, inside));
-  console.log(out, "\nread as:", words.join(" "));
+  const lines = lay(text).map(({ words }) => words), long = Math.max(...lines.map(words => words.reduce((sum, w) => sum + room(w) + 34, 47)));
+  const wide = lines.length > 1 ? Math.ceil(long) : 1400, [inside, high] = written(lines, wide); // a verse isn't wrapped
+  fs.writeFileSync(out, page(wide, high, inside));
+  console.log(`${out}\nread as: ${lines.map(words => words.join(" ")).join("\n         ")}`);
 } else {
   const file = path.resolve(import.meta.dirname, "../refs/window-script.svg");
   fs.writeFileSync(file, chart());
   console.log(file, `${(fs.statSync(file).size / 1e3).toFixed(0)} kB`);
 }
-const gap = spread(read(text ?? TEXT));
-console.log(`gaps of ${gap.toFixed(2)} between the words: ${gap < 0.2 ? "too tight, take some letters out" : gap > 0.6 ? "too loose, it can take more words" : "it fits the ring"}`);
+const gaps = lay(text ?? TEXT).map(({ gap }) => gap);
+console.log(`gaps of ${gaps.map(gap => gap.toFixed(2)).join(", ")} between the words: ${Math.min(...gaps) < 0.2 ? "too tight, take some letters out" : Math.max(...gaps) > 0.7 ? "too loose, it can take more words" : "it fits the ring"}`);

@@ -6,7 +6,7 @@ const LINES = 6;                              // the text goes round once; its t
 const ROUND = (2 * Math.PI * 1.64) / 0.18;    // how long the ring is, measured in its own width
 const TAU = 2 * Math.PI;
 export const SCRIPT_SIZE = [2048, LINES * 192];
-const FEET = 0.87, MARKS = 0.19, GAP = 0.11, EDGE = 0.036, STEPS = 24;
+const FEET = 0.87, MARKS = 0.19, GAP = 0.11, WORDS = 0.45, EDGE = 0.036, STEPS = 24; // GAP is left between letters, and WORDS between the words of a verse
 
 // How the brush is pressed along a stroke, from 0 to 1
 const TEAR = t => (1 - t) ** 0.8 * Math.min(1, 0.75 + t * 3), SWELL = t => Math.sin(Math.PI * (0.05 + t * 0.95)) ** 0.8, BRUSH = t => (1 - 0.8 * t ** 1.8) * Math.min(1, 0.6 + t * 2);
@@ -74,7 +74,7 @@ const cut = strokes => {
 const SIGNS = Object.fromEntries(Object.entries(LETTERS).map(([letter, strokes]) => [letter, cut(strokes)])), CARRIER = cut(STEM);
 // a word's signs: a consonant with the vowel after it, or a stem with a vowel
 const signs = word => word.match(/[^aeiou][aeiou]?|[aeiou]/g).map(s => (VOWELS[s[0]] ? [CARRIER, s[0]] : [SIGNS[s[0]], s[1]]));
-export const width = word => (word === "." ? 0.75 : signs(word).reduce((sum, [sign]) => sum + sign.wide + GAP, -GAP));
+export const width = (word, gap = GAP) => (word === "." ? 0.75 : signs(word).reduce((sum, [sign]) => sum + sign.wide + gap, -gap));
 
 function flower(g, x) {
   const petals = new Path2D();
@@ -92,7 +92,7 @@ function flower(g, x) {
 }
 
 export function write(g, words, from, to) {
-  for (const [word, start, end] of words) {
+  for (const [word, start, end, gap = GAP] of words) {
     if (end < from || start > to) continue;
     g.strokeStyle = INK;
     g.lineWidth = EDGE;
@@ -106,7 +106,7 @@ export function write(g, words, from, to) {
         else if (m.length === 4) rings.push([x + wide / 2 + m[0], MARKS + m[1], m[2], m[3]]);
         else { ink.moveTo(x + wide / 2 + m[0] + m[2], MARKS + m[1]); ink.arc(x + wide / 2 + m[0], MARKS + m[1], m[2], 0, TAU); }
       }
-      x += wide + GAP;
+      x += wide + gap;
     }
     g.stroke(ink);
     g.fillStyle = GOLD;
@@ -122,17 +122,29 @@ export function write(g, words, from, to) {
 }
 
 /** A text as the words on the ring: small letters only, and a "." of its own for each flower. What the alphabet has no sign for is left out */
-export const read = text => text.toLowerCase().normalize("NFD").replace(/['’]|\p{M}/gu, "").replace(/\./g, " . ").replace(/[^a-z.]+/g, " ").trim().split(" ");
+export const read = text => text.toLowerCase().normalize("NFD").replace(/['’]|\p{M}/gu, "").replace(/\./g, " . ").split(/[^a-z.]+/).filter(Boolean);
 
-/** The gap that is left between words when they go round the ring, measured in its width. From 0.2 to 0.6 looks right */
-export const spread = words => (ROUND - words.reduce((sum, word) => sum + width(word), 0)) / words.length;
+/** A text as it goes round the ring: { words, gap, apart } for each of its lines, with the gaps that are left between its words and between their letters, measured in the ring's width.
+ * Plain sentences are one line. A verse has a "/" between its lines: each has a flower before it and an equal share of the ring, and what it leaves over goes between its letters as well as its words.
+ * A gap from 0.2 to 0.7 looks right */
+export function lay(text) {
+  const verse = text.includes("/"), lines = verse ? text.split("/").map(line => [".", ...read(line.replaceAll(".", " "))]) : [read(text)];
+  return lines.map(words => {
+    const empty = gap => ROUND / lines.length - words.reduce((sum, word) => sum + width(word, gap), 0);
+    if (!verse) return { words, gap: empty(GAP) / words.length, apart: GAP };
+    const wider = empty(0) / (empty(0) - empty(GAP) + words.length * WORDS);
+    return { words, gap: WORDS * wider, apart: GAP * wider };
+  });
+}
 
-/** Draws the text on a canvas of SCRIPT_SIZE, with even gaps and the first word centred at the top of the window. What runs over the end of a line goes on in the next: they meet on the ring */
+/** Draws the text on a canvas of SCRIPT_SIZE, with the first word centred at the top of the window. What runs over the end of the canvas goes on below: the two meet on the ring */
 export function drawScript(g, w, h) {
-  const words = read(TEXT), wide = words.map(width), gap = spread(words), line = ROUND / LINES;
-  let x = -wide[0] / 2;
-  const placed = words.map((word, i) => { const at = x; x += wide[i] + gap; return [word, at, at + wide[i]]; });
-  placed.push([words[0], x, x + wide[0]]);
+  const line = ROUND / LINES, placed = lay(TEXT).flatMap(({ words, gap, apart }, i, { length }) => {
+    let x = (i * ROUND) / length - width(words[0], apart) / 2;
+    return words.map(word => { const at = x, end = at + width(word, apart); x = end + gap; return [word, at, end, apart]; });
+  });
+  const [word, start, end, apart] = placed[0];
+  placed.push([word, start + ROUND, end + ROUND, apart]);
   g.fillStyle = BAND;
   g.fillRect(0, 0, w, h);
   g.lineJoin = "round";
