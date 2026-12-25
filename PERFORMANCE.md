@@ -16,7 +16,7 @@ Reference for how the 3D cabin stays smooth on weak integrated GPUs (profiled an
 - **Avoiding measurement traps:**
   - **Interleave AB/BA in the same GL context** for shader or pipeline micro-benchmarks; sequential runs drift by 5–15% as laptop GPU clocks ramp or thermally throttle.
   - **To time a geometry change, swap only that mesh's `geometry`** between frames of one page. Shuffle the order each round, draw one uncounted frame after every swap, and load today's geometry a second time as a control: its distance from zero is the noise. Without the shuffle and the uncounted frame, that control came out 4–12% "faster" than itself.
-  - **Look at a frame from the card before trusting its timings.** A glitching driver can drop most triangles with no GL error (see `--gpu` in `AGENTS.md`).
+  - **Look at a frame from the card before trusting its timings.** A glitching driver can drop most triangles with no GL error (see [When a tool fails](TOOLS.md#when-a-tool-fails)).
   - **Use `EXT_disjoint_timer_query_webgl2` (`TIME_ELAPSED_EXT`)** for per-pass GPU timing, and assert `gl.getError() === 0` plus zero console errors/warnings (a silently broken shader compiles to a fast black frame).
   - **Do not use a `1×1` viewport** to isolate vertex cost (all triangles pile onto one pixel and serialize depth/fragment stages); use `gl.enable(gl.RASTERIZER_DISCARD)` instead.
   - **Verify visual parity** on SwiftShader (`0/255` diff on day + night views, plus `?lamps`) unless a tiny sub-texel trade-off is explicitly accepted (as with the baked `plasterFbm` LUT).

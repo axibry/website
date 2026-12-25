@@ -1,6 +1,6 @@
 # The room's look: tried, and waiting
 
-What has been tried, so that nobody proposes it again. The owner chooses from variants on one page. Until then each lives on a branch of its own (see "Which tool when" in `AGENTS.md`).
+What has been tried, so that nobody proposes it again. The owner chooses from variants on one page. Until then each lives on a branch of its own (see "Which tool when" in `TOOLS.md`).
 
 **In:** smoke, smooth wall shadows, the beast that passes outside, the script round the window, inked panels with a cloth back button, the nomad as the robot in the corner (`scene/robot.py`).
 
