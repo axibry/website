@@ -86,7 +86,7 @@ A **view** is where to look from:
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Put scratch renders outside the repo (e.g. `/tmp/previews`).
-- **Pictures repeat, byte for byte**, on SwiftShader and with `--fast`. After a refactor, compare renders from before and after with `cmp`, or with `compare.mjs`. `art.mjs` very nearly repeats: of its 26 `basic.html` pictures made twice in a row, two differed in one spot about 15 px across, by at most 6/255. Don't commit a picture that changed when the room didn't (`git checkout` it), as `trim-*.webp` did at the December 2026 remake: a few levels all over, from unchanged patterns.
+- **Pictures repeat, byte for byte**, on SwiftShader and with `--fast`. After a refactor, compare renders from before and after with `cmp`, or with `compare.mjs`. One patch of `home` doesn't always repeat on SwiftShader: the rug by the stove, at the bottom right (170×30 px of 1200×674, by at most 12/255, by day or night). If only that differs, compare `master` with itself before you blame the change. `art.mjs` very nearly repeats: of its 26 `basic.html` pictures made twice in a row, two differed in one spot about 15 px across, by at most 6/255. Don't commit a picture that changed when the room didn't (`git checkout` it), as `trim-*.webp` did at the December 2026 remake: a few levels all over, from unchanged patterns.
 
 ## Renderers
 

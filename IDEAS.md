@@ -2,11 +2,11 @@
 
 What has been tried, so that nobody proposes it again. The owner chooses from variants on one page. Until then each lives on a branch of its own (see "Which tool when" in `TOOLS.md`).
 
-**In:** smoke, smooth wall shadows, the beast that passes outside, the script round the window, inked panels with a cloth back button, the nomad as the robot in the corner (`scene/robot.py`), the window without its hub, a touch of rust on the iron arches.
+**In:** smoke, smooth wall shadows, the beast that passes outside, the script round the window and the words it spells, a quatrain from FitzGerald's *Rubáiyát of Omar Khayyám* ("But leave the Wise to wrangle, and with me…"), inked panels with a cloth back button, the nomad as the robot in the corner (`scene/robot.py`), the window without its hub, a touch of rust on the iron arches.
 
-**Turned down:** pen strokes that follow each form, shafts of light from the window, mossy fitted stone, carved timber over the bed, a stove gilded with suns, two more robots (garden and shrine), two more scripts (maze and cord), five other colourings of the forest by day (jade, lemon, lagoon, lilac, moss), heavier rust (flaking paint, broad patches).
+**Turned down:** pen strokes that follow each form, shafts of light from the window, mossy fitted stone, carved timber over the bed, a stove gilded with suns, two more robots (garden and shrine), two more scripts (maze and cord), other words round the window (the first plain sentences, "Come in and sit down…", and another quatrain, "Come, fill the Cup…"), five other colourings of the forest by day (jade, lemon, lagoon, lilac, moss), heavier rust (flaking paint, broad patches).
 
-**Waiting for the owner** (24 December 2026):
+**Waiting for the owner** (25 December 2026):
 
 | Branch | What |
 | --- | --- |
