@@ -242,7 +242,7 @@ async function start() {
 
   // Upload procedural textures in small slices so the page stays responsive, then bind all precompiled shaders
   const upload = [];
-  room.traverse(o => { if (o.isMesh) for (const k of ["tex", "dial"]) if (o.material.uniforms?.[k]?.value) upload.push(o.material.uniforms[k].value); });
+  room.traverse(o => { const t = o.isMesh && o.material.uniforms?.tex?.value; if (t) upload.push(t); });
   for (let i = 0; i < upload.length; i++) {
     renderer.initTexture(upload[i]);
     if (step && i % 4 === 3) await step();
