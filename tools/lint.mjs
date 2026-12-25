@@ -4,6 +4,7 @@ import path from "path";
 import { MATS } from "../site/materials.js";
 import { DAY, NIGHT, NIGHT_LAMPS } from "../site/lamps.js";
 import { STATIONS } from "../site/stations.js";
+import { TEXT, read, spread } from "../site/script.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE = path.join(ROOT, "site");
@@ -294,6 +295,12 @@ function check(label, problems) {
     if (total > 2.5e6) probs.push(`site/assets/audio total is ${(total / 1e6).toFixed(2)} MB (> 2.5 MB ceiling)`);
   }
   check("ambient audio assets", probs);
+}
+
+// 7. The words round the window (site/script.js, SCRIPT.md) are of a length that suits the ring
+{
+  const words = read(TEXT), gap = spread(words), letters = Math.round((Math.abs(gap - 0.35) * words.length) / 0.28);
+  check("words round the window", gap < 0.2 ? [`about ${letters} letters too many`] : gap > 0.6 ? [`about ${letters} letters too few`] : []);
 }
 
 console.log(bad ? `${bad} failed` : "all ok");

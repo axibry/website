@@ -1,5 +1,6 @@
-// The script round the window: a brush hand that curls like tendrils. It is an alphabet, and the ring says TEXT; a "." is a flower between sentences.
-const TEXT = ". come in and sit down . the kettle is on and the stove is warm . take a book from the shelf and a cushion from the bed . mind the cats . the forest will still be there when you look up";
+// The script round the window: a brush hand that curls like tendrils. It is an alphabet, and the ring says TEXT, clockwise from the top.
+// SCRIPT.md shows which sign is which letter, and how to change the words
+export const TEXT = ". Come in and sit down. The kettle is on and the stove is warm. Take a book from the shelf and a cushion from the bed. Mind the cats. The forest will still be there when you look up";
 const GOLD = "#ffd27a", DEEP = "#f2a840", BAND = "#2f6fa0", INK = "#26204e";
 const LINES = 6;                              // the text goes round once; its texture holds it as so many lines, one under another
 const ROUND = (2 * Math.PI * 1.64) / 0.18;    // how long the ring is, measured in its own width
@@ -73,7 +74,7 @@ const cut = strokes => {
 const SIGNS = Object.fromEntries(Object.entries(LETTERS).map(([letter, strokes]) => [letter, cut(strokes)])), CARRIER = cut(STEM);
 // a word's signs: a consonant with the vowel after it, or a stem with a vowel
 const signs = word => word.match(/[^aeiou][aeiou]?|[aeiou]/g).map(s => (VOWELS[s[0]] ? [CARRIER, s[0]] : [SIGNS[s[0]], s[1]]));
-const width = word => (word === "." ? 0.75 : signs(word).reduce((sum, [sign]) => sum + sign.wide + GAP, -GAP));
+export const width = word => (word === "." ? 0.75 : signs(word).reduce((sum, [sign]) => sum + sign.wide + GAP, -GAP));
 
 function flower(g, x) {
   const petals = new Path2D();
@@ -90,7 +91,7 @@ function flower(g, x) {
   }
 }
 
-function write(g, words, from, to) {
+export function write(g, words, from, to) {
   for (const [word, start, end] of words) {
     if (end < from || start > to) continue;
     g.strokeStyle = INK;
@@ -120,10 +121,15 @@ function write(g, words, from, to) {
   }
 }
 
+/** A text as the words on the ring: small letters only, and a "." of its own for each flower. What the alphabet has no sign for is left out */
+export const read = text => text.toLowerCase().normalize("NFD").replace(/['’]|\p{M}/gu, "").replace(/\./g, " . ").replace(/[^a-z.]+/g, " ").trim().split(" ");
+
+/** The gap that is left between words when they go round the ring, measured in its width. From 0.2 to 0.6 looks right */
+export const spread = words => (ROUND - words.reduce((sum, word) => sum + width(word), 0)) / words.length;
+
 /** Draws the text on a canvas of SCRIPT_SIZE, with even gaps and the first word centred at the top of the window. What runs over the end of a line goes on in the next: they meet on the ring */
 export function drawScript(g, w, h) {
-  const words = TEXT.split(" "), wide = words.map(width), line = ROUND / LINES;
-  const gap = (ROUND - wide.reduce((a, b) => a + b, 0)) / words.length;
+  const words = read(TEXT), wide = words.map(width), gap = spread(words), line = ROUND / LINES;
   let x = -wide[0] / 2;
   const placed = words.map((word, i) => { const at = x; x += wide[i] + gap; return [word, at, at + wide[i]]; });
   placed.push([words[0], x, x + wide[0]]);
