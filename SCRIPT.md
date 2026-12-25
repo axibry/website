@@ -11,10 +11,14 @@ The ring round the cabin's window spells real words, in an alphabet of its own. 
 ## Changing the words
 
 1. Edit `TEXT`, near the top of `site/script.js`, in plain English. Capitals count as small letters, and accents are dropped. Commas, apostrophes, digits and anything else without a sign are left out, so write numbers as words.
-2. Keep it about as long as it is now, 137 letters. The gaps between the words take up the difference, so 25 letters more or fewer is fine. `node tools/lint.mjs` says when it is too long or too short.
+2. Keep it to about 137 letters. The gaps between the words take up the difference, so 25 letters more or fewer is fine. `node tools/lint.mjs` says when it is too long or too short.
 3. Reload the cabin.
 
-The text starts at the top of the window, so begin with a full stop to keep the flower there. To read new words before they go in, or to check what they turn into, have them written out with their letters underneath:
+The text starts at the top of the window, so begin with a full stop to keep the flower there.
+
+**For a verse,** put a slash between its lines, as in a quotation: `Come, fill the Cup, and in the Fire of Spring / The Winter Garment of Repentance fling: / …`. Every line then starts with a flower by itself, and gets an equal share of the ring; full stops add none. With four lines the flowers stand at the top, the bottom and beside the two round studs. Lines of about the same length look best, some 28 to 40 letters each when there are four.
+
+To read new words before they go in, or to check what they turn into, have them written out with their letters underneath:
 
 ```sh
 node tools/script.mjs /tmp/try.svg "Come in and sit down. Mind the cats."
