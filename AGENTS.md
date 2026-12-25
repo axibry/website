@@ -16,11 +16,12 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | File | What it holds |
 | --- | --- |
 | `scene/build.py` | The room, top to bottom: shell, arches, window, bed, stove, table, desk, shelves, hangings, cat tree, forest |
-| `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, the robot, `outside()` |
+| `scene/props.py` | Reusable things: bottles, books, cushions, rugs, banners, plants, `outside()` |
+| `scene/robot.py` | The robot by the bookcase: ribs, spine and cables round a glowing core, a woven cape and a scarf, felt boots. `cape()` is the cape's surface, and `laid()` lays a strip of cloth on it (the scarf's ends): use it for anything that rests there, or the two cut through each other. The shoulder joints sit 16 mm inside the cape, so check them if either moves. `skin()` is the boots' surface |
 | `scene/geo.py` | The modelling kit: `box lathe tube limb ring band prism sheet`, `at()` for nested transforms, `rig()` for what the cats move, `build()` for baking |
 | `scene/lamplight.py` | Bakes the night lamps' light, and the shadows they cast, into the vertices |
 | `scene/walls.py` | Evens out the light baked into the plaster walls, then drops the points it doesn't need |
-| `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, single-sided backfaces, camera clearance, click boxes and lamp bounds |
+| `scene/check_geo.py` | Checks `prism()` winding, closed-solid normals, material names, single-sided backfaces, camera clearance, click boxes and lamp bounds. With `--cuts` it lists what cuts through what |
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
@@ -43,7 +44,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`. The panels fetch their text from its `<section id>`s |
 | `tools/` | `content.mjs` compiles Markdown to HTML, `lint.mjs` runs fast static/GLB/asset checks, `compress.mjs` Draco-compresses `cabin.glb`, `shot.mjs` renders previews, `compare.mjs` lays versions of the room over each other on a page, `serve.mjs` serves several at once, `clip.mjs` films what moves, `bench.mjs` times frames, `listen.mjs` renders the sound and says what can be heard in it (with `ear.mjs`, a model of hearing), `script.mjs` writes words out in the window's script, `art.mjs` makes `site/assets/og.jpg`, the loading medallions (`load-window*.webp`, via `ffmpeg`) and the pictures and woven bands on `basic.html`, `edges.mjs` draws the panel's ink lines, `panel.mjs` photographs the HUD and panel without the room, `check.mjs` tests navigation and runtime invariants |
 | `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
-| `IDEAS.md` | Ideas for the room's look that aren't settled yet, with notes on where to start |
+| `IDEAS.md` | What was tried for the room's look: what is in, what was turned down, what waits for the owner |
 | `.github/workflows/pages.yml` | Compiles `content/*.md`, runs `lint.mjs` and `check.mjs` and, if they pass, deploys `site/` to GitHub Pages on push to `master` |
 
 `site/` is static and has no bundler. Three.js, the Draco WASM decoder and the fonts are vendored in it (local/custom servers must serve `.wasm` as `application/wasm`).
@@ -58,6 +59,7 @@ node tools/content.mjs                                   # compile content/*.md 
 .venv-blender/bin/python scene/build.py                  # rebuild the room, ~1 min
 .venv-blender/bin/python scene/build.py --no-ao          # ~5 s, no baked shadow or lamplight: drafts only
 .venv-blender/bin/python scene/check_geo.py              # check winding, backfaces, cameras, click boxes & lamps, ~5 s
+.venv-blender/bin/python scene/check_geo.py --cuts cape,scarf  # and list where things of these materials cut through anything else, ~8 s
 node tools/compress.mjs                                  # Draco-compress cabin.glb (~23 MB -> ~2.6 MB, ~2 s)
 node tools/shot.mjs /tmp/previews home 1600 900 2        # render a preview
 node tools/shot.mjs /tmp/previews home 1600 900 2 --fast # a draft of it on a quicker renderer, about 5x faster
@@ -100,6 +102,7 @@ Setup on a new machine: a Python 3.13 venv at `.venv-blender` with `bpy==5.2.5`,
 | work on the HUD, the panel or its words | `panel.mjs`: `--clip panel,-30,-14,180,70 --scale 1,1.25,1.6,2 --zoom 4` for the panel's corner. The room doesn't load, so look at the finished thing with `shot.mjs` or live as well |
 | judge something that moves | `clip.mjs`. The command that turns a clip into one sheet of pictures, for a look without a player, is at the top of the file, and so is how to add the sound |
 | know whether a sound can be heard | `listen.mjs --heard`. For levels and distances `--matrix … --geom` (see [Sound](#sound)) |
+| know whether cloth, pipes or props cut through each other | `check_geo.py --cuts` with their materials: a pair that should only touch shouldn't be in the list |
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | test | `lint.mjs` after every change, `check.mjs --fast` before a commit. The deploy runs `check.mjs` without it |
 
@@ -160,7 +163,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 - **Winding matters.** Faces are single sided unless the material has `two:1` or pattern `4` (`k === 4` is automatically `DoubleSide` in `stage.js`, which hides inverted normals in `--no-ao` drafts until Cycles AO bakes them dark). `lathe` profiles run bottom to top, `prism` outlines run counter-clockwise. A shape that looks hollow or like a tray is inside out: reverse its points. With rotation `(H90,0,0)` a prism's outline lies in the x–z plane. Run `.venv-blender/bin/python scene/check_geo.py` after any geometry change.
 - **Mirroring:** `at((0,0,0),(0,0,0),(-1,1,1))` mirrors whatever is inside and fixes the winding.
 - **UVs:** `v=1` is the top of the canvas a texture is drawn on. Patterned cloth needs UVs that follow its length and a canvas with the cloth's proportions, or the pattern stretches. For draped cloth, measure along the path, as `along()` and `thread()` do. `ball()` writes UVs in metres rather than `[0,1]`; for painted pattern-4 organic forms, use `sheet()` with explicit `[0,1]` UVs (and a full periodic `0..1` wrap on closed limbs to avoid seam jumps).
-- **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too. To add detail without moving anything after it, build it inside `with aside():` (`geo.py`), which puts `R` back as it was. Passing `pid=` is not enough: `lathe` draws from `R` anyway.
+- **Randomness** is one seeded stream, `R`. An extra draw reshuffles everything after it until the next `R.seed(...)`. Sections that should stay put have their own seed; give new ones a seed too. To add detail without moving anything after it, build it inside `with aside():` (`geo.py`), which puts `R` back as it was. Passing `pid=` is not enough: `lathe` draws from `R` anyway. The robot is built that way too, and `build.py` then moves `R` on by the 224 draws an earlier robot made, so the room built after it stayed exactly as it was.
 - **Plaster walls are baked fine and drawn thin.** Baked light is kept at a wall's points and runs straight between them, and the four flat tones turn every unevenness into a hard edge. So a wall is one `sheet` or `emit`, flat, with a point about every 10 cm that neighbouring squares share: squares made one by one each get their own shade, and their shadows come out jagged. After the bake `walls.py` averages the light over 8 cm and keeps about a quarter of the triangles. `OFF` there sets how closely the thinned wall must follow the baked one. A `--no-ao` draft keeps them all.
 - **The iron arches rust** (`arch`, `arch2`, `rust` in `materials.js`): the shader works out where, from the place in the room, so changing how much needs no rebuild. The height of the arches' feet is written there by hand (`zf`). The tongues under the rivets are shapes (`weep()` in `build.py`).
 - **New material:** add the name to `materials.js`. Pattern 4 also needs a texture of the same name in `makeTextures()`. A missing name shows as magenta, with a console warning.
@@ -170,7 +173,7 @@ Floor z=0. Side walls x=±3.6, window wall y=3.2, eaves z=2.7, ridge z=4.5. The 
 
 Earlier reviews were mostly about physical plausibility and keeping the comic-illustrated look cohesive. Before showing work, check close up that:
 
-- nothing intersects: neighbours on a shelf, cushions and table legs, pipes and stonework, vines and rafters/arches, wall wheels/charts and frieze trim, window medallions and stone plinths;
+- nothing intersects (`check_geo.py --cuts` with the materials of what you made finds what the eye misses): neighbours on a shelf, cushions and table legs, pipes and stonework, vines and rafters/arches, wall wheels/charts and frieze trim, window medallions and stone plinths;
 - everything is held up by something visible: hooks, ropes, brackets, a foot against a wall, stalks/stems under buds and berries, gold bobs seated on pennant tips;
 - pipes and cables start and end somewhere;
 - cloth falls the way cloth does, and patterns keep their proportions;
@@ -195,7 +198,7 @@ Earlier reviews were mostly about physical plausibility and keeping the comic-il
 - **Changing the panel's ink lines:** the panel scrolls, so its woven band and its words are cut off dead straight at its border, and that cut has to fall inside the ink (`edges.mjs` says how). Look at the corner at several screen scales, by day and night, and in Firefox and WebKit too (`panel.mjs --browser`): browsers round neighbouring pieces to different pixels, and a gap of one shows as a light line.
 - **Moving an arch:** the front truss is at `FY`, in line with the bed's corner post. The back one is at y=1.6, and `rail()` gives its height for things roped to it.
 - **Adding a section:** (its picture and band are optional: `PICTURES` in `art.mjs` and `content.mjs`, `--trim` in `basic.css` and `#panel[data-station]` in `cabin.css`, where `--cloth` and `--thread` colour the back button to match) add `content/<id>.md`, a nav link in `index.html`, and an entry in `stations.js`, all with the same id, then run `node tools/content.mjs` (which updates `basic.html` and its nav automatically) and `node tools/lint.mjs`.
-- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). The banner and section pictures come in several widths for the browser to choose from: `CABIN.widths` and `WIDTHS` in `art.mjs` must match `BANNER_WIDTHS` and `PIC_WIDTHS` in `content.mjs`. Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.6e6`) in `site/main.js`.
+- **Changing the home look or `.glb` size:** run `node tools/art.mjs` to regenerate all committed images in one go (`site/assets/og.jpg`, `load-window*.webp` for the loading screen, and `basic.html`'s `cabin-*`, `pic-*`, their `-night` versions and `trim-*.webp` in `site/assets/`, none of which are remade by the deploy). The banner and section pictures come in several widths for the browser to choose from: `CABIN.widths` and `WIDTHS` in `art.mjs` must match `BANNER_WIDTHS` and `PIC_WIDTHS` in `content.mjs`. Pass targets to rebuild a subset, e.g. `node tools/art.mjs og`, `node tools/art.mjs load`, or `node tools/art.mjs about,trim`. Moved furniture or window geometry may need a new camera or crop in `PICTURES` or `LOAD` there; look at the results. If compressed `cabin.glb` changes size significantly, update the fallback byte count (`2.9e6`) in `site/main.js`.
 
 ## Writing a post
 
@@ -254,7 +257,7 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 
 ## Not done yet
 
-- Three ideas for the room's look: see [IDEAS.md](IDEAS.md).
+- Looks that wait for the owner's choice: see [IDEAS.md](IDEAS.md).
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
 - Update `og:image` / `twitter:image` in `site/index.html` to absolute URLs once deployed on a domain.
