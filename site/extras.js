@@ -6,6 +6,7 @@ import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
 import { skyFrag, smokeVert, smokeFrag, flyVert, flyFrag } from "./shaders.js";
 import { STATIONS } from "./stations.js";
 import { walker, walk } from "./walker.js";
+import { FIRST, EVERY, LENGTH, curve, along, gone } from "./visit.js";
 
 scene.add(walker);
 
@@ -128,7 +129,7 @@ const flies = (() => {
   // half of them live where the home view (view.js) sees them through the window, half where About does
   const EYES = [STATIONS.about.eye, [-0.1, -5, 1.75]];
   const shown = (x, y, z, [ex, ey, ez]) => { const k = (3.2 - ey) / (y - ey); return Math.hypot(ex + (x - ex) * k - 0.35, ez + (z - ez) * k - 2) < 1.45; };
-  const data = { position: [], uv: [], fly: [] }, index = [];
+  const data = { position: [], uv: [], fly: [], side: [] }, index = [], path = curve.getSpacedPoints(200);
   for (let i = 0; i < FLIES; i++) {
     let x, y, z, up;
     do { // over the path and the ferns either side of it, most of them near and low. The ground climbs away from the path (outside() in props.py)
@@ -139,7 +140,8 @@ const flies = (() => {
       z = -0.3 + Math.max(0, Math.abs(off) - 1.1) * 0.22 + up;
     } while (!shown(x, y, z, EYES[i % 2]));
     const at = P(x, y, z), fly = [rnd(3.6, 6.5), rnd(0, 1), rnd(0.8, 1.25), up < 0.55 ? 1 : 0]; // see flyVert
-    for (const corner of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { data.position.push(...at); data.uv.push(...corner); data.fly.push(...fly); }
+    const side = at.z > path.find(p => p.x > at.x).z ? 1 : -1; // of the beast's path: 1 is the window's. It makes way to that side
+    for (const corner of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { data.position.push(...at); data.uv.push(...corner); data.fly.push(...fly); data.side.push(side); }
     index.push(...[0, 1, 2, 0, 2, 3].map(k => i * 4 + k));
   }
   const geometry = new THREE.BufferGeometry().setIndex(index);
@@ -152,19 +154,25 @@ const flies = (() => {
     depthWrite: false,
     vertexShader: flyVert,
     fragmentShader: flyFrag,
-    uniforms: { time: shared.time, night: shared.night, tC: ink.tC, tN: ink.tN, tI: ink.tI, view: { value: cam.matrixWorldInverse }, proj: { value: cam.projectionMatrix } },
+    uniforms: { time: shared.time, night: shared.night, tC: ink.tC, tN: ink.tN, tI: ink.tI, view: { value: cam.matrixWorldInverse }, proj: { value: cam.projectionMatrix }, beast: { value: new THREE.Vector4() }, eye: { value: cam.position } },
   }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -1; // the smoke is nearer
   inkPass.add(mesh);
   return mesh;
 })();
+// where the beast is, and which way it heads, for them to make way: from 12 s before it sets out, so that the first ones have the time
+function warn(time) {
+  const { clamp, euclideanModulo } = THREE.MathUtils, [s] = gone(euclideanModulo(time - FIRST + 12, EVERY) - 12), at = along(s), way = curve.getTangentAt(clamp(s / LENGTH, 0, 1));
+  flies.material.uniforms.beast.value.set(at.x, at.z, way.x, way.z);
+}
 let met = false; // drawn once behind the loading cover, by day too, so that nothing is left to set up when night falls
 
 export function animate(t) {
   if (moon) moveMoon();
   flies.visible = !met || shared.night.value > 0;
   met = true;
+  if (flies.visible) warn(t);
   walk(t);
   for (const [spin, speed] of orbits) spin.rotation.z = (t + 9) * speed;
   orrery.rotation.y = t * 0.15;

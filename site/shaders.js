@@ -353,21 +353,29 @@ void main(){
  float a=pen+fill*(1.-pen); vec3 ink=mix(vec3(.24,.12,.28),vec3(.08,.03,.15),night);
  o=vec4((ink*pen+vC*fill*(1.-pen))/max(a,1e-4),a*clamp(.5-e,0.,1.)*min(1.,clear*40.)); }`;
 // Fireflies (extras.js), painted over the inked picture too. position is the middle of the patch of air one keeps to; fly: seconds
-// from one flash to the next, how far into that it is at 0 s, its size, and 1 if it flies low enough to light the ground.
+// from one flash to the next, how far into that it is at 0 s, its size, and 1 if it flies low enough to light the ground. beast: where
+// that is and which way it heads (x and z of both).
 // vQ: this point, seen from the camera. vF: where the fly is, seen from there, and how bright. vK: its size (the light in its
 // tail), a number of its own, how far this square reaches, and which way it is heading: -1 left, 1 right
-export const flyVert=`in vec4 fly; out vec2 vQ; flat out vec4 vF,vK; uniform mat4 view,proj; uniform float time,night;
-vec3 where(float t){ float r=fly.y*40.,f=fract(t/fly.x+fly.y); return position+.7*vec3(sin(t*.17+r),0.,sin(t*.14+r*2.3))+.16*vec3(sin(t*.83+r*3.1),.5*sin(t*.71+r*1.7),sin(t*.93+r*1.3))
- +.03*sin(vec3(3.1,3.7,2.9)*t+r*vec3(5.,7.,9.))+vec3(0.,.34*(smoothstep(0.,.55,f)-f),0.); } // it roams, hovers, trembles, and climbs with each flash
+export const flyVert=`in vec4 fly; in float side; out vec2 vQ; flat out vec4 vF,vK; uniform mat4 view,proj; uniform vec4 beast; uniform vec3 eye; uniform float time,night;
+vec3 where(float t){ float r=fly.y*40.,f=fract(t/fly.x+fly.y); vec3 p=position+.7*vec3(sin(t*.17+r),0.,sin(t*.14+r*2.3))+.16*vec3(sin(t*.83+r*3.1),.5*sin(t*.71+r*1.7),sin(t*.93+r*1.3))
+ +.03*sin(vec3(3.1,3.7,2.9)*t+r*vec3(5.,7.,9.))+vec3(0.,.34*(smoothstep(0.,.55,f)-f),0.); // it roams, hovers, trembles, and climbs with each flash
+ // and makes way for the beast, to its own side of the path. a: how far ahead of the beast's middle it is, c: how much it lacks of the 75 cm the beast needs
+ vec2 q=p.xz-beast.xy,n=side*vec2(-beast.w,beast.z); float a=dot(q,beast.zw),c=.75-dot(q,n);
+ p.xz+=n*.5*(c+sqrt(c*c+.25))*smoothstep(-5.5,-1.8,a)*(1.-smoothstep(2.9,6.5,a)); return p; }
+// While the beast's body is behind it, seen from the eye, it keeps dark (1): so small a light doesn't show how much nearer it is, and looked as if it sank
+// into the coat. Those at its feet shine on. b, e: how far this side of the beast the fly and the eye are
+float hush(vec3 p){ vec2 n=vec2(-beast.w,beast.z); float b=dot(p.xz-beast.xy,n),e=dot(eye.xz-beast.xy,n); if(b<0.||e<=b) return 0.;
+ p=eye+(p-eye)*e/(e-b); float a=dot(p.xz-beast.xy,beast.zw); return smoothstep(-2.6,-1.8,a)*(1.-smoothstep(2.8,3.6,a))*smoothstep(.9,1.3,p.y)*(1.-smoothstep(3.3,3.8,p.y-.9*smoothstep(0.,1.,a))); }
 void main(){ float r=fly.y*40.,f=fract(time/fly.x+fly.y),late=fract(r*3.7)*.6,on=smoothstep(0.,.07,f)*(1.-smoothstep(.26,.6,f))*smoothstep(late,late+.4,night); // at dusk they start one by one
- vec4 v=view*vec4(where(time),1.); vF=vec4(v.xyz,on);
+ vec3 p=where(time); on*=1.-hush(p); vec4 v=view*vec4(p,1.); vF=vec4(v.xyz,on);
  float size=fly.z*(.0095-.0017*v.z),reach=on>.01?mix(size*7.2,.6,fly.w):0.; // the far ones are drawn larger than they should be, or they would be lost
  vK=vec4(size,r,reach,clamp((v.x-(view*vec4(where(time-.2),1.)).x)*40.,-1.,1.)); v.xy+=uv*reach; vQ=v.xy; gl_Position=proj*v; }`;
 export const flyFrag=`precision highp float; in vec2 vQ; flat in vec4 vF,vK; out vec4 o; uniform sampler2D tC,tN,tI; uniform mat4 view;
 float oval(vec2 q,vec2 r,float a){ float s=sin(a),k=cos(a); q=vec2(k*q.x+s*q.y,k*q.y-s*q.x)/r; return (length(q)-1.)*min(r.x,r.y); }
 void main(){ ivec2 at=ivec2(gl_FragCoord.xy); vec4 n=texelFetch(tN,at,0); float z=-vF.z,on=vF.w,a=0.; vec3 c=vec3(0.),add=vec3(0.);
- // the light it throws on what is near it outside: two flat steps
- vec3 L=vF.xyz-vec3(vQ*(n.w/z),-n.w); float l=length(L),I=clamp(dot(mat3(view)*n.xyz,L/l)*.75+.25,0.,1.)/(1.+l*l*7.)*smoothstep(vK.z,vK.z*.8,l)*on,w=min(fwidth(I),.04);
+ // the light it throws on what is near it outside: two flat steps. h: how high above that it is
+ vec3 L=vF.xyz-vec3(vQ*(n.w/z),-n.w); float l=length(L),h=dot(mat3(view)*n.xyz,L),I=clamp(h/l*.75+.25,0.,1.)/(1.+l*l*7.)*smoothstep(vK.z,vK.z*.8,l)*smoothstep(0.,.15,h)*on,w=min(fwidth(I),.04);
  if(texelFetch(tI,at,0).w>.95) add=(texelFetch(tC,at,0).rgb*vec3(1.1,1.,.3)+vec3(.15,.1,0.))*(.55*smoothstep(.3-w,.3+w,I)+.6*smoothstep(.62-w,.62+w,I));
  // the fly itself, in units of its size: two rings of glow, not quite round, and the light in its tail
  vec2 q=(vQ-vF.xy)/vK.x; float d=length(q),e=fwidth(d),t=atan(q.y+1e-4,q.x); d*=1.+.09*sin(t*3.+vK.y)+.05*sin(t*5.-vK.y*2.);
@@ -379,7 +387,8 @@ void main(){ ivec2 at=ivec2(gl_FragCoord.xy); vec4 n=texelFetch(tN,at,0); float 
   if(e<.36){ vec2 u=vec2(q.x/(vK.w<0.?min(vK.w,-.4):max(vK.w,.4)),q.y); float near=smoothstep(.36,.2,e)*min(1.,on*2.5); // large enough to make out its wings, then its body and head
    PAINT(vec3(.8,.95,1.),near*.5*DISC(min(oval(u-vec2(-.7,2.1),vec2(.5,1.5),.5),oval(u-vec2(.7,2.3),vec2(.5,1.5),-.25))))
    PAINT(vec3(.07,.03,.14),near*DISC(min(oval(u-vec2(.55,1.),vec2(.55,1.15),-.75),length(u-vec2(1.5,1.7))-.42))) }
-  PAINT(vec3(1.,1.,.74),DISC(d-1.)*min(1.,on*1.7)) }
+  PAINT(vec3(1.,1.,.74),DISC(d-1.)*min(1.,on*1.7))
+  float off=smoothstep(0.,.2,n.w-z); c*=off; a*=off; } // it fades where it comes up against something
  o=vec4(c+add,a); }`;
 export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt;
 ${NOISE}

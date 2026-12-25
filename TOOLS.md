@@ -13,6 +13,7 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 | judge something that moves | `clip.mjs`. The command that turns a clip into one sheet of pictures, for a look without a player, is at the top of the file, and so is how to add the sound |
 | know whether a sound can be heard | `listen.mjs --heard`. For levels and distances `--matrix … --geom` (see [Listening](#listening)) |
 | know whether cloth, pipes or props cut through each other | `check_geo.py --cuts` with their materials: a pair that should only touch shouldn't be in the list |
+| know whether a firefly goes through the beast outside | `flies.mjs`, after a change to its shape or path, or to where they live. All should be none |
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | change the words round the window | `script.mjs`, to see them written out first ([SCRIPT.md](SCRIPT.md)) |
 | bring the committed pictures up to date | `art.mjs`, once a new look is settled |
@@ -39,6 +40,7 @@ node tools/shot.mjs /tmp/previews home,foot@2.2_-2.6_1.6@3.5_-1.4_2.2 1600 900 1
 node tools/compare.mjs /tmp/idea home,night-home master=Today look/idea=Idea --fast  # how far versions differ, and a page to compare them on
 node tools/clip.mjs /tmp/visit.mp4 about 14 34 --fps 15 --fast  # film a moment, here the beast's visit: ~half a second a picture
 node tools/panel.mjs /tmp/panel about,night-about        # the HUD and panel alone, without the room: a second a picture (--browser firefox or webkit)
+node tools/flies.mjs --fast                              # do the fireflies keep clear of the beast? ~25 s (--visits 1: ~17 s)
 
 # drawings that are committed
 node tools/art.mjs                                       # og.jpg, load-window*.webp & basic.html art, ~7 min
