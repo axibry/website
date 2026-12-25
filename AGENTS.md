@@ -31,7 +31,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/visit.js` | The timetable of the beast's visits (every 2 minutes, from 8 s on): its path, how far along it is at any time, when and where each foot lands. `walker.js` draws from it and `sound.js` plays from it |
 | `site/common.js` | URL parameters, `P()`, the reduced-motion query |
 | `site/stations.js` | For each section: where the camera stands and looks, and its click box |
-| `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `rust`, `sway`, `two`, `lw`, `jit`, `out`, `sky`), the forest's colours by day (`FOREST`: its sky and its haze) and the beast's (`WALKER`) |
+| `site/materials.js` | Material name → base colour, pattern number, options (`gleam`, `sheen`, `rust`, `sway`, `two`, `lw`, `jit`, `out`, `sky`), and the beast's colours (`WALKER`) |
 | `site/shaders.js` | `vert`: the cats' pose, wind sway and pinned banner billow. `frag`: patterns, the four flat tones by day and (`nightTone`) by night, hatching, warm flame shimmer. `postFrag`: ink lines, paper grain and the lamps' haze at night. `smokeVert` and `smokeFrag`: smoke, painted over the inked picture. `skyFrag`: sky and stars |
 | `site/textures.js` | Textiles, banners and script, drawn on canvases |
 | `site/script.js` | The script round the window: an alphabet of its own, the words it spells (`TEXT`), and `layScript()`, which lays the ring along the lines of its texture. `SCRIPT.md` shows which sign is which letter and how to change the words |

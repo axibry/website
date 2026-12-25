@@ -1,7 +1,6 @@
 import { DAY, NIGHT, NIGHT_LAMPS } from "./lamps.js";
 import { TAIL_JOINTS } from "./cats.js";
 import { SCREEN_GLSL } from "./screen.js";
-import { FOREST } from "./materials.js";
 // Static lamp arrays compiled as GLSL constants so Three.js doesn't re-flatten and compare 138 floats across 123 materials every frame
 const glF = n => { const s = Number(n).toFixed(6).replace(/0+$/, ""); return s.endsWith(".") ? s + "0" : s; };
 const glV3 = ([x, y, z]) => `vec3(${glF(x)},${glF(y)},${glF(z)})`;
@@ -16,12 +15,6 @@ const vec3 NC[${NIGHT_LAMPS}]=vec3[${NIGHT_LAMPS}](${NIGHT.map(l => glV3(l[1])).
 const float NR2[${NIGHT_LAMPS}]=float[${NIGHT_LAMPS}](${NIGHT.map(l => glF(1 / (l[2] * l[2]))).join(",")});`;
 // where the gate in the forest stands, for its light on the path
 const GATE="vec3(1.9,1.6,-20.)";
-// the forest by day, from its colours in materials.js. Whatever has no effect is left out, so that it costs nothing
-const SKY = FOREST.sky.map(([c, from, to], i) => (i ? `c=mix(c,${glV3(c)},smoothstep(${glF(from)},${glF(to)},b));` : `c=${glV3(c)};`)).join(" ");
-const HAZE = FOREST.haze === 0.72 ? ".72" : `mix(${glF(FOREST.haze)},.72,night)`;
-const SUN = FOREST.sun.some(x => x) ? `+${glV3(FOREST.sun)}` : "";
-const GATE_PALE = FOREST.gate === 0.6 ? ".6" : `(OUTSIDE>0?mix(${glF(FOREST.gate)},.6,night):.6)`;
-const TRUNK = FOREST.trunk[1] ? `\n#if KIND==1\n  c=mix(c,${glV3(FOREST.trunk[0])},${glF(FOREST.trunk[1])});\n#endif\n ` : "";
 const NOISE=`
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -212,7 +205,7 @@ void main(){
   if(m>-.05){ float e=rust<1.5?ln(m,w*.8):0.; if(m>0.){ dull=1.; float dp=m+(vn(p*17.)-.5)*.1; c=rust>1.5?(vn(p*6.)+.3*vn(vec2(p.x*30.,p.y*4.))>.72?vec3(.40,.24,.36):vec3(.30,.19,.36)):dp<.05?vec3(.93,.55,.25):dp<.2?vec3(.76,.36,.17):vec3(.52,.21,.15);
     vec2 u=p*52.,uc=floor(u); ink=h2(uc+7.)>.88?step(length(u-uc-.25-.5*h22(uc)),.17)*fine(u,.35)*.7:0.; } ink=max(ink,e); } }
 #elif KIND==6
- float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),${GATE_PALE}):c;
+ float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c;
 #elif KIND==12
  c=terminal(vUv);
 #elif KIND==7
@@ -237,7 +230,7 @@ void main(){
 #else
  float b=fbm(p*1.1+3.), m0=0.;
 #endif
- if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5;${TRUNK} lit=I>.75?c*vec3(1.2,1.12,.92)${SUN}:I>.15?c:c*vec3(.5,.48,.82);
+ if(night<1.){ float d=dot(N,normalize(vec3(.35,.8,-.25))); float I=d+b*.5; lit=I>.75?c*vec3(1.2,1.12,.92):I>.15?c:c*vec3(.5,.48,.82);
 #if KIND==11
   if(hue_==0) lit=I>.3?c*(.95+.1*fract(vC.b*60.+.5)):I>.12?c*vec3(.76,.71,.88):c*vec3(.5,.48,.82); // his coat: no highlight, but a half-tone, and no two locks quite alike
 #endif
@@ -285,15 +278,15 @@ void main(){
 #endif
  float dist=-vV.z; float lw=lineW;
 #if OUTSIDE==1
- // stepped aerial perspective
+ // stepped aerial perspective, teal, then rose, against the gold sky
 #if KIND==11
  float af=shines?0.:clamp((length(carried.xyz-cameraPosition)-5.2)/49.,0.,1.); // by how far off his lantern is, so all of him the same: the edge of a step would slide over him. Less than the trees there, so that he stands out
 #else
  float af=clamp((dist-5.2)/22.,0.,1.); af=floor(af*6.+.5)/6.;
 #endif
- vec3 air=mix(${glV3(FOREST.near)},${glV3(FOREST.far)},smoothstep(${glF(FOREST.from)},${glF(FOREST.to)},af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
+ vec3 air=mix(vec3(.2,.68,.72),vec3(.93,.5,.68),smoothstep(.25,1.,af)); air=mix(air,mix(vec3(.06,.2,.36),vec3(.2,.22,.5),smoothstep(.25,1.,af)),night);
 #if KIND!=6
- lit=mix(lit,air,af*${HAZE});
+ lit=mix(lit,air,af*.72);
 #endif
  ink*=max(0.,1.-af*1.1); lw=max(.08,1.-af*.92);
 #endif
@@ -365,7 +358,7 @@ ${NOISE}
 vec3 stars(vec3 d,float cells,float keep){ vec2 p=vec2(atan(d.x,-d.z),asin(d.y))*cells,i=floor(p),h=h22(i+cells); if(h2(i+3.7)>keep) return vec3(0.); vec2 q=abs(p-i-.25-.5*h); float r=.05+.09*h.x*h.x; r*=.85+.15*sin(time*(1.+h.y*2.)+h.x*40.);
  float s=step(q.x+q.y,r); if(h.x>.82) s=max(s,step(min(q.x,q.y)*7.+max(q.x,q.y),r*2.6)); return s*(h.y>.7?vec3(1.,.82,.6):h.y>.4?vec3(.78,.92,1.):vec3(1.)); }
 void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=vec3(0.);
- if(night<1.){ ${SKY} }
+ if(night<1.){ c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b)); }
  if(night>0.){ vec3 d=normalize(vP-cameraPosition); vec3 n=mix(vec3(.12,.17,.44),vec3(.07,.07,.26),smoothstep(-.05,.3,b)); n=mix(n,vec3(.035,.03,.14),smoothstep(.25,.8,b));
   float way=fbm(d.xy*7.+3.)-abs(d.y-.16+d.x*.45)*3.2; n+=way>.36?vec3(.11,.08,.16):way>.2?vec3(.05,.04,.1):vec3(0.); // the galaxy
   n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8);
