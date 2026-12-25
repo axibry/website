@@ -26,4 +26,4 @@ The ring shows in the link picture, the loading screen and the plain page's pict
 
 Each one is two brush strokes, in `LETTERS` (the vowels in `VOWELS`). A stroke is a start, a heading, a length and how it bends, which is explained above the list. Run `node tools/script.mjs` afterwards to remake the chart.
 
-The banners, maps, books and the robot's plates still carry the older signs (`glyph()` in `site/textures.js`). Those are only patterns and say nothing.
+The banners, maps and books still carry the older signs (`glyph()` in `site/textures.js`). Those are only patterns and say nothing.

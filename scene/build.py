@@ -3,6 +3,7 @@ import sys, os, time, json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from geo import *
 from props import *
+from robot import robot
 import lamplight, walls
 HERE=os.path.dirname(os.path.abspath(__file__)); t0=time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -509,7 +510,8 @@ for i in range(7): [lambda:bottle(2.3+i*.17,2.95,1.345,k='ace'[i//3],s=1.3),lamb
 shelf('R',1.85,2.95,1.95); fill('R',1.9,2.9,1.95); shelf('R',-2.8,-1.85,1.5); fill('R',-2.75,-1.9,1.5); shelf('R',-2.3,-.9,2.0) if 0 else None; shelf('R',-1.95,-.95,.98); fill('R',-1.9,-1.0,.98)
 shelf('B',2.1,3.4,2.2); fill('B',2.15,3.35,2.2)
 # ---- old robot dozing by the bookcase, with charging box on plaster above stone wainscot & solid open-end wrench
-robot((1.95,2.35,0),-.75)
+with aside(): robot((1.95,2.35,0),-.75)
+for _ in range(224): R.random()                # as many as an earlier robot drew: all that is built after him stays as it was
 box('brass',(1.84,Y1-.03,.72),(.12,.05,.15)); ball('glowcyan',(1.84,Y1-.06,.76),.014,8); cyl('iron',(1.84,Y1-.06,.69),.02,.05,(H90,0,0),10)
 tube('cable1',[(1.84,Y1-.08,.69),(1.84,3.02,.52),(1.82,2.94,.26),(1.82,2.74,.03),(1.86,2.55,.12),(1.92,2.44,.25)],.014,7)
 with at((1.48,2.02,.010),(0,0,.62)):           # solid open-end brass wrench on the floorboards beside the robot
