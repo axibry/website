@@ -178,23 +178,7 @@ const shepherd=()=>canvas(1280,864,(g,w,h)=>{ // undyed wool, a loose hand-drawn
   g.fillStyle="#f9e6c0"; g.fillRect(0,0,w,h); const j=()=>U(-9,9); g.strokeStyle="#4a2660"; g.lineWidth=11; for(let k=-3;k<9;k++) for(const s of [-1,1]){ g.beginPath(); for(let t=0;t<=12;t++){ const y=t*h/12, x=k*213+(s>0?y:h-y)*.74+j(); t?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); }
   g.strokeStyle=INK; const C=["#e8486a","#1f9a98","#f2a52e","#7f45c0"]; let n=0; for(let y=0;y<7;y++) for(let x=0;x<13;x++) if((x*3+y*5)%7===0){ const X=x*106.5+53, Y=y*144; poly(g,[[X-26+j(),Y+j()],[X+j(),Y-34+j()],[X+26+j(),Y+j()],[X+j(),Y+34+j()]],C[n++%4],5); } g.lineWidth=12; g.strokeRect(0,0,w,h); weave(g,w,h,.12); });
 const flame=()=>canvas(880,1210,(g,w,h)=>{ const C=["#d8344a","#f2767a","#f9cf5a","#1f8f92","#2b2a7c","#8a3aa0"]; for(let i=-3;i<26;i++){ g.beginPath(); for(let k=0;k<=8;k++){ const x=k*w/8,y=i*52+(k%2?95:0); k?g.lineTo(x,y):g.moveTo(x,y); } g.lineTo(w,h+200); g.lineTo(0,h+200); g.closePath(); g.fillStyle=C[(i+6)%6]; g.fill(); g.lineWidth=5; g.stroke(); } weave(g,w,h); });
-// ---- weathered robot enamel, carved table apron, charts & labels
-const botBodyTex=()=>canvas(512,512,(g,w,h)=>{ // weathered painted enamel robot chassis with seams, stripe & serial glyphs
-  g.fillStyle="#32afa4"; g.fillRect(0,0,w,h);
-  // shoulder & chest ochre/cream painted accent bands
-  g.fillStyle="#f0a83a"; g.fillRect(0,148,w,28); g.lineWidth=4; g.strokeRect(-4,148,w+8,28);
-  g.fillStyle="#f6e3ba"; g.fillRect(0,176,w,12); g.strokeRect(-4,176,w+8,12);
-  // vertical hull panel seams & rivets
-  for(const x of [64,192,320,448]){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke();
-    for(const y of [68,120,210,300,390,460]){ disc(g,x-12,y,4,"#f5b83a",2); disc(g,x+12,y,4,"#f5b83a",2); } }
-  // hatch plate & alien stencil serial glyphs cleanly above chest reactor core
-  for(const x of [128,384]){ g.fillStyle="#248b86"; g.fillRect(x-46,204,92,126); g.strokeRect(x-46,204,92,126);
-    for(let k=0;k<3;k++) glyph(g,x-24+k*24,228,9.5,"#fae6b8",3);
-    for(let k=0;k<3;k++){ g.beginPath(); g.moveTo(x-32,298+k*10); g.lineTo(x+32,298+k*10); g.stroke(); } }
-  // subtle painted wear/scuffs
-  g.globalAlpha=.25; g.strokeStyle="#fbe6bc"; g.lineWidth=3;
-  for(const [x,y,l] of [[95,70,22],[250,360,30],[410,90,18],[150,410,24]]){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+l,y-6); g.stroke(); }
-  g.globalAlpha=1; g.strokeStyle=INK; },true);
+// ---- carved table apron, charts & labels
 const apronTex=()=>canvas(512,128,(g,w,h)=>{ // carved dark timber table apron with brass diamond bosses
   g.fillStyle="#8e3b30"; g.fillRect(0,0,w,h); g.lineWidth=6; g.strokeRect(0,3,w,h-6);
   g.fillStyle="#b85634"; g.fillRect(0,16,w,h-32); g.lineWidth=4; g.strokeRect(-4,16,w+8,h-32);
@@ -372,20 +356,29 @@ const capeTex=()=>canvas(1024,320,(g,w,h)=>{ // the robot's cape, from the neck 
   g.fillStyle="#f3a93a"; g.fillRect(0,0,w,h); const n=18, s=w/n;
   for(let i=0;i<n;i++){ const x=i*s, m=x+s/2; poly(g,[[x,258],[m,52],[x+s,258]],i%2?"#d8344a":"#b8285c",4.5); poly(g,[[x+s*.24,258],[m,136],[x+s*.76,258]],"#fbe3ae",3.5); poly(g,[[x+s*.36,258],[m,186],[x+s*.64,258]],"#1c7f8c",3); disc(g,x,96,6.5,"#fbe3ae",2.5); disc(g,x,128,4.5,"#d8344a",2); }
   g.fillStyle="#3c2f86"; g.fillRect(0,0,w,46); for(const [y,t,c] of [[46,9,"#fbe3ae"],[258,11,"#3c2f86"],[269,9,"#fbe3ae"],[278,26,"#1c7f8c"],[304,16,"#d8344a"]]){ g.fillStyle=c; g.fillRect(0,y,w,t); }
-  g.lineWidth=3.5; for(const y of [46,55,258,269,278,304]){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); } for(let i=0;i<n*2;i++) disc(g,(i+.5)*s/2,24,6,"#f3a93a",2.5);
+  g.lineWidth=3.5; for(const y of [46,55,258,269,278,304]){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); } 
   for(let i=0;i<n*3;i++){ const x=i*s/3; poly(g,[[x,304],[x+s/6,281],[x+s/3,304]],"#f3a93a",2.5); } weave(g,w,h,.12); });
 const scarfTex=()=>canvas(128,512,(g,w,h)=>{ // the end of his scarf
   g.fillStyle="#7a3fb8"; g.fillRect(0,0,w,h); for(const [y,t,c] of [[250,14,"#f7c55a"],[276,44,"#d8344a"],[332,14,"#f7c55a"],[372,60,"#24a79c"],[450,16,"#f7c55a"]]){ g.fillStyle=c; g.fillRect(0,y,w,t); g.lineWidth=4; g.strokeRect(-5,y,w+10,t); }
   for(let i=0;i<4;i++) star(g,16+i*32,402,14,4,"#fbe3ae",2.5,.4); weave(g,w,h,.14); });
+const bootsTex=()=>canvas(384,512,(g,w,h)=>{ // felt boots, unrolled from the cuff (top) to the toe. The front runs down a quarter of the way across, the heel three quarters
+  const X=u=>u*w, Y=v=>v*h, seam=(x0,y0,x1,y1,n)=>{ g.lineWidth=2.5; g.strokeStyle="#fbe3ae"; for(let i=0;i<n;i++){ const a=(i+.22)/n, b=(i+.72)/n; g.beginPath(); g.moveTo(x0+(x1-x0)*a,y0+(y1-y0)*a); g.lineTo(x0+(x1-x0)*b,y0+(y1-y0)*b); g.stroke(); } g.strokeStyle=INK; };
+  g.fillStyle="#c9743c"; g.fillRect(0,0,w,h); g.fillStyle="#d98a4a"; for(let i=0;i<9;i++){ g.beginPath(); g.ellipse(U(0,w),Y(.15+.5*rnd()),U(18,40),U(8,16),U(-.4,.4),0,7); g.fill(); }
+  g.fillStyle="#3c2f86"; g.fillRect(0,Y(.12),w,Y(.085)); g.lineWidth=3; for(const v of [.12,.205]){ g.beginPath(); g.moveTo(0,Y(v)); g.lineTo(w,Y(v)); g.stroke(); } for(let i=0;i<12;i++) diamond(g,(i+.5)*w/12,Y(.1625),24,30,[i%2?"#f3a93a":"#24a79c","#fbe3ae"],2,2.5);
+  poly(g,[[0,h],[0,Y(.70)],[X(.25),Y(.60)],[X(.5),Y(.70)],[X(.75),Y(.76)],[w,Y(.70)],[w,h]],"#8c2f55",3.5); seam(0,Y(.72),X(.25),Y(.62),8); seam(X(.25),Y(.62),X(.5),Y(.72),8); // toe cap
+  g.beginPath(); g.ellipse(X(.75),Y(.47),X(.17),Y(.13),0,0,7); g.fillStyle="#8c2f55"; g.fill(); g.lineWidth=3.5; g.stroke(); // heel
+  for(const u of [0,.5,1]) seam(X(u),Y(.215),X(u),Y(.69),13);
+  g.lineWidth=5; g.strokeStyle="#fbe3ae"; for(let i=0;i<4;i++){ const y=Y(.245+i*.052); g.beginPath(); g.moveTo(X(.19),y); g.lineTo(X(.31),y+Y(.04)); g.moveTo(X(.31),y); g.lineTo(X(.19),y+Y(.04)); g.stroke(); } g.strokeStyle=INK; for(let i=0;i<5;i++) for(const u of [.18,.32]) disc(g,X(u),Y(.243+i*.052),4.5,"#f3a93a",2);
+  weave(g,w,h,.12); });
 export function makeTextures(){ const T={
   rugA:rug(HOT,2), rugB:medallion(), rugC:shepherd(), rugD:flame(), bannerA:figure(), bannerB:wheel(),
   blanket:kilim(), throwB:ochreThrow(), linen:ticking(), shawl:shawlTex(), curtain:drape(), tapestry:nightfall(),
-  botBody:botBodyTex(), apron:apronTex(), tabbyHead:tabbyHeadTex(), tabbyBody:tabbyBodyTex(), tabbyTail:tabbyTailTex(), calico:calicoTex(), calicoHead:calicoHeadTex(), tortie:tortieTex(),
+  apron:(seed=1419314726, apronTex()), tabbyHead:tabbyHeadTex(), tabbyBody:tabbyBodyTex(), tabbyTail:tabbyTailTex(), calico:calicoTex(), calicoHead:calicoHeadTex(), tortie:tortieTex(),
   sash:canvas(256,64,(g,w,h)=>{ g.fillStyle="#167a78"; g.fillRect(0,0,w,h); g.fillStyle="#f4b840"; g.fillRect(0,6,w,5); g.fillRect(0,h-11,w,5); g.lineWidth=3; g.strokeRect(-4,6,w+8,5); g.strokeRect(-4,h-11,w+8,5); for(let i=0;i<4;i++) disc(g,32+i*64,32,11,"#ffc24a",4); },true),
   cushA:CUSH.sun(), cushB:CUSH.ikat(), cushC:CUSH.leaf(), cushD:CUSH.slub(), cushE:rug(SEA,1),
   frieze:canvas(1024,256,(g,w,h)=>{ g.fillStyle="#b8324a"; g.fillRect(0,0,w,h); for(let i=0;i<8;i++){ const x=(i+.5)*w/8; poly(g,[[x-64,h],[x,30],[x+64,h]],i%2?"#f4a640":"#1f8f92",7); poly(g,[[x-34,h],[x,h-118],[x+34,h]],i%2?"#5b2a78":"#f9cf5a",6); disc(g,x-64,52,22,"#f9cf5a",6); } g.lineWidth=8; g.beginPath(); g.moveTo(0,4); g.lineTo(w,4); g.moveTo(0,h-4); g.lineTo(w,h-4); g.stroke(); },true),
   glyph:canvas(...SCRIPT_SIZE,(g,w,h)=>{ drawScript(g,w,h); seed=1803740194; /* so that the maps after it stay as they were */ }),
   map:map1(), map2:map2(), map3:map3(), label:labelTex(), dial:dialTex(),
-  cape:capeTex(), scarf2:scarfTex() };
+  cape:capeTex(), scarf2:scarfTex(), boots:bootsTex() };
   return T; }
 // the desk terminal: redrawn a few times a second
