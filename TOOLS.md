@@ -141,6 +141,7 @@ What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#command
 ## When a tool fails
 
 - **`check.mjs` stops with `page.click: Timeout 30000ms exceeded`:** rerun it with nothing else going on before suspecting your change. In software rendering, the first click while the camera flies can take 4 to 10 s on a 4-core laptop, and a second browser running beside it makes that worse.
+- **`check.mjs` says it is stuck:** run it again. It gives up when no check has finished for three minutes. In December 2026 the browser froze while it recorded the beast's steps, with nothing wrong on the site.
 - **A large picture times out:** don't run two large `shot.mjs` renders in parallel, because they compete for the processor. If a single one times out, lower the supersampling.
 - **`--gpu` renders come out black or in scattered triangles:** compare with a SwiftShader render of the same view. When only the card's is wrong, the Linux container's graphics are at fault, not the page, and restarting the machine has fixed it. Timings taken in that state mean nothing, even with no GL error.
 
