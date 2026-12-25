@@ -1,6 +1,6 @@
 // The script round the window: a brush hand that curls like tendrils. It is an alphabet, and the ring says TEXT, clockwise from the top.
 // SCRIPT.md shows which sign is which letter, and how to change the words
-export const TEXT = ". Come in and sit down. The kettle is on and the stove is warm. Take a book from the shelf and a cushion from the bed. Mind the cats. The forest will still be there when you look up";
+export const TEXT = "But leave the Wise to wrangle, and with me / The Quarrel of the Universe let be: / And, in some corner of the Hubbub coucht, / Make Game of that which makes as much of Thee";
 const GOLD = "#ffd27a", DEEP = "#f2a840", BAND = "#2f6fa0", INK = "#26204e";
 const LINES = 6;                              // the text goes round once; its texture holds it as so many lines, one under another
 const ROUND = (2 * Math.PI * 1.64) / 0.18;    // how long the ring is, measured in its own width
