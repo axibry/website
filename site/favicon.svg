@@ -1,19 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f79a5a"/>
-      <stop offset="55%" stop-color="#ef5f8c"/>
-      <stop offset="100%" stop-color="#1fa3a0"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="#20102a"/>
-  <circle cx="32" cy="32" r="23" fill="url(#sky)" stroke="#36c6b8" stroke-width="5"/>
-  <circle cx="32" cy="32" r="14" fill="none" stroke="#ffbe3d" stroke-width="2.5"/>
-  <path d="M32 9v10M32 45v10M9 32h10M45 32h10" stroke="#20102a" stroke-width="3.2" stroke-linecap="round"/>
-  <path d="M32 9v10M32 45v10M9 32h10M45 32h10" stroke="#ffbe3d" stroke-width="1.6" stroke-linecap="round"/>
-  <polygon points="32,20 41,32 32,44 23,32" fill="#7dfbe8" stroke="#20102a" stroke-width="2.6" stroke-linejoin="round"/>
-  <circle cx="32" cy="9" r="3" fill="#ffbe3d" stroke="#20102a" stroke-width="1.6"/>
-  <circle cx="55" cy="32" r="3" fill="#ffbe3d" stroke="#20102a" stroke-width="1.6"/>
-  <circle cx="32" cy="55" r="3" fill="#ffbe3d" stroke="#20102a" stroke-width="1.6"/>
-  <circle cx="9" cy="32" r="3" fill="#ffbe3d" stroke="#20102a" stroke-width="1.6"/>
+  <!-- A toadstool in the round window. A browser tab shows it at 16 px, so look at any change in that size.
+       big: only from 40 px up; day and night: light and dark mode -->
+  <style>
+    .big, .night { display: none }
+    @media (min-width: 40px) { .big { display: inline } }
+    @media (prefers-color-scheme: dark) { .day { display: none } .night { display: inline } }
+  </style>
+  <clipPath id="w"><circle cx="32" cy="32" r="23.2"/></clipPath>
+  <circle cx="32" cy="32" r="32" fill="#20102a"/>
+  <circle cx="32" cy="32" r="27.4" fill="none" stroke="#2487b0" stroke-width="6.4"/>
+  <g class="big" fill="none">
+    <circle cx="32" cy="32" r="29.8" stroke="#f5b83a" stroke-width="1.8"/>
+    <circle cx="32" cy="32" r="26.9" stroke="#ffd06a" stroke-width="1.9" stroke-dasharray="3.1 2.3 1.4 2 4 2.6 1.8 2.5"/>
+  </g>
+  <g clip-path="url(#w)">
+    <g class="day">
+      <path fill="#ff9f7d" d="M0 0h64v64H0z"/>
+      <path fill="#ffdf9f" d="M0 26q16-5 32-1t32-2v42H0z"/>
+    </g>
+    <g class="night">
+      <path fill="#2a2874" d="M0 0h64v64H0z"/>
+      <path fill="#4540a0" d="M0 29q16-5 32-1t32-2v39H0z"/>
+      <path class="big" fill="#fff" d="M38 13h1.6v1.6H38zM47.5 24h1.4v1.4h-1.4zM24 13.5h1.4v1.4H24z"/>
+    </g>
+    <g class="big">
+      <g class="day" fill="#d8579f"><path d="M6 27q1-8 9-7 4-4 9 0 4 5-1 8-4 3-8 1-7 3-9-2zM41 20q4-5 9-1 7 1 5 8-5 5-9 1-7 0-5-8z"/></g>
+      <path class="night" fill="#5a3796" d="M41 20q4-5 9-1 7 1 5 8-5 5-9 1-7 0-5-8zM6 30q1-8 9-7 4-4 8 0 3 5-1 8-4 3-7 1-7 3-9-2z"/>
+    </g>
+    <path class="day" fill="#2f9f6f" d="M0 47q18-6 34-2t30-1v24H0z"/>
+    <path class="night" fill="#1f7a72" d="M0 47q18-6 34-2t30-1v24H0z"/>
+    <g transform="translate(32 34.5)">
+      <g stroke="#20102a" stroke-width="2.6" stroke-linejoin="round">
+        <path fill="#fff1da" d="M-4-2.5q.8 9-2 18H6q-2.8-9-2-18z"/>
+        <path fill="#ff7a2e" d="M-18.5 0Q-17-19 0-19T18.5 0Q0 4.5-18.5 0z"/>
+      </g>
+      <path fill="#ffa552" d="M-14.5-3Q-12-15-.5-16.2-8-11.7-9.2-2.2z"/>
+    </g>
+  </g>
 </svg>
