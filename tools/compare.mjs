@@ -7,7 +7,7 @@
 import fs from "fs";
 import path from "path";
 import { launch, argv, option, FAST } from "./browser.mjs";
-import { git, photograph, REPO, serve, view } from "./site.mjs";
+import { git, photograph, REPO, rolls, serve, view } from "./site.mjs";
 
 const [width, height] = option("--size", "1600x900").split("x").map(Number), ss = option("--ss", 2), title = option("--title", "Side by side");
 const [,, out, views, ...named] = argv;
@@ -50,9 +50,12 @@ const measure = (a, b) => desk.evaluate(async pngs => {
 const percent = x => `${x > 0 && x < 0.001 ? "under 0.1" : (x * 100).toFixed(1)}%`;
 const sheet = { title, versions: versions.map(v => v.label), views: [] };
 // rendered two at a time only with --fast: on SwiftShader each one takes the whole computer
-const shots = new Map(), jobs = views.split(",").flatMap(name => versions.map(v => [name, v]));
+const shots = new Map(), jobs = rolls(views.split(",")).flatMap(roll => versions.map(v => [roll, v]));
 await Promise.all(Array.from({ length: FAST ? 2 : 1 }, async () => {
-  for (let job; (job = jobs.shift()); ) shots.set(job[0] + job[1].slug, await photograph(browser, job[1].site, job[0], width, height, ss));
+  for (let job; (job = jobs.shift()); ) {
+    const [roll, { site, slug }] = job;
+    for await (const [name, png] of photograph(browser, site, roll, width, height, ss)) shots.set(name + slug, png);
+  }
 }));
 for (const name of views.split(",")) {
   const { file } = view(name), place = file.replace(/^night-/, ""), time = file === place ? "day" : "night", pictures = [];
