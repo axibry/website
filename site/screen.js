@@ -156,4 +156,26 @@ vec3 terminal(vec2 u){
  float ping=fract(time*.3+.69)*${REACH}.; if(ping>20.) c=mix(c,${colour(C.mark)},(1.-ping/${REACH}.)*ring(d,ping,2.5,f));
  for(int i=0;i<${SITES.length};i++){ vec2 s=SITES[i].xy; float behind=mod(ping-length(s-${MID}.),${REACH}.);
   if(behind<70.) c=mix(c,${colour(C.site)},ring(length(q-s),SITES[i].z+9.,2.,f)*smoothstep(0.,6.,behind)*smoothstep(70.,50.,behind)); }
+ if(carried.w>.5){
+  // live moving contact for the beast outside (carried is Three.js x,y,z where -z points out through the window)
+  vec2 bp=vec2(${MID}.+carried.x*14.5,${MID}.+carried.z*14.5); float bd=length(bp-${MID}.);
+  float vis=smoothstep(-4.9,-3.7,carried.x)*smoothstep(${REACH}.-3.,${REACH}.-18.,bd);
+  if(vis>0.){
+   vec2 dq=q-bp; float dist=length(dq), diam=abs(dq.x)+abs(dq.y), behind=mod(ping-bd,${REACH}.);
+   float flare=smoothstep(0.,5.,behind)*smoothstep(95.,42.,behind);
+   float pulse=.55+.45*sin(time*4.5);
+   // dark bezel + bright amber-cream diamond beacon + steady faint tracking ring + bold double flare when ping crosses it
+   float bezel=1.-smoothstep(12.5-f*.5,12.5+f*.5,diam);
+   float core=1.-smoothstep(8.5-f*.5,8.5+f*.5,diam);
+   float track=ring(dist,14.5,1.8,f)*(.38+.22*pulse);
+   c=mix(c,${colour(C.deep)},bezel*vis*.9);
+   c=mix(c,mix(${colour(C.mark)},vec3(1.,.99,.86),flare*.85+.25*pulse),core*vis);
+   c=mix(c,${colour(C.mark)},track*vis);
+   if(behind<95.){
+    float r1=ring(dist,15.+behind*.20,2.8,f)*flare;
+    float r2=ring(dist,12.,2.2,f)*smoothstep(0.,4.,behind)*smoothstep(55.,28.,behind);
+    c=mix(c,vec3(1.,.97,.80),max(r1,r2*.85)*vis);
+   }
+  }
+ }
  return c; }`;
