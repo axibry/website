@@ -342,7 +342,7 @@ export function makeCats(room, purr) {
     return true;
   }
 
-  let moving = false, begun = false, clock = 0;
+  let moving = false, begun = false, clock = 0, called = null;
   function begin(t) { // they sit as modelled at first: the first glance, swish and blink come a little after the room appears
     for (const cat of cats) {
       cat.head.next = t + between(cat.rand, [1.5, 5]);
@@ -373,8 +373,8 @@ export function makeCats(room, purr) {
       cat.heard = clock;
       flick(cat.ears[Math.floor(cat.rand() * 2)], 20);
     },
-    // a click on one of them
-    call(who) { if (answer(cats.find(cat => cat.name === who), clock)) purr(); },
+    // a click on one of them. It hears that with the next frame: after a long one its answer would be over before it began
+    call(who) { called = who; },
     // t, dt in seconds; eye: where the camera is; still: keep them as modelled; beast: see notice()
     step(t, dt, eye, still, beast) {
       clock = t;
@@ -389,6 +389,7 @@ export function makeCats(room, purr) {
       if (!begun) begin(t);
       for (const cat of cats) {
         notice(cat, t, beast);
+        if (called === cat.name) { called = null; if (answer(cat, t)) purr(); }
         while (cat.plan.length && t >= cat.plan[0][0]) cat.plan.shift()[1]();
         look(cat, t, dt, eye, beast);
         ears(cat, t, dt);
