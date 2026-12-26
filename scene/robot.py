@@ -70,7 +70,7 @@ def boot():
     with at(c,facing((0,0,0),d)): lathe('cloth1',[(.044,-.010),(.054,-.006),(.057,.022),(.050,.030)],n=22,sharp=60); [ball('gold',(cos(i*tau/9)*.0565,sin(i*tau/9)*.0565,.009),.0055,6) for i in range(9)]
 
 def robot(c,rz):
-  """sits by the wall, legs out, hands on its knees. Faces -y. Returns its own frame and its head's, for site/robot.js"""
+  """sits by the wall, legs out, hands on its knees. Faces -y. Returns its own frame and its head's, for site/robot.js, and where its charging cable leaves the plug (z points out of it)"""
   with at(c,(0,0,rz)):
     FRAME=STACK[-1].copy()
     # folded blankets to sit on
@@ -108,12 +108,16 @@ def robot(c,rz):
         for z0,z1,r in((0,.262,.0085),(.026,.298,.0058),(-.026,.226,.0058)): tube('brass',[O+V((0,(.0625**2-z0*z0)**.5-.002,z0)),(0,.118,z1)],r,8,k=1)
         # cables: from the core down to the hips and up to the head, one with a loop hanging out
         C=lambda x,y,z:O+V((x,y,z))
-        for m,P_,r in(('cable2',[C(.004,.004,-.066),(.024,-.010,.150),(.050,.004,.095),(.040,.020,.040),(.030,.020,.010)],.0085),('cable3',[C(-.008,.008,-.064),(-.036,.002,.145),(-.030,.030,.095),(-.052,.020,.045),(-.045,.015,.010)],.0085),
+        for m,P_,r in(('cable2',[C(.004,.004,-.066),(.024,-.010,.150),(.050,.004,.095),(.040,.020,.040),(.030,.020,.010)],.0085),('cable3',[C(-.008,.008,-.064),(-.038,-.002,.145),(-.034,.004,.098),(-.052,.006,.048),(-.044,.012,.010)],.0085),
                       ('cable1',[C(.012,.024,-.060),(.056,.016,.170),(.086,-.040,.116),(.083,-.112,.048),(.062,-.146,.002),(.040,-.130,-.022),(.031,-.092,-.022)],.0085),
                       ('cable3',[C(.012,.010,.064),(.036,.016,.375),(.036,.020,.440),(.020,.004,.520)],.0075),('cable2',[C(-.012,.012,.064),(-.032,.026,.375),(-.040,.016,.440),(-.022,.000,.520)],.0075)): tube(m,P_,r,8)
         with at((.032,-.098,-.022),(H90,0,.10)): cyl('brass',(0,0,0),.0135,.022,n=14); ring('iron',.0135,.0035,(0,0,-.010),n=14,m=6)
-        # the pack his charger plugs into
-        box('copper',(-.062,.066,.088),(.104,.070,.104),j=.002); box('brass',(-.062,.066,.143),(.090,.056,.012)); [box('iron',(-.062,.029,.062+i*.018),(.074,.006,.007)) for i in range(4)]; ball('glowcyan',(-.028,.029,.128),.0065,8)
+        # the pack beside his spine, held to it by two brackets, and the socket on its side with the charger's plug in it. build.py brings the cable to the plug
+        box('copper',(-.086,.066,.080),(.104,.070,.092),j=.002); box('brass',(-.086,.066,.129),(.090,.056,.010)); [box('iron',(-.086,.029,.056+i*.016),(.074,.006,.0065)) for i in range(4)]; ball('glowcyan',(-.052,.029,.116),.0065,8)
+        for y,z in((.070,.058),(.086,.104)): tube('iron',[(-.040,y,z),(-.004,y,z)],.0065,8,k=1)
+        with at((-.138,.066,.076),(0,-H90,0)):
+            lathe('brass',[(0,-.006),(.029,-.006),(.029,.004),(.025,.008),(0,.008)],n=20,sharp=40); lathe('iron',[(0,.006),(.0205,.006),(.0205,.030),(.0165,.037),(.0165,.052),(0,.052)],n=16,sharp=40); [ring('brass',.0207,.0024,(0,0,z),n=16,m=6) for z in(.014,.022)]
+            PORT=STACK[-1]@T((0,0,.046))
         # collarbones
         for s in(-1,1): tube('metal2',[(0,-.060,.420),(s*.070,-.064,.424),(s*.150,-.050,.406),(s*.212,-.031,.362)],.0125,10); tube('metal2',[(0,.090,.415),(s*.090,.075,.412),(s*.165,.030,.396),(s*.212,-.022,.364)],.0115,9)
         # the cape, its fringe, and the scarf over it
@@ -167,4 +171,4 @@ def robot(c,rz):
     with at((.335,.130,0),(0,0,.35)):
         box('leather',(0,0,.066),(.170,.076,.130),j=.004,taper=.92); prism('cork',[(-.090,.130),(-.092,.060),(-.060,.040),(0,.034),(.060,.040),(.092,.060),(.090,.130)],.010,(0,-.043,0),(H90,0,0)); box('cork',(0,0,.133),(.176,.090,.010),j=.002)
         box('brass',(0,-.051,.060),(.030,.010,.032)); box('iron',(0,-.057,.058),(.008,.006,.022)); tube('cork',[(-.082,0,.110),(-.110,-.020,.060),(-.118,-.060,.010),(-.050,-.118,.008),(.050,-.116,.008),(.112,-.060,.010),(.106,-.014,.060),(.082,0,.110)],.0085,7)
-  return dict(frame=FRAME,head=HEAD)
+  return dict(frame=FRAME,head=HEAD),PORT
