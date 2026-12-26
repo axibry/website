@@ -64,6 +64,10 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #panel code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:var(--paper2);border:1px solid var(--rule);padding:.06em .28em;border-radius:3px}
 #panel pre{overflow-x:auto;padding:.8rem .95rem;color:#fdebd2;border:2px solid transparent;border-image:var(--box-code) 12 fill/12px/2px stretch}#panel pre code{background:none;border:0;padding:0;color:inherit}
 #panel hr{border:0;height:22px;margin:1.5rem 0;background:var(--divider) center/240px 22px no-repeat}#panel img{max-width:100%;height:auto}
+#panel .table-wrap{overflow-x:auto;margin:1.1rem 0;padding:0 4px 4px 0}
+#panel table{width:100%;border-collapse:collapse;border:2px solid var(--border);box-shadow:4px 4px 0 var(--shadow)}
+#panel th,#panel td{padding:.45rem .65rem;border:1px solid var(--rule);text-align:left}
+#panel th{background:var(--paper2);font-family:"Londrina Solid","Alegreya Sans",sans-serif;font-weight:400;font-size:1.1rem}
 /* loading screen: a prerendered looping vignette on ink, safe to hold during shader compiles */
 #load{position:fixed;z-index:1;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.15rem;background:var(--ink);padding:calc(var(--hud) + var(--kilim) + 1rem) 1rem 2rem;font:1.65rem/1.15 "Londrina Solid",sans-serif;color:var(--amber);transition:opacity .9s ease,visibility 0s .9s;pointer-events:none;text-align:center}#load a{pointer-events:auto;color:inherit}
 #load.gone{opacity:0;visibility:hidden}

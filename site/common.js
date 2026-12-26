@@ -17,8 +17,14 @@ export const calm = matchMedia("(prefers-reduced-motion:reduce)");
 // .matches is true when the visitor's system is in dark mode. Then it is night in the cabin
 export const dark = matchMedia("(prefers-color-scheme:dark)");
 
-export function sorry() {
-  const load = document.getElementById("load");
+export function sorry(text = "The cabin couldn’t be drawn here.") {
+  let load = document.getElementById("load");
+  if (!load) {
+    load = Object.assign(document.createElement("div"), { id: "load" });
+    load.setAttribute("role", "status");
+    document.body.append(load);
+  }
   load.className = "sorry";
-  load.innerHTML = '<p>The cabin couldn’t be drawn here.<br><a href="basic.html">Read the basic HTML page</a></p>';
+  load.innerHTML = `<p>${text}<br><a href="basic.html">Read the basic HTML page</a></p>`;
+  return load;
 }

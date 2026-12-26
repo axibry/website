@@ -55,12 +55,14 @@ export function castSun(without) {
 // They depend only on where the pixel is on its wall, so they are drawn once, here, into a texture covering every wall
 // coordinate the plaster can have: each of p's two axes is one of x, y or z, so one square spans them all
 const CRACK = 2048;
+let crackRt = null, fbmRt = null;
 export async function bakeCracks(room, step) {
   const box = new THREE.Box3();
   room.traverse(o => { if (o.isMesh && o.material.name === "plaster") box.expandByObject(o); });
   if (box.isEmpty()) return;
   const lo = Math.min(box.min.x, box.min.y, box.min.z) - 0.05, hi = Math.max(box.max.x, box.max.y, box.max.z) + 0.05;
-  const rt = new THREE.WebGLRenderTarget(CRACK, CRACK, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  crackRt?.dispose();
+  const rt = crackRt = new THREE.WebGLRenderTarget(CRACK, CRACK, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
   const crackBox = { value: new THREE.Vector4(lo, lo, 1 / (hi - lo), 1 / (hi - lo)) };
   const pass = fullscreen(new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -87,7 +89,8 @@ export async function bakeCracks(room, step) {
   pass.children[0].material.dispose();
   pass.children[0].geometry.dispose();
   // Also bake the plaster's four low-frequency fbm fields (fm1, fm2, fp, warm patch) into a 512x512 RGBA16F LUT
-  const fbmRt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  fbmRt?.dispose();
+  const nextFbmRt = fbmRt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
   const fbmPass = fullscreen(new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     depthTest: false,
@@ -95,12 +98,12 @@ export async function bakeCracks(room, step) {
     fragmentShader: plasterFbmFrag,
     uniforms: { crackBox },
   }));
-  renderer.setRenderTarget(fbmRt);
+  renderer.setRenderTarget(nextFbmRt);
   renderer.render(fbmPass, flat);
   renderer.setRenderTarget(null);
   fbmPass.children[0].material.dispose();
   fbmPass.children[0].geometry.dispose();
-  shared.plasterFbm.value = fbmRt.texture;
+  shared.plasterFbm.value = nextFbmRt.texture;
   shared.crack.value = rt.texture;
   shared.crackBox.value.copy(crackBox.value);
 }
@@ -290,9 +293,24 @@ function getTimerExt(gl) {
   return timerExt;
 }
 
+export function clearGpu(lost = false) {
+  gpuQueue.length = 0;
+  queryPool.length = 0;
+  timerExt = undefined;
+  if (lost) {
+    // WebGL already discarded all GPU handles on context loss; drop references so restore doesn't call gl.delete* on stale objects
+    targets = null;
+    inked = null;
+    crackRt = null;
+    fbmRt = null;
+    shared.crack.value = null;
+    shared.plasterFbm.value = null;
+  }
+}
+
 export function gpuBusy() {
   const gl = renderer.getContext();
-  if (gl.isContextLost()) { gpuQueue.length = 0; queryPool.length = 0; timerExt = undefined; return false; }
+  if (gl.isContextLost()) { clearGpu(); return false; }
   const now = performance.now();
   while (gpuQueue.length) {
     const head = gpuQueue[0];

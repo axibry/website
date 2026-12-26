@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { P, query, STILL, calm, dark, sorry } from "./common.js";
-import { canvas, cam, scene, renderer, shared, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, gpuBusy, paint, paintTracked } from "./stage.js";
+import { canvas, cam, scene, renderer, shared, initTextures, mat, castSun, bakeCracks, warmup, resize, scale, canCoarsen, coarser, syncGpu, measureFrame, clearGpu, gpuBusy, paint, paintTracked } from "./stage.js";
 import { layScript } from "./script.js";
 import { sky, animate, hangMoon } from "./extras.js";
 import { walker, settle, passing } from "./walker.js";
@@ -50,25 +50,63 @@ function point(name) {
   canvas.classList.toggle("hot", !!name);
 }
 
-let down = null;
-addEventListener("resize", () => { ui.measure(); resize(); awake = true; });
+let down = null, contextLost = false, restoreState = null;
+addEventListener("resize", () => { ui.measure(); if (!contextLost) { resize(); awake = true; } });
 // a still is a fixed picture: a real pointer over a visible window (shot.mjs on the GPU) must not lean the camera or highlight
 canvas.addEventListener("pointermove", e => {
-  if (STILL) return;
+  if (STILL || e.pointerType !== "mouse") return;
   view.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   awake = true;
-  if (e.pointerType === "mouse") point(view.pick(e));
+  point(view.pick(e));
 });
-canvas.addEventListener("pointerleave", () => point(null));
-canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener("pointerleave", e => {
+  if (STILL) return;
+  if (e.pointerType === "mouse") {
+    view.lookToward(0, 0);
+    awake = true;
+  }
+  point(null);
+});
+canvas.addEventListener("pointerdown", e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  down = [e.pointerId, e.clientX, e.clientY];
+});
+canvas.addEventListener("pointercancel", e => { if (down?.[0] === e.pointerId) down = null; });
 canvas.addEventListener("pointerup", e => {
-  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) { // a click, not a drag
+  if (down?.[0] !== e.pointerId) return;
+  if (e.button === 0 && Math.hypot(e.clientX - down[1], e.clientY - down[2]) < 8) { // a click, not a drag
     const name = view.pick(e);
     point(null);
     if (name) ui.open(name);
     else if (!view.onGoal(e)) ui.open("home");
   }
   down = null;
+});
+canvas.addEventListener("webglcontextlost", e => {
+  e.preventDefault();
+  contextLost = true;
+  renderer.setAnimationLoop(null);
+  clearGpu(true);
+  sorry("The graphics context was lost.");
+});
+canvas.addEventListener("webglcontextrestored", async () => {
+  contextLost = false;
+  if (!restoreState) { location.reload(); return; }
+  try {
+    clearGpu();
+    resize();
+    castSun(restoreState.castNothing);
+    await bakeCracks(restoreState.room);
+    if (contextLost) return;
+    document.getElementById("load")?.remove();
+    baseFrames = renderer.info.render.frame;
+    awake = true;
+    draw(performance.now() / 1000, true);
+    if (!STILL) run();
+  } catch (err) {
+    console.error(err);
+    sorry();
+  }
 });
 calm.addEventListener("change", () => { awake = true; });
 
@@ -148,6 +186,7 @@ const fpsHud = !STILL && query.has("fps") ? (() => {
 function run() {
   let last = -Infinity, previous = 0, drew = false, wasBusy = false, wasAwake = false, consecutive = 0, slow = 0;
   renderer.setAnimationLoop(ms => {
+    if (contextLost) return;
     // A slow graphics card gets fewer pixels. Count slow frames only across consecutive awake frames (including GPU-paced
     // skips while awake) so 30 fps idle skips don't mask slow transitions, and one long gap doesn't look like a slow card
     if ((drew || wasBusy) && awake) {
@@ -238,6 +277,7 @@ async function start() {
   setProgress(0.84);
   if (step) await step();
   await bakeCracks(room, step);
+  restoreState = { room, castNothing };
   setProgress(0.92);
 
   // Upload procedural textures in small slices so the page stays responsive, then bind all precompiled shaders

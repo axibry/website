@@ -177,6 +177,8 @@ function buildGraph(ctx, buffers, only = null) {
   }
 
   const timers = [];
+  const pingNodes = new Set();
+  let pingBooked = 0;
   const winPos = P(...AT.window);
   const camPos = new THREE.Vector3();
   const fwd = new THREE.Vector3();
@@ -338,7 +340,8 @@ function buildGraph(ctx, buffers, only = null) {
     tg.gain.value = 0.34;
     loopNode(ctx, buffers.space, 0.88, 9.2).connect(bp).connect(tg).connect(foc);
 
-    // Soft muted survey ping every ~3.33 s (matching screen.js `s * 0.3 % 1`)
+    // Soft muted survey ping every ~3.33 s, synced to screen.js `fract(time * 0.3 + 0.69)`
+    const PING_RATE = 0.3, PING_PHASE = 0.69;
     const triggerPing = at => {
       const o = ctx.createOscillator();
       o.type = "sine";
@@ -351,15 +354,27 @@ function buildGraph(ctx, buffers, only = null) {
       o.connect(env).connect(foc);
       o.start(at);
       o.stop(at + 0.4);
+      pingNodes.add(o);
+      o.onended = () => pingNodes.delete(o);
     };
     if (ctx instanceof OfflineAudioContext) {
       const dur = ctx.length / ctx.sampleRate;
-      for (let t = 1.1; t < dur - 0.5; t += 1 / 0.3) triggerPing(t);
+      for (let t = 1.1; t < dur - 0.5; t += 1 / PING_RATE) triggerPing(t);
     } else {
-      const id = setInterval(() => {
-        if (ctx.state === "running") triggerPing(ctx.currentTime + 0.03);
-      }, 3333);
-      timers.push(id);
+      const bookPing = () => {
+        if (ctx.state !== "running" || calm.matches) return;
+        const now = performance.now() / 1000, lag = ctx.outputLatency || 0;
+        const a = Math.max(pingBooked, now + lag + 0.06), b = now + lag + 1.2;
+        pingBooked = b;
+        const shift = ctx.currentTime - now - lag;
+        for (let k = Math.ceil(a * PING_RATE + PING_PHASE); ; k++) {
+          const t = (k - PING_PHASE) / PING_RATE;
+          if (t >= b) break;
+          if (t >= a) triggerPing(t + shift);
+        }
+      };
+      timers.push(setInterval(bookPing, 500));
+      bookPing();
     }
   }
 
@@ -473,6 +488,9 @@ function buildGraph(ctx, buffers, only = null) {
     for (const s of waiting) s.stop();
     waiting.clear();
     booked = 0;
+    for (const o of pingNodes) { try { o.stop(); } catch {} }
+    pingNodes.clear();
+    pingBooked = 0;
   }
   if (cues.length) {
     cues.sort((a, b) => a.t - b.t);
@@ -752,6 +770,7 @@ export function makeSound(button, only = null) {
     if (document.hidden) fadeOut(true);
     else fadeIn();
   });
+  calm.addEventListener("change", () => { if (calm.matches) graph?.unbook(); });
 
   // DevTools console helpers (exposed on window.CABIN.audio) for live soloing, muting & level tweaks
   const parseNames = args => args.flatMap(a => String(a).split(",")).map(s => s.trim()).filter(Boolean);
