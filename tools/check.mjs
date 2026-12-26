@@ -188,25 +188,6 @@ try {
     await p.goto(U + "?ss=.25");
     await ready();
     await expect("load", "home");
-    // A click on a cat gets an answer, and leads nowhere: the calico, who dozes until then, lifts her head
-    {
-      const cat = await p.evaluate(async () => {
-        const { RIG } = await import("./cats.js");
-        window.raised = () => RIG.crane.value[1].z;
-        const v = RIG.headP.value[1].clone().applyMatrix4(RIG.catW.value[1]).project(CABIN.cam);
-        return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
-      });
-      await p.mouse.move(...cat);
-      const before = await p.evaluate(() => ({ hand: document.getElementById("gl").classList.contains("hot"), lit: CABIN.lit, raised: raised() }));
-      await p.mouse.click(...cat);
-      const answers = await until(p, () => raised() > 0.02);
-      const after = await p.evaluate(() => ({ goal: CABIN.goal, hash: location.hash, raised: raised() }));
-      check(
-        "a click on a cat gets an answer, and leads nowhere",
-        before.hand && !before.lit && before.raised < 0.001 && answers && after.goal === "home" && after.hash === "",
-        JSON.stringify({ before, after })
-      );
-    }
     for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
       const [x, y] = await middle(k);
       await p.mouse.click(Math.max(4, x), y);
@@ -498,6 +479,31 @@ try {
         "idle home throttles to ~30 fps",
         (passes === 3 || passes === 4) && fpsHome >= 25 && fpsHome <= 35,
         `passes=${passes} fps=${fpsHome}`
+      );
+
+      // A click on a cat gets an answer, and leads nowhere: the calico, who dozes until then, lifts her head, and lays it down
+      // again. The first frame after the click comes five seconds late, as on a slow computer: she must not have missed her turn
+      const cat = await fp.evaluate(async () => {
+        const { RIG } = await import("./cats.js"), raised = () => RIG.crane.value[1].z, canvas = document.getElementById("gl");
+        const v = RIG.headP.value[1].clone().applyMatrix4(RIG.catW.value[1]).project(CABIN.cam);
+        const at = { pointerType: "mouse", pointerId: 1, isPrimary: true, clientX: (v.x * 0.5 + 0.5) * innerWidth, clientY: (0.5 - v.y * 0.5) * innerHeight };
+        const send = type => canvas.dispatchEvent(new PointerEvent(type, at));
+        const before = raised();
+        send("pointermove");
+        const hand = canvas.classList.contains("hot"), lit = CABIN.lit;
+        send("pointerdown");
+        send("pointerup");
+        window.__tick(1, 5000);
+        window.__tick(15, 100);
+        const up = raised();
+        window.__tick(60, 100);
+        send("pointerleave");
+        return { hand, lit, before, up, later: raised(), goal: CABIN.goal, hash: location.hash };
+      });
+      check(
+        "a click on a cat gets an answer, and leads nowhere",
+        cat.hand && !cat.lit && cat.before === 0 && cat.up > 0.02 && cat.later < 0.002 && cat.goal === "home" && cat.hash === "",
+        JSON.stringify(cat)
       );
 
       // Static station (#colophon in daytime) should draw 0 frames once settled. It does draw while the beast outside goes by
