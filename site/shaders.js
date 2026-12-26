@@ -409,14 +409,14 @@ vec3 shootingStar(vec3 d){
  if(time<starCfg.x) return vec3(0.);
  float cyc=floor((time-starCfg.x)/starCfg.y);
  float jit=starCfg.y>20.?h1(cyc*13.7+4.2)*18.:0.;
- float u=(time-starCfg.x-cyc*starCfg.y-jit)/1.15;
+ float u=(time-starCfg.x-cyc*starCfg.y-jit)/1.45;
  if(u<=0.||u>=1.) return vec3(0.);
  float k=mod(cyc,3.);
- vec2 a=k<.5?vec2(.185,.086):k<1.5?vec2(-.055,.082):vec2(.175,.102);
- vec2 b=k<.5?vec2(-.025,.036):k<1.5?vec2(.155,.038):vec2(.025,.040);
+ vec2 a=k<.5?vec2(.24,.118):k<1.5?vec2(-.13,.110):vec2(.26,.165);
+ vec2 b=k<.5?vec2(-.13,.015):k<1.5?vec2(.24,.018):vec2(-.11,.028);
  vec2 p=vec2(atan(d.x,-d.z),asin(d.y)),dir=b-a; float L=length(dir); vec2 fwd=dir/L,perp=vec2(-fwd.y,fwd.x);
- float headS=u*(1.25-.25*u),life=smoothstep(0.,.12,u)*(1.-smoothstep(.72,1.,u));
- float tailL=(.068+.028*smoothstep(0.,.45,u))*smoothstep(0.,.22,u)*(1.-smoothstep(.62,1.,u));
+ float headS=u*(1.2-.2*u),life=smoothstep(0.,.10,u)*(1.-smoothstep(.80,1.,u));
+ float tailL=(.11+.045*smoothstep(0.,.4,u))*smoothstep(0.,.18,u)*(1.-smoothstep(.70,1.,u));
  vec2 hp=a+dir*headS,rel=p-hp; float along=-dot(rel,fwd),across=abs(dot(rel,perp));
  vec3 s=vec3(0.);
  if(along>0.&&along<tailL){
@@ -424,13 +424,13 @@ vec3 shootingStar(vec3 d){
   if(across<wOut) s=vec3(.52,.86,1.)*(t<.72?.92:.58);
   if(across<wIn&&t<.78) s=vec3(1.,.96,.76);
  }
- vec2 q=abs(rel); float r=.0052*life*(.85+.15*sin(u*28.));
+ vec2 q=abs(rel); float r=.0052*life*(.85+.15*sin(u*32.));
  float star4=max(step(q.x+q.y,r*.82),step(min(q.x,q.y)*5.5+max(q.x,q.y),r*2.4));
  s=max(s,vec3(1.,.99,.86)*star4);
  for(int i=1;i<=3;i++){
-  float fi=float(i),td=tailL*(.28+.26*fi);
-  vec2 fp=hp-fwd*td+perp*(h1(cyc*19.+fi*7.3)-.5)*.0045,fq=abs(p-fp);
-  if(fq.x+fq.y<.0015*life*(1.-.18*fi)) s=max(s,vec3(.88,.95,1.));
+  float fi=float(i),td=tailL*(.26+.26*fi);
+  vec2 fp=hp-fwd*td+perp*(h1(cyc*19.+fi*7.3)-.5)*.0048,fq=abs(p-fp);
+  if(fq.x+fq.y<.0016*life*(1.-.16*fi)) s=max(s,vec3(.88,.95,1.));
  }
  return s;
 }
