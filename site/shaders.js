@@ -171,7 +171,7 @@ void main(){
   if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96); }
   else { nl=c*vec3(.42,.36,.66)+vec3(.05,.05,.16); if(d<.12) nl=mix(nl,vec3(.1,.08,.26),.7); }
   lit=night<1.?mix(lit,nl,night):nl; }
- oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,251./255.,.5,0.); return;
+ oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,251./255.,.5,1.); return;
 #else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
 #if KIND==1
