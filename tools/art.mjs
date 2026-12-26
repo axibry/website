@@ -38,6 +38,30 @@ const LOAD = {
   size: 320,
   fps: 3,
   times: Array.from({ length: 8 }, (_, i) => 3.2 + 1.4 * Math.sin((i / 8) * 2 * Math.PI)),
+  // By night it has fireflies of its own. Three frames a second suit what hardly moves, as the trees, and what changes at once and then
+  // rests. They don't suit a slow drift or fade: with the room's fireflies, of which about 18 came on or went out at every step while
+  // the others climbed, it looked like a film with most of its frames missing. So here at most two change at a time, far apart.
+  // Where each one is (Blender's metres), its size, 1 if it lights the ground, and what it does in the 8 frames: 0 out, 1 a point, 2 aglow
+  flies: [
+    [-1.55, 6.54, 0.60, 1.11, 0, "22222222"],
+    [-1.49, 9.13, 1.13, 0.94, 0, "11111222"],
+    [-0.60, 6.14, 2.33, 0.93, 0, "22111122"],
+    [-0.63, 7.98, 1.11, 0.94, 0, "11111111"],
+    [-0.42, 10.56, 0.22, 0.95, 1, "11111111"],
+    [-0.19, 8.13, 1.89, 1.25, 0, "22221111"],
+    [0.51, 7.03, 0.47, 1.12, 0, "12222111"],
+    [1.15, 8.54, 0.56, 1.16, 0, "11122221"],
+    [1.04, 3.87, 2.49, 1.06, 0, "22222222"],
+    [2.09, 10.86, 2.19, 0.99, 0, "11111111"],
+    [1.66, 7.10, 0.01, 1.06, 1, "11111111"],
+    [1.54, 5.48, 1.87, 1.19, 0, "21111122"],
+    [2.09, 7.46, 0.54, 1.15, 0, "11111111"],
+    [1.93, 5.11, 2.32, 1.18, 0, "22211112"],
+  ],
+  // flyVert (site/shaders.js) without the flight. fly: how bright it is, a number of its own, its size, and whether it lights the ground
+  flyVert: `in vec4 fly; out vec2 vQ; flat out vec4 vF,vK; uniform mat4 view,proj;
+void main(){ vec4 v=view*vec4(position,1.); float size=fly.z*(.0095-.0017*v.z),reach=fly.x>0.?mix(size*7.2,.6,fly.w):0.;
+ vF=vec4(v.xyz,fly.x); vK=vec4(size,fly.y,reach,1.); v.xy+=uv*reach; vQ=v.xy; gl_Position=proj*v; }`,
 };
 const all = ["og", "cabin", ...Object.keys(PICTURES), "trim", "load"];
 const wanted = argv[2]?.split(",") ?? all;
@@ -195,14 +219,15 @@ try {
             shared.night.value = night ? 1 : 0;
             shared.time.value = t;
             animate(t);
-            // The trees sway back the way they came. A firefly flashes on and dies down, so run backwards it looks wrong: it keeps
-            // its place instead, and blinks once in the loop. fly.x is its seconds from one flash to the next (flyVert)
             if (night) {
-              const flies = inkPass.children.find(m => m.geometry?.attributes.fly);
-              const { fly } = flies.geometry.attributes, usual = (flies.userData.usual ??= fly.clone());
-              for (let k = 0; k < fly.count; k++) fly.setX(k, times[0] / (times[0] / usual.getX(k) + i / times.length));
-              fly.needsUpdate = true;
-              flies.material.uniforms.time = { value: times[0] };
+              const { geometry, material } = inkPass.children.find(m => m.geometry?.attributes.fly), { position, fly } = geometry.attributes;
+              if (material.vertexShader !== spec.flyVert) Object.assign(material, { vertexShader: spec.flyVert, needsUpdate: true });
+              for (let k = 0; k < fly.count; k++) { // four corners each
+                const own = k >> 2, [x, y, z, size, low, frames] = spec.flies[own] ?? [0, 0, 0, 1, 0, "00000000"];
+                position.setXYZ(k, ...P(x, y, z));
+                fly.setXYZW(k, [0, 0.42, 1][frames[i]], own, size, low);
+              }
+              position.needsUpdate = fly.needsUpdate = true;
             }
             paint();
           }, [LOAD, night, i]);
