@@ -142,6 +142,8 @@ Everything that draws takes these switches (set up in `tools/browser.mjs`):
 What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#commands) in `AGENTS.md`.
 
 - A full build + compress is repeatable: the same source gives a byte-identical `.glb`. When a material gains or loses parts, though, the bake's noise falls differently on everything else made of it, and a few small facets elsewhere in the room take another of the four tones. Expect that when you compare pictures after a change of geometry.
+- `scene/check_geo.py` (including `--cuts`) builds the geometry in memory directly from `scene/build.py` without baking or writing `cabin.glb`, so iterate intersection fixes with it (~10 s) before running a `--no-ao` draft or full bake.
+- Full `scene/build.py` calls `node` on `PATH` from `scene/lamplight.py` to read `site/lamps.js` and `site/materials.js`; `--no-ao` skips it, so if `node` isn't on `PATH` (for instance inside a restricted sandbox where only `bun` is mounted), drafts succeed while a full build fails after the AO bake unless `node` is reachable. All JS scripts in `tools/` work under `bun` as well as `node`.
 - Compression is a separate Node step because the PyPI `bpy` wheel omits native Draco/Meshopt `.so` bridges. `compress.mjs` uses 12-bit vertex color quantization so `pid` ink seams stay crisp and out-of-`[0,1]` metre UVs survive without `KHR_texture_transform`.
 - The shadow bake's 24 samples are enough. 512 looked nearly identical, because the shading is flattened into four tones, and took only about 20 s longer on a 4-core CPU. There is nothing here for a GPU to speed up. The plaster alone gets 512, because its walls are broad and plain enough to show the noise (`scene/walls.py`).
 
