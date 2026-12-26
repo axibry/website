@@ -41,7 +41,8 @@ const srv = http
 await new Promise(r => srv.once("listening", r));
 
 // Gives up when a step never ends. page.evaluate waits for ever, and in December 2026 the browser froze while it recorded the
-// beast's steps (3b): the test ran all night. Every other wait here ends sooner than this. Leaving closes the browser too
+// beast's steps (3b, since mended: headStart in sound.js): the test ran all night. Every other wait here ends sooner than this.
+// Leaving closes the browser too
 const PATIENCE = 180000;
 let alarm;
 function expectMore(last) {
