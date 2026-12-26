@@ -21,6 +21,27 @@ const ICONS = {
   colophon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5v-7a7.5 7.5 0 0 1 15 0v7zM12 5V2"/><circle class="f" cx="9" cy="13" r="1.7"/><circle class="f" cx="15" cy="13" r="1.7"/></svg>`,
   default: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L21 12 12 21 3 12z"/><circle class="f" cx="12" cy="12" r="2.5"/></svg>`
 };
+const CABIN_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5L12 4l9.5 7.5M5 10v10h14V10"/><circle cx="12" cy="14.5" r="3"/><circle class="f" cx="12" cy="14.5" r="1"/></svg>`;
+
+function socialTags({ type, title, description, image, date }) {
+  const tags = [
+    `<meta property="og:type" content="${esc(type)}">`,
+    `<meta property="og:site_name" content="${esc(SITE_TITLE)}">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+  ];
+  if (description) tags.push(`<meta property="og:description" content="${esc(description)}">`);
+  if (date) tags.push(`<meta property="article:published_time" content="${esc(date)}">`);
+  tags.push(`<meta property="og:image" content="${esc(image)}">`);
+  if (image.endsWith("assets/og.jpg")) {
+    tags.push(`<meta property="og:image:width" content="1200">`);
+    tags.push(`<meta property="og:image:height" content="675">`);
+  }
+  tags.push(`<meta name="twitter:card" content="summary_large_image">`);
+  tags.push(`<meta name="twitter:title" content="${esc(title)}">`);
+  if (description) tags.push(`<meta name="twitter:description" content="${esc(description)}">`);
+  tags.push(`<meta name="twitter:image" content="${esc(image)}">`);
+  return tags.join("\n");
+}
 
 // Sections with a picture, site/assets/pic-<id>-<width>.webp and pic-<id>-<width>-night.webp for dark mode, from `node tools/art.mjs`
 // (the widths there must match these). A section without one is fine
@@ -100,6 +121,13 @@ if (fs.existsSync(writingDir)) {
     const date = meta.date ? `\n<div class="post-meta">${esc(meta.date)}</div>` : "";
     // the date goes under the post's own heading, or under one made from its title
     const article = firstH1 ? rendered.replace("</h1>", () => `</h1>${date}`) : `<h1>${esc(title)}</h1>${date}\n${rendered}`;
+    const og = socialTags({
+      type: "article",
+      title,
+      description: meta.description || "",
+      date: meta.date || "",
+      image: meta.image || "../assets/og.jpg",
+    });
     const postHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -108,6 +136,7 @@ if (fs.existsSync(writingDir)) {
 <title>${esc(title)} · ${esc(SITE_TITLE)}</title>
 ${meta.description ? `<meta name="description" content="${esc(meta.description)}">\n` : ""}<meta name="theme-color" content="#20102a">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+${og}
 <link rel="stylesheet" href="../basic.css">
 </head>
 <body class="post">
@@ -146,15 +175,23 @@ if (fs.existsSync(outDir)) {
 // Compile main sections (in the order declared by site/stations.js) into site/basic.html
 const sections = Object.keys(STATIONS).map(compileSection);
 const nav = sections.map(s => `<a href="#${esc(s.id)}">${s.icon}<span>${esc(s.label)}</span></a>`).join("\n    ");
+const basicDesc = `${SITE_TITLE}'s personal site (plain HTML edition).`;
+const basicOg = socialTags({
+  type: "website",
+  title: SITE_TITLE,
+  description: basicDesc,
+  image: "assets/og.jpg",
+});
 const basicHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(SITE_TITLE)}</title>
-<meta name="description" content="${esc(SITE_TITLE)}'s personal site (plain HTML edition).">
+<meta name="description" content="${esc(basicDesc)}">
 <meta name="theme-color" content="#20102a">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+${basicOg}
 <link rel="stylesheet" href="basic.css">
 </head>
 <body>
@@ -166,8 +203,9 @@ const basicHtml = `<!DOCTYPE html>
   <nav class="stations" aria-label="Sections">
     ${nav}
   </nav>
+  <a class="cabin-link" href="./" title="Visit the 3D cabin">${CABIN_ICON}<span>3D cabin</span></a>
 </header>
-<a class="banner" href="./" title="Visit the 3D cabin"><picture><source media="(prefers-color-scheme:dark)" srcset="${srcset("cabin", BANNER_WIDTHS, true)}" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="${srcset("cabin", BANNER_WIDTHS)}" sizes="100vw" width="1600" height="640" alt="Visit the 3D cabin: a bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></a>
+<div class="banner"><picture><source media="(prefers-color-scheme:dark)" srcset="${srcset("cabin", BANNER_WIDTHS, true)}" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="${srcset("cabin", BANNER_WIDTHS)}" sizes="100vw" width="1600" height="640" alt="A bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></div>
 <div class="folio">
 <main>
 
