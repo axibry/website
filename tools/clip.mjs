@@ -1,10 +1,13 @@
-// node tools/clip.mjs out.mp4 view from to [--fly station] [--size 1280x720] [--fps 30] [--ss 1.25] [--root version] [--fast|--gpu] :
+// node tools/clip.mjs out.mp4 view from to [--fly station] [--click what@s] [--size 1280x720] [--fps 30] [--ss 1.25] [--root version] [--fast|--gpu] :
 // films the room between two moments, in seconds since the page opened: for anything that moves. It runs the live page on a
 // clock worked by hand, so nothing stutters however long a picture takes to draw (with --fast about half a second), and the
 // same film comes out every time. Views are named as for shot.mjs. Only the room is filmed, without panel or HUD, so a station
 // fills the picture; --fly sets off for a station after the first second, and frames it as the site does, beside its panel.
+// --click clicks on a cat, on a station's click box or at a point of the picture (x,y), so many seconds into the film; for more
+// clicks, more of them with a + between.
 //   node tools/clip.mjs /tmp/visit.mp4 'about&creature' 14 34 --fps 15 --fast     the beast outside comes, looks in and goes
 //   node tools/clip.mjs /tmp/flight.mp4 home 5 9 --fly writing --fast
+//   node tools/clip.mjs /tmp/cat.mp4 about 5 12 --click tabby@1+calico@3 --fast     the cats answer a click
 // To look at a clip as one picture, a frame a second:   ffmpeg -i visit.mp4 -vf fps=1,scale=480:-1,tile=4x5 -frames:v 1 visit.png
 // To give it the sound of the same moments:   node tools/listen.mjs /tmp/audio about 20 --from 14
 //   ffmpeg -i visit.mp4 -i /tmp/audio/about.wav -c:v copy -c:a aac -shortest visit-with-sound.mp4
@@ -13,7 +16,7 @@ import { once } from "events";
 import { launch, argv, option } from "./browser.mjs";
 import { serve, view } from "./site.mjs";
 
-const [width, height] = option("--size", "1280x720").split("x").map(Number), fps = +option("--fps", 30), ss = option("--ss", 1.25), fly = option("--fly"), root = option("--root");
+const [width, height] = option("--size", "1280x720").split("x").map(Number), fps = +option("--fps", 30), ss = option("--ss", 1.25), fly = option("--fly"), clicks = (option("--click")?.split("+") ?? []).map(c => c.split("@")), root = option("--root");
 const [,, out, name, from, to] = argv;
 if (!out || !(+to > +from)) throw new Error("node tools/clip.mjs out.mp4 view from to");
 if (width <= 760) console.log("760 px wide or less is a phone's view, through a wider lens");
@@ -54,6 +57,15 @@ async function takeOver(station) {
   };
 }
 
+// where on the page something is: a point as it stands, else a cat's head, or the middle of a station's click box
+async function find(what) {
+  if (what.includes(",")) return what.split(",").map(Number);
+  const { RIG } = await import("./cats.js"), { cam, places } = CABIN, cat = ["tabby", "calico"].indexOf(what);
+  const at = cat < 0 ? places[what].box.getCenter(cam.position.clone()) : RIG.headP.value[cat].clone().applyMatrix4(RIG.catW.value[cat]);
+  at.project(cam);
+  return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight];
+}
+
 const site = await serve(root), browser = await launch(), started = Date.now();
 try {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme });
@@ -77,6 +89,11 @@ try {
         addEventListener("hashchange", () => done(), { once: true });
         location.hash = to;
       }), fly);
+    }
+    for (const [what, s] of clicks) if (i === Math.round(s * fps)) {
+      const at = await page.evaluate(find, what);
+      await page.mouse.click(...at);
+      console.log(`${s} s: a click on ${what} at ${at.map(Math.round)}`); // the film doesn't show the pointer
     }
     const picture = await page.evaluate(([n, ms]) => {
       FILM.steps(n, ms);

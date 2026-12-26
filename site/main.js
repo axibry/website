@@ -39,13 +39,31 @@ const view = makeView(ui);
 const solo = query.get("solo")?.split(",").map(s => s.trim()).filter(Boolean);
 const sound = makeSound(STILL ? null : document.getElementById("sound"), solo?.length ? solo : null);
 
-function point(name) {
+// Those in the room who answer a click themselves. Each has at(ray), which says whom of them a ray meets and how far off
+// ({ who, away }, or null), hover(who) for when the pointer comes to them, and call(who) for a click
+const folk = [];
+
+// what the pointer is on: a station, by its name, or somebody in front of it
+function under(e) {
+  const { name, away, ray } = view.pick(e);
+  let on = { name, away };
+  for (const some of folk) {
+    const found = some.at(ray);
+    if (found && found.away < on.away) on = { ...found, some };
+  }
+  return on;
+}
+
+let whom = null; // who of them the pointer is on
+function point({ name = null, who = null, some }) {
   if (name !== view.lit) {
     view.light(name);
     ui.mark(name);
     awake = true;
   }
-  canvas.classList.toggle("hot", !!name);
+  if (who && who !== whom) some.hover(who);
+  whom = who;
+  canvas.classList.toggle("hot", !!(name || who));
 }
 
 let down = null, contextLost = false, restoreState = null;
@@ -55,7 +73,7 @@ canvas.addEventListener("pointermove", e => {
   if (STILL || e.pointerType !== "mouse") return;
   view.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   awake = true;
-  point(view.pick(e));
+  point(under(e));
 });
 canvas.addEventListener("pointerleave", e => {
   if (STILL) return;
@@ -63,7 +81,7 @@ canvas.addEventListener("pointerleave", e => {
     view.lookToward(0, 0);
     awake = true;
   }
-  point(null);
+  point({});
 });
 canvas.addEventListener("pointerdown", e => {
   if (!e.isPrimary || e.button !== 0) return;
@@ -73,10 +91,15 @@ canvas.addEventListener("pointercancel", e => { if (down?.[0] === e.pointerId) d
 canvas.addEventListener("pointerup", e => {
   if (down?.[0] !== e.pointerId) return;
   if (e.button === 0 && Math.hypot(e.clientX - down[1], e.clientY - down[2]) < 8) { // a click, not a drag
-    const name = view.pick(e);
-    point(null);
-    if (name) ui.open(name);
-    else if (!view.onGoal(e)) ui.open("home");
+    const { name, who, some } = under(e);
+    if (who) {
+      some.call(who);
+      awake = true;
+    } else {
+      point({});
+      if (name) ui.open(name);
+      else if (!view.onGoal(e)) ui.open("home");
+    }
   }
   down = null;
 });
@@ -277,7 +300,8 @@ async function start() {
   // Every cabin.glb mesh except o_moon is static; freezing their matrices skips ~240 matrix checks per frame
   room.matrixAutoUpdate = false;
   room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
-  cats = makeCats(room);
+  cats = makeCats(room, () => sound.purr());
+  if (cats) folk.push(cats);
 
   room.traverse(o => { if (o.isMesh && o.material.name === "o_ground") settle(o); });
   const castNothing = [sky, walker]; // nor does the forest outside
