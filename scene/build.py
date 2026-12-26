@@ -384,8 +384,8 @@ with at((SX,SY,.06),(0,0,-2.15)):               # local +x = front
     for i in range(22): a=i*tau/22; ball('brass',(cos(a)*.535,sin(a)*.535,1.075),.018,7)
     # fire door: round, like an eye
     with at((.44,0,.68),(0,H90,0)):             # local z = outward
-        band('copper',.17,.25,.12,n=36); band('brass',.245,.27,.08,n=36); lathe('fire',[(.17,0),(0,.0)],(0,0,.02),n=30)
-        for i in range(5): box('iron',(0,(i-2)*.065,.05),(.34*math.sqrt(max(.1,1-((i-2)*.4)**2)),.018,.02))
+        band('copper',.17,.25,.12,n=36); band('brass',.245,.27,.08,n=36); lathe('fire',[(.17,0),(0,.0)],(0,0,.045),n=30)  # clear of the belly, which bulges to .48
+        for i in range(5): box('iron',(0,(i-2)*.065,.062),(2*math.sqrt(.17**2-((i-2)*.065)**2)+.02,.018,.02))  # each end sits in the rim
         for i in range(8): a=i*tau/8+.2; ball('brass',(cos(a)*.21,sin(a)*.21,.06),.018,8)
         box('iron',(0,.3,.02),(.12,.05,.05)); tube('brass',[(-.03,-.27,.03),(-.03,-.33,.08),(.03,-.33,.08),(.03,-.27,.03)],.012,6)
     # upper gauge cluster (use painted dialTex on the main central pressure gauge)
