@@ -154,7 +154,8 @@ const shrink = (png, width, quality, mime = "image/webp") => desk.evaluate(async
 }, [png.toString("base64"), width, quality, mime]);
 
 const drawTrim = () => desk.evaluate(async () => {
-  const { makeTextures, glyph } = await import("./textures.js");
+  const { makeTextures } = await import("./textures.js");
+  const { TEXT, lay, width, write } = await import("./script.js");
   const textures = makeTextures(), out = {};
   const band = (name, width, height, draw) => {
     const canvas = document.createElement("canvas");
@@ -170,10 +171,25 @@ const drawTrim = () => desk.evaluate(async () => {
   const cut = (name, texture, x, y, w, h, height = 54) =>
     band(name, Math.round((w * height) / h), height, g => g.drawImage(textures[texture].image, x, y, w, h, 0, 0, g.canvas.width, height));
 
-  band("about", 2520, 54, g => { // a line of script longer than the page is wide, so it never repeats
+  const lines = lay(TEXT);
+  const total = lines.reduce((sum, { words, gap, apart }) => sum + words.reduce((s, w) => s + width(w, apart) + gap, 0), 0);
+  const h = 54, s = h * 0.74, y0 = h * 0.065, w = Math.round(total * s), placed = [];
+  let x = 0.2;
+  for (const { words, gap, apart } of lines) for (const word of words) {
+    const at = x, end = at + width(word, apart);
+    placed.push([word, at, end, apart]);
+    x = end + gap;
+  }
+  band("about", w, h, g => { // the window ring's quatrain in its own tendril hand, wrapping seamlessly
     g.fillStyle = "#2f6fa0";
-    g.fillRect(0, 0, 2520, 54);
-    for (let i = 0; i < 60; i++) glyph(g, 21 + i * 42, 27, 14, "#ffd27a", 4);
+    g.fillRect(0, 0, w, h);
+    g.save();
+    g.translate(0, y0);
+    g.scale(s, s);
+    write(g, placed, -0.5, total + 0.5);
+    write(g, placed.map(([word, a, b, ap]) => [word, a - total, b - total, ap]), -0.5, 0.5);
+    write(g, placed.map(([word, a, b, ap]) => [word, a + total, b + total, ap]), total - 0.5, total + 0.5);
+    g.restore();
   });
   cut("projects", "apron", 128, 0, 256, 128);
   cut("writing", "sash", 0, 0, 256, 64);
