@@ -194,8 +194,8 @@ const drawTrim = () => desk.evaluate(async () => {
   cut("projects", "apron", 128, 0, 256, 128);
   cut("writing", "sash", 0, 0, 256, 64);
   cut("links", "cushB", 512 / 3, 160, 512 / 3, 192);
-  band("colophon", 96, 54, g => { // the robot's rising-sun cloak, drawn at crisp band scale with round beads and clear hem
-    const INK = "#26122e", s = 48, top = 7, bot = 44;
+  band("colophon", 112, 54, g => { // the robot's rising-sun cloak, filling the band cleanly without competing horizontal bars
+    const INK = "#26122e", s = 56, top = 3, bot = 56;
     const tri = (pts, fill, lw) => {
       g.beginPath();
       pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -207,7 +207,7 @@ const drawTrim = () => desk.evaluate(async () => {
       g.stroke();
     };
     const dot = (x, y, r, fill, lw) => {
-      for (const ox of [-96, 0, 96]) {
+      for (const ox of [-112, 0, 112]) {
         g.beginPath();
         g.arc(x + ox, y, r, 0, 7);
         g.fillStyle = fill;
@@ -218,33 +218,22 @@ const drawTrim = () => desk.evaluate(async () => {
       }
     };
     g.fillStyle = "#f3a93a";
-    g.fillRect(0, 0, 96, 54);
+    g.fillRect(0, 0, 112, 54);
     for (let i = 0; i < 2; i++) {
       const x = i * s, m = x + s / 2;
-      tri([[x, bot], [m, top + 2], [x + s, bot]], i % 2 ? "#b8285c" : "#d8344a", 2);
-      tri([[x + s * 0.22, bot], [m, top + 16], [x + s * 0.78, bot]], "#fbe3ae", 1.7);
-      tri([[x + s * 0.35, bot], [m, top + 25], [x + s * 0.65, bot]], "#1c7f8c", 1.5);
-      dot(x, top + 9, 3.1, "#fbe3ae", 1.3);
-      dot(x, top + 18, 2.1, "#d8344a", 1.1);
-    }
-    for (const [y, h, c] of [[0, 4, "#3c2f86"], [4, 3, "#fbe3ae"], [bot, 4, "#3c2f86"], [bot + 4, 6, "#1c7f8c"]]) {
-      g.fillStyle = c;
-      g.fillRect(0, y, 96, h);
-    }
-    g.strokeStyle = INK;
-    g.lineWidth = 1.6;
-    for (const y of [4, 7, bot, bot + 4]) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(96, y);
-      g.stroke();
+      tri([[x, bot], [m, top], [x + s, bot]], i % 2 ? "#b8285c" : "#d8344a", 2.2);
+      tri([[x + s * 0.21, bot], [m, top + 16], [x + s * 0.79, bot]], "#fbe3ae", 1.9);
+      tri([[x + s * 0.34, bot], [m, top + 27], [x + s * 0.66, bot]], "#1c7f8c", 1.7);
+      dot(x, top + 8, 3.6, "#fbe3ae", 1.4);
+      dot(x, top + 19, 2.4, "#d8344a", 1.2);
     }
     g.globalAlpha = 0.12;
+    g.strokeStyle = INK;
     g.lineWidth = 1;
     for (let y = 2; y < 54; y += 4) {
       g.beginPath();
       g.moveTo(0, y);
-      g.lineTo(96, y);
+      g.lineTo(112, y);
       g.stroke();
     }
     g.globalAlpha = 1;
