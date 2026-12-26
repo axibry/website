@@ -1,5 +1,5 @@
 # dependencies
-node_modules/
+node_modules
 .venv-blender/
 __pycache__/
 # copyrighted reference images: other people's art, kept on this machine only

@@ -16,7 +16,7 @@ The ring round the cabin's window spells real words, in an alphabet of its own. 
 
 The text starts at the top of the window, so begin with a full stop to keep the flower there.
 
-**For a verse,** put a slash between its lines, as in a quotation: `Come, fill the Cup, and in the Fire of Spring / The Winter Garment of Repentance fling: / …`. Every line then starts with a flower by itself, and gets an equal share of the ring; full stops add none. With four lines the flowers stand at the top, the bottom and beside the two round studs. Lines of about the same length look best, some 28 to 40 letters each when there are four.
+**For a verse,** put a slash between its lines, as the one there now has it: `But leave the Wise to wrangle, and with me / The Quarrel of the Universe let be: / …`. Every line then starts with a flower by itself, and gets an equal share of the ring; full stops add none. With four lines the flowers stand at the top, the bottom and beside the two round studs. Lines of about the same length look best, some 28 to 40 letters each when there are four.
 
 To read new words before they go in, or to check what they turn into, have them written out with their letters underneath:
 

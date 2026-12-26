@@ -7,13 +7,13 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 | To … | Use |
 | --- | --- |
 | look at your own work | `shot.mjs`: `--fast` while drafting, close up and from two sides, all the cameras in one go |
-| let the owner choose a look | A branch for each, all of them on one page with `compare.mjs`, and `serve.mjs` to walk through them live. Merge only what they pick |
+| let the owner choose a look | A branch for each, all of them on one page with `compare.mjs`, and `serve.mjs` to walk through them live. Merge only what they pick, and note in [IDEAS.md](IDEAS.md) what they turned down |
 | be sure that a change left the rest alone | `compare.mjs /tmp/cmp home,night-home,… master .` without `--fast`. It says "the same, pixel for pixel", or how much differs and where. *Only what changed* on its page shows it |
 | work on the HUD, the panel or its words | `panel.mjs`: `--clip panel,-30,-14,180,70 --scale 1,1.25,1.6,2 --zoom 4` for the panel's corner. The room doesn't load, so look at the finished thing with `shot.mjs` or live as well |
 | judge something that moves | `clip.mjs`. The command that turns a clip into one sheet of pictures, for a look without a player, is at the top of the file, and so is how to add the sound |
 | know whether a sound can be heard | `listen.mjs --heard`. For levels and distances `--matrix … --geom` (see [Listening](#listening)) |
 | know whether cloth, pipes or props cut through each other | `check_geo.py --cuts` with their materials: a pair that should only touch shouldn't be in the list |
-| know whether a firefly goes through the beast outside | `flies.mjs`, after a change to its shape, its path or its times, or to where they live. Where each one is depends on the second, so look at several visits. All should be none |
+| know whether a firefly goes through the beast outside | `flies.mjs`, after a change to its shape, its path or its times, or to where they live. Where each one is depends on the second, so it goes through eight visits. All should be none |
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | change the words round the window | `script.mjs`, to see them written out first ([SCRIPT.md](SCRIPT.md)) |
 | bring the committed pictures up to date | `art.mjs`, once a new look is settled |
@@ -40,7 +40,7 @@ node tools/shot.mjs /tmp/previews home,foot@2.2_-2.6_1.6@3.5_-1.4_2.2 1600 900 1
 node tools/compare.mjs /tmp/idea home,night-home master=Today look/idea=Idea --fast  # how far versions differ, and a page to compare them on
 node tools/clip.mjs /tmp/visit.mp4 'about&creature' 14 34 --fps 15 --fast  # film a moment, here the beast's visit: ~half a second a picture
 node tools/panel.mjs /tmp/panel about,night-about        # the HUD and panel alone, without the room: a second a picture (--browser firefox or webkit)
-node tools/flies.mjs --fast --visits 8                   # do the fireflies keep clear of the beast? ~50 s (--visits 2: ~20 s)
+node tools/flies.mjs --fast                              # do the fireflies keep clear of the beast? ~45 s
 
 # drawings that are committed
 node tools/art.mjs                                       # og.jpg, load-window*.webp & basic.html art, ~7 min
@@ -64,7 +64,9 @@ node tools/check.mjs --lofi                              # only the plain pages 
 
 ## Versions and views
 
-A **version** is a branch, tag or commit, read straight from git: nothing is checked out, and your own files stay as they are. Or it is a folder with a checkout in it, with whatever isn't committed yet; `.` is this one. `compare.mjs` and `serve.mjs` take several. `shot.mjs`, `panel.mjs`, `clip.mjs`, `bench.mjs` and `listen.mjs` take one, with `--root`.
+A **version** is a branch, tag or commit, read straight from git: nothing is checked out, and your own files stay as they are. Or it is a folder with a checkout in it, with whatever isn't committed yet; `.` is this one. `compare.mjs` and `serve.mjs` take several. `shot.mjs`, `panel.mjs`, `clip.mjs`, `flies.mjs`, `bench.mjs` and `listen.mjs` take one, with `--root`.
+
+To work on a version without touching the files that `localhost:8080` serves, give it a folder of its own: `git worktree add --detach <folder> <version>`, then `ln -s "$PWD/tools/node_modules" <folder>/tools/`, so that the tools run there too. Test it there, and move `master` on once it is done (`git merge --ff-only`).
 
 A **view** is where to look from:
 

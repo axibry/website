@@ -1,12 +1,13 @@
-// node tools/flies.mjs [--root version] [--visits 2] [--fast|--gpu] : do the fireflies keep clear of the beast outside? Goes through
+// node tools/flies.mjs [--root version] [--visits 8] [--fast|--gpu] : do the fireflies keep clear of the beast outside? Goes through
 // its first visits (site/visit.js), four moments a second. Where every firefly is, and how bright, comes out of the shader that draws
 // them (flyVert, by transform feedback), and is held against the beast's own mesh as seen from home, about and colophon. For after a
 // change to the beast's shape, path or times, or to where the fireflies live and how they make way. Where each one is depends on the
-// second, so go through several visits. All should be none, and the nearest no nearer than about 20 cm, or its coat cuts into their glow
+// second, so one visit says little about the next. All should be none, and the nearest no nearer than about 20 cm, or its coat cuts
+// into their glow
 import { launch, option } from "./browser.mjs";
 import { serve } from "./site.mjs";
 
-const visits = +option("--visits", 2), site = await serve(option("--root")), browser = await launch();
+const visits = +option("--visits", 8), site = await serve(option("--root")), browser = await launch();
 try {
   const page = await browser.newPage({ viewport: { width: 400, height: 225 }, colorScheme: "dark" });
   page.on("pageerror", e => console.log("PAGEERROR", e.message));
