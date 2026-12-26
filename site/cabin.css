@@ -41,7 +41,7 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #panel[data-station="projects"]{--trim:url(assets/trim-projects.webp);--cloth:#7a2c2e;--thread:#f2b04c}
 #panel[data-station="writing"]{--trim:url(assets/trim-writing.webp);--cloth:#177a76;--thread:#ffc24d}
 #panel[data-station="links"]{--trim:url(assets/trim-links.webp);--cloth:#b13247;--thread:#ffd27a}
-#panel[data-station="colophon"]{--trim:url(assets/trim-colophon.webp);--cloth:#523089;--thread:#f0a35c}
+#panel[data-station="colophon"]{--trim:url(assets/trim-colophon.webp);--cloth:#3c2f86;--thread:#f3a93a}
 #panel a{color:#a3243f;text-underline-offset:.16em;text-decoration-thickness:1.5px}#panel a:hover{color:var(--teal)}#panel a:focus-visible{outline-color:var(--red);outline-offset:2px}
 /* the way back: a patch of the band's cloth, with an arrow like a letter of its script */
 #panel .close{float:left;width:40px;height:40px;margin:4px .6rem 0 -1px}

@@ -194,7 +194,61 @@ const drawTrim = () => desk.evaluate(async () => {
   cut("projects", "apron", 128, 0, 256, 128);
   cut("writing", "sash", 0, 0, 256, 64);
   cut("links", "cushB", 512 / 3, 160, 512 / 3, 192);
-  cut("colophon", "cushC", 128, 128, 256, 128);
+  band("colophon", 96, 54, g => { // the robot's rising-sun cloak, drawn at crisp band scale with round beads and clear hem
+    const INK = "#26122e", s = 48, top = 7, bot = 44;
+    const tri = (pts, fill, lw) => {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.lineWidth = lw;
+      g.strokeStyle = INK;
+      g.stroke();
+    };
+    const dot = (x, y, r, fill, lw) => {
+      for (const ox of [-96, 0, 96]) {
+        g.beginPath();
+        g.arc(x + ox, y, r, 0, 7);
+        g.fillStyle = fill;
+        g.fill();
+        g.lineWidth = lw;
+        g.strokeStyle = INK;
+        g.stroke();
+      }
+    };
+    g.fillStyle = "#f3a93a";
+    g.fillRect(0, 0, 96, 54);
+    for (let i = 0; i < 2; i++) {
+      const x = i * s, m = x + s / 2;
+      tri([[x, bot], [m, top + 2], [x + s, bot]], i % 2 ? "#b8285c" : "#d8344a", 2);
+      tri([[x + s * 0.22, bot], [m, top + 16], [x + s * 0.78, bot]], "#fbe3ae", 1.7);
+      tri([[x + s * 0.35, bot], [m, top + 25], [x + s * 0.65, bot]], "#1c7f8c", 1.5);
+      dot(x, top + 9, 3.1, "#fbe3ae", 1.3);
+      dot(x, top + 18, 2.1, "#d8344a", 1.1);
+    }
+    for (const [y, h, c] of [[0, 4, "#3c2f86"], [4, 3, "#fbe3ae"], [bot, 4, "#3c2f86"], [bot + 4, 6, "#1c7f8c"]]) {
+      g.fillStyle = c;
+      g.fillRect(0, y, 96, h);
+    }
+    g.strokeStyle = INK;
+    g.lineWidth = 1.6;
+    for (const y of [4, 7, bot, bot + 4]) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(96, y);
+      g.stroke();
+    }
+    g.globalAlpha = 0.12;
+    g.lineWidth = 1;
+    for (let y = 2; y < 54; y += 4) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(96, y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  });
   cut("foot", "frieze", 128, 0, 256, 256, 120);
   return out;
 });
