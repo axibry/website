@@ -24,15 +24,27 @@ export function reader(version = REPO) {
   return file => new Promise((done, fail) => execFile("git", ["-C", REPO, "cat-file", "blob", `${version}:site/${file}`], { encoding: "buffer", maxBuffer: 2 ** 27 }, (e, body) => (e ? fail(e) : done(body))));
 }
 
-// Serves a version of the site to this machine only, on a free port unless told which. A tool can put files of its own beside it
-export async function serve(version, port = 0, own = {}) {
+// Serves a version of the site to this machine only, on a free port unless told which. A tool can put files of its own beside it.
+// slow: how many seconds the room takes to come in, as on a slow line
+export async function serve(version, port = 0, own = {}, slow = 0) {
   const read = reader(version);
   const answer = async url => {
     const file = path.normalize(decodeURIComponent(url.split("?")[0])).replace(/\/$/, "/index.html").slice(1);
     return [own[file] ?? (await read(file)), TYPES[path.extname(file)] || "application/octet-stream"];
   };
+  const trickle = async (r, body) => {
+    for (const part = Math.ceil(body.length / slow / 20); body.length && !r.destroyed; body = body.subarray(part)) {
+      r.write(body.subarray(0, part));
+      await new Promise(next => setTimeout(next, 50));
+    }
+    r.end();
+  };
   const server = http.createServer((q, r) => answer(q.url).then(
-    ([body, type]) => r.writeHead(200, { "content-type": type, "cache-control": "no-cache" }).end(body),
+    ([body, type]) => {
+      r.writeHead(200, { "content-type": type, "cache-control": "no-cache" });
+      if (slow && type === TYPES[".glb"]) trickle(r, body);
+      else r.end(body);
+    },
     () => r.writeHead(404).end()
   ));
   await new Promise((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
