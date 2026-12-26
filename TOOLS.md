@@ -80,14 +80,14 @@ A **view** is where to look from:
 | `night-home`, `night-links`, … | Any of these in dark mode, when it is night |
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
 | `about@25` `foot@…@…@25` | Any of these at another second than the usual 3.2, saved as `about-25.png` (`shot.mjs` and `compare.mjs`). With `&creature` the beast outside stands at the window from 22.4 to 28.4 s, without it 112 s later |
-| `…&catpose=60_-10` | Any of these with [URL parameters](#url-parameters-and-the-console), `_` for commas |
+| `…&catpose=60_-10` | Any of these with [URL parameters](#url-parameters-and-the-console), `_` for commas. When combining `@time` and `&params`, put `@time` first (`night-home@15.35&star&moon=0.25`) |
 
 ## Taking pictures
 
 `node tools/shot.mjs <out-dir> <view,view,…> [width] [height] [supersampling] [--root version] [--fast|--gpu]`. It runs its own server and creates the folder if needed.
 
 - **Use the free camera to check your work.** Faults that are invisible from `home` are obvious at a metre away, and visitors zoom in. Stand 1 to 2 m off and look from two sides.
-- **Ask for all the cameras in one go.** With the same theme and parameters they share a page, so the room loads only once. At 900×506 with `--fast` the first picture takes 6 to 10 s and each further one 0.4 s; without it a further one takes about 2 s. Another station, the other theme or other parameters load the room again. If a page fails, the rest of its pictures fail with it: the `FAIL` line names them.
+- **Ask for all the cameras in one go.** With the same theme and parameters they share a page, so the room loads only once. At 900×506 with `--fast` the first picture takes 6 to 10 s and each further one 0.4 s; without it a further one takes about 2 s. Another station, the other theme or other parameters load the room again. Note that `&…` parameters are stripped from output filenames (`night-about&moon=0.25` and `night-about&moon=0` both write `night-about.png`), so use separate output directories or distinct free-camera `name@eye@target` names when comparing parameter variants. If a page fails, the rest of its pictures fail with it: the `FAIL` line names them.
 - Use supersampling 1.25 for drafts.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.

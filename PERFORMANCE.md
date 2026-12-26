@@ -70,7 +70,7 @@ Verified individually via interleaved AB/BA on Intel UHD and SwiftShader:
 
 - Keep `#panel`, `#hud`, `#label` (`translate3d`), and the `?fps` overlay on permanent GPU compositor layers (`will-change: transform`, `contain: layout style`). Do **not** add `contain: paint` to `#panel` or `#label` (it clips their outer `box-shadow`s).
 - Never hide `#panel` with `visibility: hidden` (which tears down its compositor layer); use `inert` + `pointer-events: none` off-screen via `translate3d`.
-- Avoid non-composited CSS transitions (`background`, `color`, `border-color`) on HUD elements toggled during camera flights (e.g., `#hud nav a` `[aria-current]`): they trigger `RendererRasterWorker` work on `CrGpuMain` across multiple frames, stalling WebGL.
+- Avoid non-composited CSS transitions (`background`, `color`, `border-color`) on HUD/panel elements toggled during camera flights or theme switches (e.g., `#hud nav a` `[aria-current]` and `#panel`): they trigger `RendererRasterWorker` work on `CrGpuMain` across multiple frames (stalling WebGL) and, on `#panel`, cause a brief 5 px fill/border-image mismatch seam during dusk.
 - Route `#hud nav a` clicks via `history.pushState` (avoiding synchronous fragment-scroll layout), defer `scrollTop = 0` / `focus()` to `rAF`, and skip `words.replaceChildren()` when reopening the station already in `#words` (`shown === at`).
 - Synthesize repeating audio buffers via damped phasor recurrences (`glassLoop` in `site/sound.js`) instead of per-sample `sin`/`exp` to avoid main-thread stalls when turning sound on.
 
