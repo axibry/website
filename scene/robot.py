@@ -70,8 +70,9 @@ def boot():
     with at(c,facing((0,0,0),d)): lathe('cloth1',[(.044,-.010),(.054,-.006),(.057,.022),(.050,.030)],n=22,sharp=60); [ball('gold',(cos(i*tau/9)*.0565,sin(i*tau/9)*.0565,.009),.0055,6) for i in range(9)]
 
 def robot(c,rz):
-  """sits by the wall, legs out, hands on its knees. Faces -y"""
+  """sits by the wall, legs out, hands on its knees. Faces -y. Returns its own frame and its head's, for site/robot.js"""
   with at(c,(0,0,rz)):
+    FRAME=STACK[-1].copy()
     # folded blankets to sit on
     for i,(m,hx,hy,x,y,t) in enumerate((('flagD',.205,.150,.004,.022,.03),('flagC',.200,.146,-.006,.018,-.04),('cloth1',.196,.140,.003,.022,.02))):
         h=.0175; out=[(hy-h+cos(q)*h,sin(q)*h) for q in(-H90+pi*k/6 for k in range(7))]+[(-hy+h+cos(q)*h,sin(q)*h) for q in(H90+pi*k/6 for k in range(7))]
@@ -139,7 +140,8 @@ def robot(c,rz):
         for t,r,e in((.18,.0190,.16),(.72,.0165,-.10)):        # the knot: two laps of the scarf round them
             with at(k0.lerp(k1,t),facing(k0,k1)): ring('scarf',r-.002,.0105,(0,0,0),(e,.12,0),n=22,m=9,rf=lambda a:1+.07*sin(a*2+.8),tf=lambda q:1+.13*sin(q*tau*3+2))
         with at((0,-.112,.462),(H90+.16,0,0)): lathe('brass',[(0,-.010),(.034,-.010),(.036,.0),(.027,.008),(.022,.006)],n=26,sharp=40); lathe('glowcyan',[(.022,.004),(.015,.013),(0,.016)],n=18); [ball('copper',(cos(i*tau/8)*.030,sin(i*tau/8)*.030,.005),.0048,6) for i in range(8)]
-        with at((0,-.01,.595),(.3,.05,.16)):       # head: a dome on a jaw
+        with at((0,-.01,.595),(.3,.05,.16)):       # head: a dome on a jaw. site/robot.js turns all of it, and knows its size, its eyes and its antenna
+            HEAD=STACK[-1].copy()
             lathe('enamel',[(0,0),(.1,0),(.135,.03),(.142,.07)],n=32,sharp=60); ring('copper',.146,.012,(0,0,.08),n=32,m=8); lathe('enamel',[(.15,.085),(.16,.15),(.145,.23),(.095,.29),(.04,.315),(0,.32)],n=32,sharp=60)
             for i in range(10): a=i*tau/10; ball('brass',(cos(a)*.152,sin(a)*.152,.08),.009,6)
             ball('glowcyan',(.11,-.10,.22),.015,10)
@@ -165,3 +167,4 @@ def robot(c,rz):
     with at((.335,.130,0),(0,0,.35)):
         box('leather',(0,0,.066),(.170,.076,.130),j=.004,taper=.92); prism('cork',[(-.090,.130),(-.092,.060),(-.060,.040),(0,.034),(.060,.040),(.092,.060),(.090,.130)],.010,(0,-.043,0),(H90,0,0)); box('cork',(0,0,.133),(.176,.090,.010),j=.002)
         box('brass',(0,-.051,.060),(.030,.010,.032)); box('iron',(0,-.057,.058),(.008,.006,.022)); tube('cork',[(-.082,0,.110),(-.110,-.020,.060),(-.118,-.060,.010),(-.050,-.118,.008),(.050,-.116,.008),(.112,-.060,.010),(.106,-.014,.060),(.082,0,.110)],.0085,7)
+  return dict(frame=FRAME,head=HEAD)

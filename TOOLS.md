@@ -136,6 +136,7 @@ Everything that draws takes these switches (set up in `tools/browser.mjs`):
 | `?solo=stove,cat` | Loads only those sound sources when audio is turned on |
 | `?cats=breath,blink,ears,look,tail` | Chooses what the cats do (`none`: nothing) |
 | `?catpose=yaw,pitch,roll,ear,flick,blink,breath,sway,curl,crane` | Holds both cats in one pose (degrees; blink, breath and crane 0 to 1), with `?still` too |
+| `?robotpose=yaw,pitch,roll,lid,antenna` | Holds the robot's head in one pose (degrees from how it was modelled; lid 0 open to 1 shut), with `?still` too. Asleep it is `-8,-7,5,.56`, and looking up at a visitor about `5,20` |
 
 `window.CABIN` exposes the camera, state and live audio controls (`CABIN.audio`) in the console. In a `?still`, `CABIN.shoot(eye, at, time)` draws the home view again from another camera (Blender coordinates) or at another second, at the window's present size, without loading the room again. `shot.mjs`, `compare.mjs` and `art.mjs` take several pictures from one page this way. After resizing the window, wait for the page's `resize` event before shooting, or the resize wipes the picture.
 

@@ -518,7 +518,7 @@ for i,x in enumerate((2.33,2.49,2.72,2.865,3.02,3.21,3.38)): [lambda:bottle(x,2.
 shelf('R',1.85,2.95,1.95); fill('R',1.9,2.9,1.95); shelf('R',-2.8,-1.85,1.5); fill('R',-2.75,-1.9,1.5); shelf('R',-2.3,-.9,2.0) if 0 else None; shelf('R',-1.95,-.95,.98); fill('R',-1.9,-1.0,.98)
 shelf('B',2.1,3.4,2.2); fill('B',2.15,3.35,2.2)
 # ---- old robot dozing by the bookcase, with charging box on plaster above stone wainscot & solid open-end wrench
-with aside(): robot((1.95,2.35,0),-.75)
+with aside(): ROBOT=robot((1.95,2.35,0),-.75)
 for _ in range(224): R.random()                # as many as an earlier robot drew: all that is built after him stays as it was
 box('brass',(1.84,Y1-.03,.72),(.12,.05,.15)); ball('glowcyan',(1.84,Y1-.06,.76),.014,8); cyl('iron',(1.84,Y1-.06,.69),.02,.05,(H90,0,0),10)
 tube('cable1',[(1.84,Y1-.08,.69),(1.84,3.02,.52),(1.82,2.94,.26),(1.82,2.74,.03),(1.86,2.55,.12),(1.92,2.44,.25)],.014,7)
@@ -825,7 +825,8 @@ outside(WC)
 out=[k for k in B if k.startswith('o_')]+[k for k in B if k.startswith('glow')]+['fire','screen','dial']
 objs=build(skip_ao=out,ao='--no-ao' not in sys.argv,fine=walls.EVEN)
 if '--no-ao' not in sys.argv: lamplight.bake(objs); walls.tidy(objs)
-bpy.context.scene['rig']=json.dumps(RIGS)     # the glb's scene extras: site/cats.js reads them
+RIGS['robot']={k:rnd(x for r in F for x in r) for k,F in ROBOT.items()}
+bpy.context.scene['rig']=json.dumps(RIGS)     # the glb's scene extras: site/cats.js and site/robot.js read them
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/cabin.blend')
 bpy.ops.export_scene.gltf(filepath=HERE+'/../site/assets/cabin.glb',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_attributes=True,export_yup=True,export_animations=False,export_extras=True)
 print('OBJS',len(objs),'TRIS',sum(len(p.vertices)-2 for o in objs for p in o.data.polygons),'SEC',round(time.time()-t0))
