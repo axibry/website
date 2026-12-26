@@ -1,7 +1,7 @@
 // The parts of the scene that aren't in the model: the sky, the projector's orrery, smoke from the censer and the kettle, and
 // the fireflies outside.
 import * as THREE from "three";
-import { P, query } from "./common.js";
+import { P } from "./common.js";
 import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
 import { skyFrag, smokeVert, smokeFrag, flyVert, flyFrag } from "./shaders.js";
 import { STATIONS } from "./stations.js";
@@ -27,12 +27,7 @@ export const sky = new THREE.Mesh(
     depthWrite: false,
     vertexShader: `out vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: skyFrag,
-    uniforms: {
-      night: shared.night,
-      time: shared.time,
-      moonAt: { value: new THREE.Vector3() },
-      starCfg: { value: new THREE.Vector2(query.has("star") ? 5 : 58, query.has("star") ? 10 : 75) },
-    },
+    uniforms: { night: shared.night, time: shared.time, moonAt: { value: new THREE.Vector3() }, starCfg: shared.starCfg },
   }),
 );
 sky.renderOrder = 10; // draw last so opaque room geometry rejects >90% of sky pixels via Early-Z

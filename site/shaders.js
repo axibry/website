@@ -28,6 +28,38 @@ const VORO=`
 float voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)*.8+.1-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),r=g+h22(n+g)*.8+.1-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}return md;}
 `;
+// rare cel-shaded nocturnal shooting star across the canopy gap (starCfg: first s, period s; absent at 3.2 s & reduced motion).
+// Shared by skyFrag and IS_SKY==1 so atmospheric meteors pass in front of the moon and ringed planet, yet behind the forest.
+const SHOOTING_STAR=`
+vec4 shootingStar(vec3 d){
+ if(time<starCfg.x) return vec4(0.);
+ float cyc=floor((time-starCfg.x)/starCfg.y);
+ float jit=starCfg.y>20.?h1(cyc*13.7+4.2)*18.:0.;
+ float u=(time-starCfg.x-cyc*starCfg.y-jit)/1.45;
+ if(u<=0.||u>=1.) return vec4(0.);
+ float k=mod(cyc,3.);
+ vec2 a=k<.5?vec2(.24,.118):k<1.5?vec2(-.13,.110):vec2(.26,.165);
+ vec2 b=k<.5?vec2(-.13,.015):k<1.5?vec2(.24,.018):vec2(-.11,.028);
+ vec2 p=vec2(atan(d.x,-d.z),asin(d.y)),dir=b-a; float L=length(dir); vec2 fwd=dir/L,perp=vec2(-fwd.y,fwd.x);
+ float headS=u*(1.2-.2*u),life=smoothstep(0.,.10,u)*(1.-smoothstep(.80,1.,u));
+ float tailL=(.11+.045*smoothstep(0.,.4,u))*smoothstep(0.,.18,u)*(1.-smoothstep(.70,1.,u));
+ vec2 hp=a+dir*headS,rel=p-hp; float along=-dot(rel,fwd),across=abs(dot(rel,perp));
+ vec4 s=vec4(0.);
+ if(along>0.&&along<tailL){
+  float t=along/tailL,taper=pow(1.-t,1.35),wOut=.0034*taper*life,wIn=.0015*taper*life;
+  if(across<wOut) s=vec4(.52,.86,1.,t<.72?.92:.52);
+  if(across<wIn&&t<.78) s=vec4(1.,.96,.76,1.);
+ }
+ vec2 q=abs(rel); float r=.0052*life*(.85+.15*sin(u*32.));
+ float star4=max(step(q.x+q.y,r*.82),step(min(q.x,q.y)*5.5+max(q.x,q.y),r*2.4));
+ if(star4>.5) s=vec4(1.,.99,.86,1.);
+ for(int i=1;i<=3;i++){
+  float fi=float(i),td=tailL*(.26+.26*fi);
+  vec2 fp=hp-fwd*td+perp*(h1(cyc*19.+fi*7.3)-.5)*.0048,fq=abs(p-fp);
+  if(fq.x+fq.y<.0016*life*(1.-.16*fi)&&s.a<.9) s=vec4(.88,.95,1.,.9);
+ }
+ return s;
+}`;
 export const vert=`invariant gl_Position; in vec4 color; in vec3 _lamp; out vec3 vP,vN,vV,vL; out vec2 vUv; out vec4 vC; uniform vec3 sway; uniform float time;
 // the cats (cats.js), only in the materials that hold part of one (main.js defines RIG): SwiftShader pays for this on every
 // vertex that has it, branch taken or not. _rig: (part/31, how much the head's turn and the breath carry it, how far along the
@@ -93,10 +125,16 @@ layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
 uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
 uniform float night,gleam,sheen,rust; uniform vec4 carried; // the walker's lantern
+#if IS_SKY==1
+uniform vec2 starCfg;
+#endif
 #if KIND==11
 uniform vec3 hues[HUES];
 #endif
 ${NOISE}
+#if IS_SKY==1
+${SHOOTING_STAR}
+#endif
 #if KIND==5
 float dull=0.; // 1 where the metal has rusted: it doesn't shine there
 #endif
@@ -171,6 +209,7 @@ void main(){
   if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96); }
   else { nl=c*vec3(.42,.36,.66)+vec3(.05,.05,.16); if(d<.12) nl=mix(nl,vec3(.1,.08,.26),.7); }
   lit=night<1.?mix(lit,nl,night):nl; }
+ if(night>0.){ vec4 st=shootingStar(normalize(vP-cameraPosition)); lit=mix(lit,st.rgb,st.a*night); }
  oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,251./255.,.5,1.); return;
 #else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
@@ -404,41 +443,12 @@ ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points
 vec3 stars(vec3 d,float cells,float keep){ vec2 p=vec2(atan(d.x,-d.z),asin(d.y))*cells,i=floor(p),h=h22(i+cells); if(h2(i+3.7)>keep) return vec3(0.); vec2 q=abs(p-i-.25-.5*h); float r=.05+.09*h.x*h.x; r*=.85+.15*sin(time*(1.+h.y*2.)+h.x*40.);
  float s=step(q.x+q.y,r); if(h.x>.82) s=max(s,step(min(q.x,q.y)*7.+max(q.x,q.y),r*2.6)); return s*(h.y>.7?vec3(1.,.82,.6):h.y>.4?vec3(.78,.92,1.):vec3(1.)); }
-// rare cel-shaded nocturnal shooting star across the canopy gap (starCfg: first s, period s; absent at 3.2 s & reduced motion)
-vec3 shootingStar(vec3 d){
- if(time<starCfg.x) return vec3(0.);
- float cyc=floor((time-starCfg.x)/starCfg.y);
- float jit=starCfg.y>20.?h1(cyc*13.7+4.2)*18.:0.;
- float u=(time-starCfg.x-cyc*starCfg.y-jit)/1.45;
- if(u<=0.||u>=1.) return vec3(0.);
- float k=mod(cyc,3.);
- vec2 a=k<.5?vec2(.24,.118):k<1.5?vec2(-.13,.110):vec2(.26,.165);
- vec2 b=k<.5?vec2(-.13,.015):k<1.5?vec2(.24,.018):vec2(-.11,.028);
- vec2 p=vec2(atan(d.x,-d.z),asin(d.y)),dir=b-a; float L=length(dir); vec2 fwd=dir/L,perp=vec2(-fwd.y,fwd.x);
- float headS=u*(1.2-.2*u),life=smoothstep(0.,.10,u)*(1.-smoothstep(.80,1.,u));
- float tailL=(.11+.045*smoothstep(0.,.4,u))*smoothstep(0.,.18,u)*(1.-smoothstep(.70,1.,u));
- vec2 hp=a+dir*headS,rel=p-hp; float along=-dot(rel,fwd),across=abs(dot(rel,perp));
- vec3 s=vec3(0.);
- if(along>0.&&along<tailL){
-  float t=along/tailL,taper=pow(1.-t,1.35),wOut=.0034*taper*life,wIn=.0015*taper*life;
-  if(across<wOut) s=vec3(.52,.86,1.)*(t<.72?.92:.58);
-  if(across<wIn&&t<.78) s=vec3(1.,.96,.76);
- }
- vec2 q=abs(rel); float r=.0052*life*(.85+.15*sin(u*32.));
- float star4=max(step(q.x+q.y,r*.82),step(min(q.x,q.y)*5.5+max(q.x,q.y),r*2.4));
- s=max(s,vec3(1.,.99,.86)*star4);
- for(int i=1;i<=3;i++){
-  float fi=float(i),td=tailL*(.26+.26*fi);
-  vec2 fp=hp-fwd*td+perp*(h1(cyc*19.+fi*7.3)-.5)*.0048,fq=abs(p-fp);
-  if(fq.x+fq.y<.0016*life*(1.-.16*fi)) s=max(s,vec3(.88,.95,1.));
- }
- return s;
-}
+${SHOOTING_STAR}
 void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b=floor(b)/9.; vec3 c=vec3(0.);
  if(night<1.){ c=mix(vec3(1.,.86,.6),vec3(1.,.62,.5),smoothstep(0.,.35,b)); c=mix(c,vec3(.62,.4,.72),smoothstep(.3,.8,b)); }
  if(night>0.){ vec3 d=normalize(vP-cameraPosition); vec3 n=mix(vec3(.12,.17,.44),vec3(.07,.07,.26),smoothstep(-.05,.3,b)); n=mix(n,vec3(.035,.03,.14),smoothstep(.25,.8,b));
   float way=fbm(d.xy*7.+3.)-abs(d.y-.16+d.x*.45)*3.2; n+=way>.36?vec3(.11,.08,.16):way>.2?vec3(.05,.04,.1):vec3(0.); // the galaxy
-  n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8); n=max(n,shootingStar(d));
+  n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8); vec4 st=shootingStar(d); n=mix(n,max(n,st.rgb),st.a);
   float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.);
   c=night<1.?mix(c,n,night):n; }
  oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,0.,1.); }`;
