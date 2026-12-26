@@ -1,5 +1,5 @@
 // node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
-// dark mode, #theme toggle, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
+// dark mode, #theme toggle and its memory, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
 // Exits 1 if anything fails, or if no check has finished for three minutes. Takes a few minutes without a GPU, nearly all of
 // it in the 3D cabin: --fast runs the same checks on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only
 // the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
@@ -263,6 +263,30 @@ try {
       await p.emulateMedia({ colorScheme: "light" });
     }
 
+    // 3a. The toggle's choice is kept for the next visit, until the system's own mode comes round to it. What the page makes of it
+    // is decided before anything shows, so the room isn't needed: main.js is held back. That the room follows is checked in 3b
+    for (const [system, kept, night, left] of [
+      ["light", "night", true, "night"],
+      ["dark", "day", false, "day"],
+      ["dark", "night", true, null],
+      ["light", "day", false, null],
+    ]) {
+      const page = await b.newPage({ colorScheme: system });
+      await page.route("**/main.js", r => r.abort());
+      await page.addInitScript(kept => localStorage.setItem("cabin-theme", kept), kept);
+      await page.goto(U);
+      const seen = () => ({
+        theme: document.documentElement.dataset.theme ?? null,
+        left: localStorage.getItem("cabin-theme"),
+        picture: document.querySelector("#load img").currentSrc.split("/").pop(),
+      });
+      const want = { theme: left, left, picture: night ? "load-window-night.webp" : "load-window.webp" };
+      await until(page, ([seen, want]) => JSON.stringify(eval(seen)()) === want, [`(${seen})`, JSON.stringify(want)]);
+      const got = await page.evaluate(seen);
+      check(`${kept} kept from last time, on a ${system} system`, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+      await page.close();
+    }
+
     // 3b. HUD #sound toggle: lazy-loaded only on click, starts cleanly, and turns back off
     {
       const before = await p.evaluate(() => ({
@@ -288,10 +312,14 @@ try {
         JSON.stringify({ ...onSt, fetched: audioHits.length })
       );
 
-      // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it
+      // Reloading while opted in must not claim sound is on while silent, and one click on #sound must start it. The same reload
+      // shows whether night, chosen by day, is still there: at once, for a dusk would take longer than the few frames so far
+      await p.click("#theme");
       await p.goto("about:blank");
       await p.goto(U + "?ss=.25");
       await ready();
+      const kept = await p.evaluate(() => ({ night: CABIN.night, theme: document.documentElement.dataset.theme }));
+      check("#theme's choice outlasts a reload", kept.night === 1 && kept.theme === "night", JSON.stringify(kept));
       const waitSt = await p.evaluate(() => ({
         state: CABIN.sound,
         pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
@@ -327,6 +355,9 @@ try {
         offSt.state === "off" && offSt.pressed === "false" && !offSt.cls,
         JSON.stringify(offSt)
       );
+      await p.click("#theme"); // not sooner: any click after a reload also wakes the sound
+      const left = await p.evaluate(() => localStorage.getItem("cabin-theme"));
+      check("#theme forgets the choice once it is taken back", left === null, String(left));
 
       // The beast outside is heard as its feet land (visit.js), and not while it is away: recorded offline, as listen.mjs does
       const tread = await p.evaluate(async () => {

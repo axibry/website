@@ -109,7 +109,8 @@ canvas.addEventListener("webglcontextrestored", async () => {
 calm.addEventListener("change", () => { awake = true; });
 
 // ---- day and night (follows prefers-color-scheme by default; visitors can also toggle it from the HUD)
-let themeOverride = null; // null = follow system, true = night, false = day
+const CHOICE = "cabin-theme"; // where the toggle's choice is kept until the next visit. index.html reads it, before anything shows
+let themeOverride = { night: true, day: false }[document.documentElement.dataset.theme] ?? null; // null = follow system, true = night, false = day
 const wantNight = () => (themeOverride === null ? dark.matches : themeOverride);
 let hour = +wantNight(); // 0 is day, 1 is night
 const themeBtn = document.getElementById("theme");
@@ -126,8 +127,18 @@ function syncTheme() {
   }
 }
 syncTheme();
-themeBtn?.addEventListener("click", () => { themeOverride = !wantNight(); syncTheme(); awake = true; });
-dark.addEventListener("change", () => { themeOverride = null; syncTheme(); awake = true; });
+function choose(night) {
+  themeOverride = night;
+  try {
+    // going back to what the system asks for anyway is no choice worth keeping: it would pin the cabin to day the next evening
+    if (night === null || night === dark.matches) localStorage.removeItem(CHOICE);
+    else localStorage.setItem(CHOICE, night ? "night" : "day");
+  } catch {}
+  syncTheme();
+  awake = true;
+}
+themeBtn?.addEventListener("click", () => choose(!wantNight()));
+dark.addEventListener("change", () => choose(null));
 
 // Returns true while it is getting dark or light
 function turn(dt, snap) {

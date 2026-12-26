@@ -16,6 +16,15 @@
 <meta name="twitter:title" content="Alexei Bendebury">
 <meta name="twitter:description" content="Alexei Bendebury's personal site: a live cel-shaded 3D cabin in an alien forest.">
 <meta name="twitter:image" content="assets/og.jpg">
+<script>
+// Day or night as the visitor last chose it (main.js keeps the choice), before anything is drawn. The system's own mode counts for
+// more: if it has changed over since, the choice is forgotten, as it is while the page is open. A ?still never remembers
+if (!new URLSearchParams(location.search).has("still")) try {
+  const kept = localStorage.getItem("cabin-theme"), night = matchMedia("(prefers-color-scheme:dark)").matches;
+  if (kept === (night ? "day" : "night")) document.documentElement.dataset.theme = kept;
+  else if (kept) localStorage.removeItem("cabin-theme");
+} catch {}
+</script>
 <link rel="stylesheet" href="cabin.css">
 <link rel="preload" href="assets/cabin.glb" as="fetch" crossorigin>
 <link rel="preload" href="vendor/addons/libs/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
@@ -48,6 +57,13 @@
       <source media="(prefers-color-scheme:dark)" srcset="assets/load-window-night.webp">
       <img src="assets/load-window.webp" alt="" width="320" height="320" fetchpriority="high" decoding="async">
     </picture>
+    <script>
+      // it shows the hour the visitor chose, too, not the system's
+      if (document.documentElement.dataset.theme) for (const s of document.querySelectorAll('#load source[media*="dark"]')) {
+        if (document.documentElement.dataset.theme === "night") s.media = s.media.replace("(prefers-color-scheme:dark)", "all");
+        else s.remove();
+      }
+    </script>
   </div>
   <p>Entering the cabin</p>
   <span class="bar" aria-hidden="true"><i></i></span>
