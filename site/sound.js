@@ -42,6 +42,7 @@ const THUD = { hz: 160, db: -5 }; // less of the very lowest, which the stove hi
 const ECHO = 0.45; // how much of the room's echo goes with it
 const HUSH = 0.65; // how much of the crickets' song stops while it is near
 const PURR_HUSH = 0.85; // how much the cats' purring drops while they wake and crane after the beast
+const GLAD = [1.4, 2.5]; // how much louder a cat purrs for a visitor who clicks on it: heard from close by, and from across the room
 
 const STORE = "cabin-sound";
 const FADE_IN = 0.9;
@@ -416,7 +417,7 @@ function buildGraph(ctx, buffers, only = null) {
   }
 
   // ---- 7. Cats on the driftwood cat tree beside the window (About)
-  let purrHush = null;
+  let purrHush = null, purrGlad = null;
   if (want("cat")) {
     const pan = makePanner(ctx, AT.cat, 0.95, 1.85);
     const foc = addFocus(AT.cat, 1.0, 0.25);
@@ -424,9 +425,10 @@ function buildGraph(ctx, buffers, only = null) {
     lp.type = "lowpass";
     lp.frequency.value = 1800;
     purrHush = ctx.createGain(); // see hush()
+    purrGlad = ctx.createGain(); // see glad()
     const g = ctx.createGain();
     g.gain.value = 0.85;
-    loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(purrHush).connect(g).connect(foc).connect(pan).connect(addBus("cat"));
+    loopNode(ctx, buffers.purr, 1, 0.3).connect(lp).connect(purrHush).connect(purrGlad).connect(g).connect(foc).connect(pan).connect(addBus("cat"));
   }
 
   // ---- 8. The beast outside (walker.js): every footfall as that foot comes down, and the breath of something large that has
@@ -517,6 +519,15 @@ function buildGraph(ctx, buffers, only = null) {
     if (purrHush) setParam(purrHush.gain, 1 - PURR_HUSH * (smoothstep(3, 7, t) - smoothstep(T3 + 5, T3 + 12, t)), when, instant);
   }
 
+  // A cat is glad of a visitor's click: its purr swells for a few seconds. eye: where the visitor is
+  function glad(eye, when) {
+    if (!purrGlad) return;
+    const g = purrGlad.gain, much = GLAD[0] + (GLAD[1] - GLAD[0]) * smoothstep(1.5, 5, eye.distanceTo(P(...AT.cat)));
+    g.cancelScheduledValues(when);
+    g.setTargetAtTime(much, when + 0.35, 0.3);
+    g.setTargetAtTime(1, when + 4.6, 1.1);
+  }
+
   // Update AudioListener orientation/position, directional gaze focus, window glass occlusion, and day/night crossfade
   function update(eye, at, night = 0, instant = false, time = performance.now() / 1000) {
     const now = ctx.currentTime;
@@ -570,7 +581,7 @@ function buildGraph(ctx, buffers, only = null) {
     hush(time, now, instant);
   }
 
-  return { master, comp, mix, update, hush, book, unbook, timers };
+  return { master, comp, mix, update, hush, glad, book, unbook, timers };
 }
 
 // A soft-mallet glass strike loop (a beating fundamental pair + two inharmonic overtones ringing down across the loop
@@ -830,18 +841,30 @@ export function makeSound(button, only = null) {
         graph.update(lastEye, lastAt, night, false);
       }
     },
+    purr() { if (graph && ctx?.state === "running") graph.glad(lastEye, ctx.currentTime); }, // only if the sound is on
   };
 }
 
+// Chrome loads its tables for HRTF panners in a thread of their own, and an offline context that begins to render before that
+// thread does now and then waits for it for ever. So the first recording makes a panner and gives them a head start. It keeps
+// that panner, or the tables would go with the last one, and the next recording would run the same risk
+let ears, begun;
+const headStart = sampleRate => (begun ??= new Promise(done => {
+  ears = new OfflineAudioContext(1, 1, sampleRate).createPanner();
+  ears.panningModel = "HRTF";
+  setTimeout(done, 250);
+}));
+
 // Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
 const offlineCache = new Map();
-export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./", from = 0) {
+export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./", from = 0, purr = []) {
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.round(sr * seconds), sr);
   const buffers = await loadBuffers(ctx, only, base, offlineCache);
   const graph = buildGraph(ctx, buffers, only);
   graph.update(P(...eye), P(...at), night, true, from);
   graph.book(from, from + seconds, -from);
+  for (const t of purr) graph.glad(P(...eye), t); // a cat is clicked on, so many seconds into it
   if (graph.mix.window || graph.mix.cat) for (let t = 0.1; t < seconds; t += 0.1) graph.hush(from + t, t);
   // Gentle 0.4 s fade-in and fade-out for clean WAV auditioning
   const m = graph.master.gain;
@@ -849,5 +872,6 @@ export async function record(eye, at, night = 0, seconds = 20, only = null, base
   m.linearRampToValueAtTime(1, Math.min(0.4, seconds * 0.1));
   m.setValueAtTime(1, Math.max(0.4, seconds - 0.4));
   m.linearRampToValueAtTime(0.0001, seconds);
+  await headStart(sr);
   return ctx.startRendering();
 }
