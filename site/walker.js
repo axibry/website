@@ -214,11 +214,13 @@ const height = (lane, s) => { const f = THREE.MathUtils.clamp(s / LENGTH, 0, 1) 
 const _hip = V(0, 0), _foot = V(0, 0), _d = V(0, 0), _f = V(0, 0), _q = new THREE.Quaternion(), DOWNWARD = V(0, -1), _lamp = V(0, 0);
 // is it going by where colophon can see it? That view stands still by day, and is drawn only for this (main.js)
 export const passing = time => { const t = (time - FIRST) % EVERY; return t > SEEN[0] && t < SEEN[1]; };
-let met = false; // the first frame, behind the loading cover, has him in it whatever the time, or the card would stall when he walks on
+// the first frame, behind the loading cover, has him in it whatever the time, or the card would stall when he walks on. The cats, the
+// terminal and the fireflies aren't told (carried.w), or on a slow line they would crane after nobody as the room appears
+let met = false;
 export function walk(time) {
-  const t = ((time - FIRST) % EVERY + EVERY) % EVERY, [s, still] = gone(t);
-  walker.visible = !met || (time >= FIRST && s < LENGTH); met = true;
-  shared.carried.value.w = walker.visible ? 1 : 0;
+  const t = ((time - FIRST) % EVERY + EVERY) % EVERY, [s, still] = gone(t), there = time >= FIRST && s < LENGTH ? 1 : 0;
+  walker.visible = !met || !!there; met = true;
+  shared.carried.value.w = there;
   if (!walker.visible) return;
   const u = Math.min(1, s / LENGTH), p = curve.getPointAt(u), d = curve.getTangentAt(u), beat = ((s - HALT) / STRIDE) * Math.PI * 2, go = 1 - still;
   root.position.copy(p).setY(0); root.rotation.y = Math.atan2(-d.z, d.x);
@@ -243,5 +245,5 @@ export function walk(time) {
     l.top.position.copy(_hip); l.top.quaternion.copy(_q.setFromUnitVectors(DOWNWARD, _f));
     l.shin.position.copy(_hip).addScaledVector(_f, a); _d.subVectors(_foot, l.shin.position).normalize(); l.shin.quaternion.copy(_q.setFromUnitVectors(DOWNWARD, _d));
   }
-  root.updateMatrixWorld(true); _lamp.setFromMatrixPosition(lamp.matrixWorld); shared.carried.value.set(_lamp.x, _lamp.y - 0.28 * SIZE, _lamp.z, 1);
+  root.updateMatrixWorld(true); _lamp.setFromMatrixPosition(lamp.matrixWorld); shared.carried.value.set(_lamp.x, _lamp.y - 0.28 * SIZE, _lamp.z, there);
 }
