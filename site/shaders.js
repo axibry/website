@@ -205,7 +205,15 @@ void main(){
   if(m>-.05){ float e=rust<1.5?ln(m,w*.8):0.; if(m>0.){ dull=1.; float dp=m+(vn(p*17.)-.5)*.1; c=rust>1.5?(vn(p*6.)+.3*vn(vec2(p.x*30.,p.y*4.))>.72?vec3(.40,.24,.36):vec3(.30,.19,.36)):dp<.05?vec3(.93,.55,.25):dp<.2?vec3(.76,.36,.17):vec3(.52,.21,.15);
     vec2 u=p*52.,uc=floor(u); ink=h2(uc+7.)>.88?step(length(u-uc-.25-.5*h22(uc)),.17)*fine(u,.35)*.7:0.; } ink=max(ink,e); } }
 #elif KIND==6
- float f=dot(N,Vd); c=f>.6?mix(c,vec3(1.,1.,.9),.6):c;
+ float f=dot(N,Vd);
+ if(night>0.&&base.r>.9&&base.g<.6&&base.b>.6&&length(vP-vec3(1.958,.412,-2.359))<.09){
+  float p=.5+.5*sin((time-3.2)*1.3194689); // 0.21 Hz charging breath, synced with sound.js
+  float th=mix(.6,mix(.74,.44,p),night);
+  c=f>th?mix(c,vec3(1.,1.,.92),.65):c;
+  c*=mix(1.,mix(.78,1.14,p),night);
+ } else {
+  c=f>.6?mix(c,vec3(1.,1.,.9),.6):c;
+ }
 #elif KIND==12
  c=terminal(vUv);
 #elif KIND==7

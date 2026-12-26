@@ -175,6 +175,7 @@ const fullscreen = material => {
 };
 
 const NIGHT_POS = NIGHT.map(l => P(...l[0]));
+const BASE_NCW = NIGHT.map(l => new THREE.Vector3(...l[1]).multiplyScalar(Math.pow(l[2] / 1.5, 2.4)));
 export const ink = {
   tC: { value: null },
   tN: { value: null },
@@ -185,7 +186,7 @@ export const ink = {
   night: shared.night,
   NL: { value: NIGHT.map(() => new THREE.Vector3()) },
   NL2: { value: new Float32Array(NIGHT.length) },
-  NCW: { value: NIGHT.map(l => new THREE.Vector3(...l[1]).multiplyScalar(Math.pow(l[2] / 1.5, 2.4))) },
+  NCW: { value: BASE_NCW.map(v => v.clone()) },
   camFwd: { value: new THREE.Vector3() },
   eye: { value: cam.position },
   unproject: { value: new THREE.Matrix4() },
@@ -619,6 +620,9 @@ export function paint() {
       nl[i].subVectors(NIGHT_POS[i], cam.position);
       nl2[i] = nl[i].lengthSq();
     }
+    // NIGHT[13] is the robot's chest/eyes halo: breathe gently at 0.21 Hz in lockstep with the pink core and sound.js
+    const breath = 1 + 0.16 * Math.sin((shared.time.value - 3.2) * 1.3194689);
+    ink.NCW.value[13].copy(BASE_NCW[13]).multiplyScalar(breath);
   }
   renderer.setRenderTarget(targets);
   prepass();

@@ -400,9 +400,13 @@ function buildGraph(ctx, buffers, only = null) {
       o.connect(g).connect(lp);
       o.start(0);
     }
-    // Slow breathing pulse as the robot dozes on charge
+    // Slow breathing pulse as the robot dozes on charge (0.21 Hz, phase-locked to the night core shader on live playback)
     const breathe = ctx.createOscillator();
     breathe.frequency.value = 0.21;
+    if (!(ctx instanceof OfflineAudioContext) && ctx.createPeriodicWave) {
+      const phi = (performance.now() / 1000 - 3.2 - ctx.currentTime) * 0.21 * TAU;
+      breathe.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, Math.sin(phi)]), new Float32Array([0, Math.cos(phi)]), { disableNormalization: true }));
+    }
     const bg = ctx.createGain();
     bg.gain.value = 0.04;
     breathe.connect(bg).connect(robotGain.gain);
