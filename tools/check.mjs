@@ -468,7 +468,7 @@ try {
       });
       check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
 
-      // Writing desk (#writing in daytime) should tick at SCREEN_MS (~8.3 fps)
+      // Writing desk (#writing in daytime) should tick at IDLE (~30 fps)
       await fp.click('#hud a[href="#writing"]');
       const fpsWriting = await fp.evaluate(passes => {
         window.__tick(80, 100);
@@ -476,7 +476,7 @@ try {
         window.__tick(60, 1000 / 60);
         return (CABIN.frames - a) / Math.max(1, passes);
       }, passes);
-      check("idle writing desk throttles to ~8 fps", fpsWriting >= 6 && fpsWriting <= 11, `fps=${fpsWriting}`);
+      check("idle writing desk throttles to ~30 fps", fpsWriting >= 25 && fpsWriting <= 35, `fps=${fpsWriting}`);
       await ctx.close();
     }
   }

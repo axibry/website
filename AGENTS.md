@@ -183,8 +183,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 Drawing is costly, so `main.js` does it only as needed:
 - At full speed while `awake` (paced to at most 2 in-flight GPU frames via `gpuBusy()`/`paintTracked()`): the camera, the pointer's lean, a highlight or day/night dusk is moving.
-- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `links` — smoke, fire, orrery, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
-- At ~8 fps (`SCREEN_MS`, 120 ms) on `writing`, where only the desk terminal's screen moves. Its pings spread by the time alone, in the shader, so they keep up with every frame that is drawn, whatever the rate.
+- At 30 fps (`IDLE`) on animated stations: `LIVE_DAY` (`home`, `about`, `projects`, `writing`, `links` — smoke, fire, orrery, terminal radar pings & beast contact, forest sway, banner billow, warm flame shimmer, the cats) and `LIVE_NIGHT` (adds `colophon`).
 - At 0 fps (stopped) once settled on daytime `colophon`, except for the 22 s in every 120 in which the beast outside goes by its corner of the window (`passing()` in `walker.js`, at 30 fps), or anywhere under `prefers-reduced-motion` (where time is frozen too).
 
 See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and frame-pacing details. **Anything new that changes the picture must set `awake = true`.**

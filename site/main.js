@@ -14,19 +14,17 @@ import { makeSound } from "./sound.js";
 import { makeCats, RIG } from "./cats.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
-const IDLE = 1000 / 30;   // ms between frames when smoke, fire, orrery or night stars move
-const SCREEN_MS = 120;    // ms between frames at the desk, where only the screen of the terminal moves
+const IDLE = 1000 / 30;   // ms between frames when smoke, fire, orrery, terminal or night stars move
 const DUSK = 2.5;         // seconds from day to night, or back
 const SLOW = 24;          // a live rAF gap longer than this many ms is slow
 const PROBE_SLOW = 18;    // a pure GPU frame over ~18 ms cannot hold 60 fps during camera transitions
-const LIVE_DAY = new Set(["home", "about", "projects", "links"]);
-const LIVE_NIGHT = new Set(["home", "about", "projects", "links", "colophon"]);
+const LIVE_DAY = new Set(["home", "about", "projects", "writing", "links"]);
+const LIVE_NIGHT = new Set(["home", "about", "projects", "writing", "links", "colophon"]);
 
 function idleMs(t) {
   const g = view.goal;
   if ((shared.night.value > 0 ? LIVE_NIGHT : LIVE_DAY).has(g)) return IDLE;
   if (g === "colophon" && passing(t)) return IDLE; // the beast outside, in the corner of the window
-  if (g === "writing") return SCREEN_MS;
   return Infinity;
 }
 
@@ -216,7 +214,7 @@ function run() {
     if (!drew) return;
     last = ms;
     const t = ms / 1000;
-    // Waking after idle skipped frames (0 fps colophon, 8 fps writing, 30 fps home): step by one rAF interval instead of
+    // Waking after idle skipped frames (0 fps colophon, 30 fps idle stations): step by one rAF interval instead of
     // lurching, but keep true elapsed dt after a GPU-paced skip during active travel so camera speed stays constant
     const wakeCap = !wasDrew && !prevAwake && awake ? (hadPrev ? Math.min(0.1, Math.max(1 / 120, gap / 1000)) : 1 / 60) : 0.1;
     draw(t, false, wakeCap, true);
