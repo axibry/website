@@ -128,7 +128,7 @@ export function makeView(ui) {
       return travelling || following || fading;
     },
 
-    // the nearest station under the pointer, leaving out the one we're at
+    // the nearest station under the pointer, leaving out the one we're at, and how far off it is: { name, away, ray }
     pick(e) {
       const r = aimRay(e);
       let best = null, least = Infinity;
@@ -138,7 +138,7 @@ export function makeView(ui) {
         const d = hit.distanceTo(cam.position);
         if (d < least) { least = d; best = name; }
       }
-      return best;
+      return { name: best, away: least, ray: r };
     },
     onGoal: e => goal !== "home" && !!aimRay(e).intersectBox(places[goal].box, hit),
   };
