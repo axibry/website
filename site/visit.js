@@ -2,10 +2,12 @@
 // walker.js draws it from this and sound.js plays its steps, so that what is seen and what is heard agree.
 // Seconds count from the start of a visit, metres from the start of its path.
 import * as THREE from "three";
-import { P } from "./common.js";
+import { P, query } from "./common.js";
 
 export const EVERY = 120;   // seconds from one visit to the next
-export const FIRST = 8;     // the first starts this long after the page opened. Stills and the loading picture (1.8 to 4.6 s) never see it
+// The first starts this long after the page opened: it is there for those who stay a while. ?creature: for those who work on it.
+// Stills and the loading picture (1.8 to 4.6 s) never see it
+export const FIRST = query.has("creature") ? 8 : 120;
 export const SPEED = 0.62;  // metres a second
 export const LOOK = 6;      // seconds it stands and looks in
 export const EASE = 1.6;    // seconds to stop, and to set off again

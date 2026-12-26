@@ -13,7 +13,7 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 | judge something that moves | `clip.mjs`. The command that turns a clip into one sheet of pictures, for a look without a player, is at the top of the file, and so is how to add the sound |
 | know whether a sound can be heard | `listen.mjs --heard`. For levels and distances `--matrix … --geom` (see [Listening](#listening)) |
 | know whether cloth, pipes or props cut through each other | `check_geo.py --cuts` with their materials: a pair that should only touch shouldn't be in the list |
-| know whether a firefly goes through the beast outside | `flies.mjs`, after a change to its shape or path, or to where they live. All should be none |
+| know whether a firefly goes through the beast outside | `flies.mjs`, after a change to its shape, its path or its times, or to where they live. Where each one is depends on the second, so look at several visits. All should be none |
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | change the words round the window | `script.mjs`, to see them written out first ([SCRIPT.md](SCRIPT.md)) |
 | bring the committed pictures up to date | `art.mjs`, once a new look is settled |
@@ -38,9 +38,9 @@ node tools/compress.mjs                                  # Draco-compress cabin.
 node tools/shot.mjs /tmp/previews home 1600 900 2        # a picture of a view
 node tools/shot.mjs /tmp/previews home,foot@2.2_-2.6_1.6@3.5_-1.4_2.2 1600 900 1.25 --fast  # drafts of two, on a quicker renderer
 node tools/compare.mjs /tmp/idea home,night-home master=Today look/idea=Idea --fast  # how far versions differ, and a page to compare them on
-node tools/clip.mjs /tmp/visit.mp4 about 14 34 --fps 15 --fast  # film a moment, here the beast's visit: ~half a second a picture
+node tools/clip.mjs /tmp/visit.mp4 'about&creature' 14 34 --fps 15 --fast  # film a moment, here the beast's visit: ~half a second a picture
 node tools/panel.mjs /tmp/panel about,night-about        # the HUD and panel alone, without the room: a second a picture (--browser firefox or webkit)
-node tools/flies.mjs --fast                              # do the fireflies keep clear of the beast? ~25 s (--visits 1: ~17 s)
+node tools/flies.mjs --fast --visits 8                   # do the fireflies keep clear of the beast? ~50 s (--visits 2: ~20 s)
 
 # drawings that are committed
 node tools/art.mjs                                       # og.jpg, load-window*.webp & basic.html art, ~7 min
@@ -75,7 +75,7 @@ A **view** is where to look from:
 | `lit-projects` | The home view with that station highlighted |
 | `night-home`, `night-links`, … | Any of these in dark mode, when it is night |
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |
-| `about@25` `foot@…@…@25` | Any of these at another second than the usual 3.2, saved as `about-25.png` (`shot.mjs` and `compare.mjs`). The beast outside stands at the window from 22.4 to 28.4 s |
+| `about@25` `foot@…@…@25` | Any of these at another second than the usual 3.2, saved as `about-25.png` (`shot.mjs` and `compare.mjs`). With `&creature` the beast outside stands at the window from 22.4 to 28.4 s, without it 112 s later |
 | `…&catpose=60_-10` | Any of these with [URL parameters](#url-parameters-and-the-console), `_` for commas |
 
 ## Taking pictures
@@ -88,7 +88,7 @@ A **view** is where to look from:
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
 - For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
 - Put scratch renders outside the repo (e.g. `/tmp/previews`).
-- **Pictures repeat, byte for byte**, on SwiftShader and with `--fast`. After a refactor, compare renders from before and after with `cmp`, or with `compare.mjs`. One patch of `home` doesn't always repeat on SwiftShader: the rug by the stove, at the bottom right (170×30 px of 1200×674, by at most 12/255, by day or night). If only that differs, compare `master` with itself before you blame the change. `art.mjs` very nearly repeats: of its 26 `basic.html` pictures made twice in a row, two differed in one spot about 15 px across, by at most 6/255. Don't commit a picture that changed when the room didn't (`git checkout` it), as `trim-*.webp` did at the December 2026 remake: a few levels all over, from unchanged patterns.
+- **Pictures repeat, byte for byte**, on SwiftShader and with `--fast`. After a refactor, compare renders from before and after with `cmp`, or with `compare.mjs`. Two patches of `home` don't always repeat: on SwiftShader the rug by the stove, at the bottom right (170×30 px of 1200×674, by at most 12/255, by day or night), and once with `--fast` the cushion beside the table. If only those differ, compare `master` with itself before you blame the change. `art.mjs` very nearly repeats: of its 26 `basic.html` pictures made twice in a row, two differed in one spot about 15 px across, by at most 6/255. Don't commit a picture that changed when the room didn't (`git checkout` it), as `trim-*.webp` did at the December 2026 remake: a few levels all over, from unchanged patterns.
 
 ## Renderers
 
@@ -112,7 +112,7 @@ Everything that draws takes these switches (set up in `tools/browser.mjs`):
 - **Levels at every view:** `node tools/listen.mjs --matrix all 10 --geom` prints each source's RMS and peak in dBFS, how far each camera stands from it and how squarely it faces it. `*` marks peaks over the master compressor's threshold.
 - **Whether something can be heard:** `node tools/listen.mjs --heard steps,breath all 24 --from 12` works out how loud a sound seems to someone who hears everything else too, on a laptop's speakers and on headphones (`tools/ear.mjs`). RMS and LUFS measure a sound by itself. When the beast was put behind glass its LUFS were kept the same, but what was left of it lay in the lows, under the stove's hum and below what a laptop plays, and the owner could no longer make it out: from `home` at night its steps were 6% as loud as the rest and its breath 1%. They are 41% and 21% now. For comparison, there the stove is 51%, the cats 36% and the orrery 30%.
 - **Recordings:** `node tools/listen.mjs /tmp/audio all 15` writes WAVs, day and night. Add `--only stove,cat` to isolate sources.
-- **The beast's visit:** `listen.mjs` starts 18 s into the page's clock, as the beast walks up. `node tools/listen.mjs /tmp/audio about 36 --from 8` records a whole visit, and `?solo=steps,breath` plays it by itself in the browser.
+- **The beast's visit:** `listen.mjs` opens the page with `?creature` and starts 18 s into its clock, as the beast walks up. `node tools/listen.mjs /tmp/audio about 36 --from 8` records a whole visit, and `?creature&solo=steps,breath` plays it by itself in the browser.
 - **One file:** `ffmpeg -i <file> -af "highpass=…,volumedetect" -f null -` for its frequency bands, `ffmpeg -i <wav> -af ebur128 -f null -` for its loudness in LUFS.
 - **Live in the browser:** open the cabin with `?solo=stove,cat` to load only those sources, or turn sound on and use `CABIN.audio` in DevTools (`CABIN.audio.solo("stove")`, `CABIN.audio.mute("orrery")`, `CABIN.audio.unmute()`, `CABIN.audio.mix.stove.gain.value = 0.5`, `CABIN.audio.levels()`, `CABIN.audio.reduction`).
 
@@ -125,6 +125,7 @@ Everything that draws takes these switches (set up in `tools/browser.mjs`):
 | `?fps` | Shows the live FPS/frame-gap HUD |
 | `?lit=` | Highlights a station |
 | `?eye=&at=` | Move the home camera (comma separated, Blender coordinates) |
+| `?creature` | The beast outside sets out 8 seconds after the page opened, not two minutes |
 | `?lamps` | Works out the night lamps live instead of using the baked light |
 | `?solo=stove,cat` | Loads only those sound sources when audio is turned on |
 | `?cats=breath,blink,ears,look,tail` | Chooses what the cats do (`none`: nothing) |

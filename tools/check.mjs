@@ -331,8 +331,11 @@ try {
       // The beast outside is heard as its feet land (visit.js), and not while it is away: recorded offline, as listen.mjs does
       const tread = await p.evaluate(async () => {
         const { record } = await import("./sound.js"), { footfalls, FIRST } = await import("./visit.js");
-        const from = 15, about = [[0.2, -0.6, 1.85], [0.35, 4, 1.95]];
-        const [there, away] = [await record(...about, 0, 3, ["steps"], "./", from), await record(...about, 0, 1, ["steps"], "./", 60)];
+        const from = FIRST + 7, about = [[0.2, -0.6, 1.85], [0.35, 4, 1.95]];
+        const there = await record(...about, 0, 3, ["steps"], "./", from);
+        // it keeps away for the first two minutes, and between two visits
+        const noise = async from => Math.max(...(await record(...about, 0, 1, ["steps"], "./", from)).getChannelData(0).map(Math.abs));
+        const whileAway = Math.max(await noise(15), await noise(FIRST + 52));
         const level = (a, b) => {
           const x = there.getChannelData(0).subarray((a - from) * there.sampleRate, (b - from) * there.sampleRate);
           return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
@@ -343,8 +346,8 @@ try {
           const x = (await record(...about, 1, 1, ["window"], "./", from)).getChannelData(0);
           return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
         };
-        const hush = (await crickets(25)) / (await crickets(65));
-        return { due: due.length, heard: heard.length, whileAway: Math.max(...away.getChannelData(0).map(Math.abs)), hush };
+        const hush = (await crickets(FIRST + 17)) / (await crickets(FIRST + 57));
+        return { due: due.length, heard: heard.length, whileAway, hush };
       });
       check(
         "the beast's steps are heard as its feet land",
@@ -362,7 +365,7 @@ try {
       await ctx.addInitScript(handClock);
       const rp = await ctx.newPage();
       watch(rp, "calm");
-      await rp.goto(U + "?ss=.25");
+      await rp.goto(U + "?ss=.25&creature");
       await rp.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
       await rp.evaluate(() => window.__park());
       // frames drawn in two seconds at 60 Hz, after three to settle
@@ -375,6 +378,8 @@ try {
         });
       const still = await drawn();
       check("reduced motion holds still", still === 0, `frames/2s=${still}`);
+      const soon = await rp.evaluate(async () => (await import("./visit.js")).FIRST);
+      check("?creature brings the beast within seconds", soon < 10, `after ${soon} s`);
       await rp.click('#hud a[href="#links"]');
       await expect("reduced motion nav", "links", "#links", rp);
       await rp.emulateMedia({ colorScheme: "dark" });

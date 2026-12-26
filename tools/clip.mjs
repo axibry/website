@@ -3,7 +3,7 @@
 // clock worked by hand, so nothing stutters however long a picture takes to draw (with --fast about half a second), and the
 // same film comes out every time. Views are named as for shot.mjs. Only the room is filmed, without panel or HUD, so a station
 // fills the picture; --fly sets off for a station after the first second, and frames it as the site does, beside its panel.
-//   node tools/clip.mjs /tmp/visit.mp4 about 14 34 --fps 15 --fast          the beast outside comes, looks in and goes
+//   node tools/clip.mjs /tmp/visit.mp4 'about&creature' 14 34 --fps 15 --fast     the beast outside comes, looks in and goes
 //   node tools/clip.mjs /tmp/flight.mp4 home 5 9 --fly writing --fast
 // To look at a clip as one picture, a frame a second:   ffmpeg -i visit.mp4 -vf fps=1,scale=480:-1,tile=4x5 -frames:v 1 visit.png
 // To give it the sound of the same moments:   node tools/listen.mjs /tmp/audio about 20 --from 14

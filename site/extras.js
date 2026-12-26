@@ -161,9 +161,10 @@ const flies = (() => {
   inkPass.add(mesh);
   return mesh;
 })();
-// where the beast is, and which way it heads, for them to make way: from 12 s before it sets out, so that the first ones have the time
+// where the beast is, and which way it heads, for them to make way: from 12 s before it sets out, so that the first ones have the time.
+// Before its first visit it is as far off as it has yet to walk
 function warn(time) {
-  const { clamp, euclideanModulo } = THREE.MathUtils, [s] = gone(euclideanModulo(time - FIRST + 12, EVERY) - 12), at = along(s), way = curve.getTangentAt(clamp(s / LENGTH, 0, 1));
+  const t = time - FIRST, [s] = gone(t < 0 ? t : ((t + 12) % EVERY) - 12), at = along(s), way = curve.getTangentAt(THREE.MathUtils.clamp(s / LENGTH, 0, 1));
   flies.material.uniforms.beast.value.set(at.x, at.z, way.x, way.z);
 }
 let met = false; // drawn once behind the loading cover, by day too, so that nothing is left to set up when night falls

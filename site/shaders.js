@@ -364,9 +364,10 @@ vec3 where(float t){ float r=fly.y*40.,f=fract(t/fly.x+fly.y); vec3 p=position+.
  vec2 q=p.xz-beast.xy,n=side*vec2(-beast.w,beast.z); float a=dot(q,beast.zw),c=.75-dot(q,n);
  p.xz+=n*.5*(c+sqrt(c*c+.25))*smoothstep(-5.5,-1.8,a)*(1.-smoothstep(2.9,6.5,a)); return p; }
 // While the beast's body is behind it, seen from the eye, it keeps dark (1): so small a light doesn't show how much nearer it is, and looked as if it sank
-// into the coat. Those at its feet shine on. b, e: how far this side of the beast the fly and the eye are
+// into the coat. Those at its feet shine on, and those above it: it reaches from 2.1 m behind its middle to 3.2 before it, up to 4.1 m on
+// its back (toadstools) and 5.05 over its head (horns). b, e: how far this side of the beast the fly and the eye are
 float hush(vec3 p){ vec2 n=vec2(-beast.w,beast.z); float b=dot(p.xz-beast.xy,n),e=dot(eye.xz-beast.xy,n); if(b<0.||e<=b) return 0.;
- p=eye+(p-eye)*e/(e-b); float a=dot(p.xz-beast.xy,beast.zw); return smoothstep(-2.6,-1.8,a)*(1.-smoothstep(2.8,3.6,a))*smoothstep(.9,1.3,p.y)*(1.-smoothstep(3.3,3.8,p.y-.9*smoothstep(0.,1.,a))); }
+ p=eye+(p-eye)*e/(e-b); float a=dot(p.xz-beast.xy,beast.zw); return smoothstep(-2.9,-2.1,a)*(1.-smoothstep(3.2,4.,a))*smoothstep(.9,1.3,p.y)*(1.-smoothstep(4.1,4.5,p.y-.95*smoothstep(-.5,.4,a))); }
 void main(){ float r=fly.y*40.,f=fract(time/fly.x+fly.y),late=fract(r*3.7)*.6,on=smoothstep(0.,.07,f)*(1.-smoothstep(.26,.6,f))*smoothstep(late,late+.4,night); // at dusk they start one by one
  vec3 p=where(time); on*=1.-hush(p); vec4 v=view*vec4(p,1.); vF=vec4(v.xyz,on);
  float size=fly.z*(.0095-.0017*v.z),reach=on>.01?mix(size*7.2,.6,fly.w):0.; // the far ones are drawn larger than they should be, or they would be lost

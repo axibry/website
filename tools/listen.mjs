@@ -7,7 +7,8 @@
 // and prints RMS and peak dBFS levels. Views are home, a station name, optional night- prefix, or "all".
 // --only isolates specific sources (room, window, stove, orrery, terminal, robot, cat, steps, breath).
 // --from is when on the page's clock to start: 18 unless told otherwise, as the beast outside (steps, breath) walks up to the
-// window. It is heard from about 8 s to 42 s, and stands at the window from 22.4 to 28.4 s (site/visit.js).
+// window. It is heard from about 8 s to 42 s, and stands at the window from 22.4 to 28.4 s: the page is opened with ?creature, or
+// it wouldn't come for two minutes (site/visit.js).
 // --matrix prints a view × source RMS & peak dBFS table across views without writing WAVs.
 // --heard prints how loud each of those sources seems while everything else plays (ear.mjs), on a laptop's speakers and on
 // headphones: in sones, and as a share of all the rest at that moment. Use it whenever one sound has to be made out among the others.
@@ -120,7 +121,7 @@ async function eachView(views, fn, ...rest) {
     const b = await chromium.launch(), p = await b.newPage();
     p.on("pageerror", e => console.log("PAGEERROR", e.message));
     p.on("console", m => { if (m.type() === "error") console.log("CONSOLE", m.text()); });
-    await p.goto(`${srv.url}_listen.html`);
+    await p.goto(`${srv.url}_listen.html?creature`);
     return [b, p];
   };
   await Promise.all(Array.from({ length: Math.min(3, views.length) }, async () => {

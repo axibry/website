@@ -1,8 +1,8 @@
 // node tools/flies.mjs [--root version] [--visits 2] [--fast|--gpu] : do the fireflies keep clear of the beast outside? Goes through
 // its first visits (site/visit.js), four moments a second. Where every firefly is, and how bright, comes out of the shader that draws
 // them (flyVert, by transform feedback), and is held against the beast's own mesh as seen from home, about and colophon. For after a
-// change to the beast's shape or path, or to where the fireflies live and how they make way. All should be none, and the nearest no
-// nearer than about 20 cm, or its coat cuts into their glow
+// change to the beast's shape, path or times, or to where the fireflies live and how they make way. Where each one is depends on the
+// second, so go through several visits. All should be none, and the nearest no nearer than about 20 cm, or its coat cuts into their glow
 import { launch, option } from "./browser.mjs";
 import { serve } from "./site.mjs";
 
@@ -102,10 +102,10 @@ async function follow(visits) {
           else { farther++; body ||= eye.y + v * hit > BODY; }
         }
         const list = nearer && farther ? inside : farther && body ? before : null;
-        if (list) ((list[view] ??= {})[i] ??= 0), (list[view][i] += STEP);
+        if (list) ((list[view] ??= {})[i] ??= { lasts: 0, from: `${t} s into visit ${visit + 1}` }).lasts += STEP;
       });
     }
   }
-  const tell = list => (list ? `${Object.keys(list).length} (${Object.entries(list).map(([i, s]) => `#${i} ${s} s`).join(", ")})` : "none");
+  const tell = list => (list ? `${Object.keys(list).length} (${Object.entries(list).map(([i, { lasts, from }]) => `#${i} for ${lasts} s, from ${from}`).join("; ")})` : "none");
   return [...Object.keys(EYES).map(view => `${view.padEnd(9)} shining inside the beast: ${tell(inside[view])}; in front of its body: ${tell(before[view])}`), `the nearest came to ${(least * 100).toFixed(0)} cm of its coat, in ${visits} visit${visits > 1 ? "s" : ""}`];
 }
