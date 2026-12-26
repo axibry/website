@@ -163,7 +163,7 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 
 - **HUD & deep links:** `index.html` starts with `class="loading"` on `<html>`, hiding `#hud nav`, `#theme` and `#sound` until reveal. `ui.js` holds off acting on the address hash until `ui.start()` runs at reveal (or immediately in `?still`), so deep links open and fly in from home rather than over the loading screen.
 - **Warmup & reveal:** `stage.js` (`warmup()`, `bakeCracks()`, `measureFrame()`), `main.js`, and `ui.js` (`ui.warm()`) precompile shaders, bake cracks + plaster `fbm`, upload textures in small slices, prime VAOs, warm `#panel` fonts/trims/layout, and probe 2 hot frames behind `#load` before reveal. `CABIN.frames` excludes startup bake passes so `check.mjs` waits for real frames. See [PERFORMANCE.md](PERFORMANCE.md) for details.
-- **Regenerating the medallion:** run `node tools/art.mjs load` (supports `--gpu`; requires `ffmpeg` with `libwebp_anim`). The 8 frames swing there and back, which suits the trees but not what only runs forwards, so by night `art.mjs` keeps each firefly in its place and has it blink once in the loop.
+- **Regenerating the medallion:** run `node tools/art.mjs load` (supports `--gpu`; requires `ffmpeg` with `libwebp_anim`). The 8 frames swing there and back with the trees. Three frames a second hide a stall only as long as each looks like a pose: a thing may hardly move, or change at once and then rest, but a slow drift or fade looks like a film with frames missing. So by night the loop has fireflies of its own, in `LOAD` in `art.mjs`: a row for each, with a digit for what it does in each frame.
 
 ## Sound
 
