@@ -1,5 +1,5 @@
 // The two cats on the cat tree breathe, blink, flick their ears, look about and swish the ends of their tails, and crane their
-// necks after the beast that goes by outside (walker.js).
+// necks after the beast that goes by outside (walker.js). A click on one gets an answer: a look, an ear, a slow blink.
 // scene/build.py marks which part of which cat every vertex is (_RIG) and where each part turns, in that cat's own frame (the
 // glb's scene extras, `rig`). Here each part's pose is worked out, frame by frame; pose() in shaders.js moves the vertices.
 // In ?still pictures, and for visitors who asked for less motion, the cats keep the pose they were modelled in.
@@ -35,7 +35,8 @@ const HOLD = query.get("catpose")?.split(",").map(Number);
 // How each of them carries on. Times in seconds, angles in degrees. `beast` is for when it goes by outside. By how far across its
 // lantern has got (x, in metres): when they hear it, look, and give it up. How they turn: how much of the way round, between
 // which angles (their sign says by which side) and how fast. How they crane: how far the neck stretches (metres, in the cat's
-// own frame) and the shoulders turn, and how fast
+// own frame) and the shoulders turn, and how fast. `call` is for a visitor who clicks on them: where they are to be clicked on (a
+// box round them, in their own frame), how long they look, how far they turn and tilt their heads for it, and how they stretch
 const MOODS = {
   // awake, sitting up: glances at whatever moves or makes a sound, ears busy, blinks (slowly, at visitors), swishes its tail's end
   tabby: {
@@ -43,6 +44,7 @@ const MOODS = {
     seen: { orrery: 3, stove: 2, robot: 1, window: 2, terminal: 1, calico: 1.5, visitor: 3, about: 2.5 },
     ears: { flick: [5, 16], swivel: [2, 7] }, blink: [2.5, 8], slow: 0.2,
     beast: { hears: -4.4, looks: -2.3, gone: 6.4, share: 0.83, yaw: [70, 124], quick: 5.5, reach: [0.028, 0, 0.034], shoulders: 40, slow: 3 },
+    call: { box: [[-0.12, -0.1, 0], [0.12, 0.13, 0.4]], looks: 4.4, yaw: [-55, 65], tilt: 14, quick: 10, reach: [0.004, -0.016, 0.022], slow: 7 },
     tail: { swish: [5, 14], keen: [2, 4], swing: 15, curl: [4, 11], tip: 32, rest: 6 },
   },
   // dozing in a loaf: slow breaths, eyes drifting shut and half open again, an ear or the tip of its tail twitching now and then
@@ -51,6 +53,7 @@ const MOODS = {
     seen: { visitor: 1, window: 1, about: 2 },
     ears: { flick: [4, 13], swivel: null }, doze: true,
     beast: { hears: -2.2, looks: -0.3, gone: 5.2, share: 0.96, yaw: [-212, -150], quick: 2.6, reach: [-0.026, 0.012, 0.06], shoulders: 0, slow: 2.2 },
+    call: { box: [[-0.17, -0.1, 0], [0.18, 0.11, 0.2]], looks: 4.8, yaw: [-45, 45], tilt: 8, quick: 5, reach: [-0.012, -0.004, 0.046], slow: 3.6 },
     tail: { swish: [12, 28], keen: [4, 7], swing: 9, curl: [6, 15], tip: 26, rest: 0 },
   },
 };
@@ -91,7 +94,8 @@ const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _p = v3(), _j = 
 const toThree = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1); // Blender's axes -> three.js's
 const put = (u, q) => u.set(q.x, q.y, q.z, q.w);
 
-export function makeCats(room) {
+// purr(): a cat is glad of the visitor
+export function makeCats(room, purr) {
   const data = room.userData.rig && JSON.parse(room.userData.rig);
   if (!data) return null;
   const V = a => new THREE.Vector3(...a);
@@ -107,7 +111,8 @@ export function makeCats(room) {
     RIG.tailS.value[c].set(...d.tail.s);
     return {
       name, c, mood, rand, near: false, sees: false, calm: 0, k: d.breath.k, fwd: V(d.head.fwd), side: V(d.head.side),
-      head: { yaw: dof(), pitch: dof(), roll: dof(), crane: dof(), target: null, next: 0, offset: [0, 0], drift: rand() * 99 },
+      box: new THREE.Box3(...mood.call.box.map(V)), called: -99, calls: 0, until: 0, heard: -99, plan: [],
+      head: { yaw: dof(), pitch: dof(), roll: dof(), crane: dof(), rise: dof(), target: null, next: 0, offset: [0, 0], drift: rand() * 99 },
       ears: d.head.ears.map(e => ({ axes: e.axes.map(V), swivel: dof(), flick: dof(), next: 0, flickAt: 0 })),
       eyes: { shut: 0, from: 0, to: 0, start: 0, length: 1, hold: 0, back: 1, quick: false, next: 0 },
       breath: { phase: rand(), period: mood.breath[0], depth: mood.breath[1], full: 0 },
@@ -130,6 +135,7 @@ export function makeCats(room) {
     const h = cat.head, m = cat.mood, y = cat.eyes, x = b.w && DOES.has("look") ? b.x : -Infinity;
     const near = x > m.beast.hears && x < m.beast.gone, sees = near && x > m.beast.looks;
     if (sees && !cat.sees) cat.tail.next = Math.min(cat.tail.next, t + 1);
+    if (near && !cat.near) { cat.plan = []; cat.until = h.rise.g = 0; } // whoever called it is forgotten
     if (near) { // awake, and no other glances until it has gone
       if (sees) h.target = "beast";
       h.next = Math.max(h.next, t + 1);
@@ -153,8 +159,9 @@ export function makeCats(room) {
       h.roll.g = (cat.rand() - 0.5) * (h.target === "visitor" ? 16 : 8) * D; // a tilt of the head, now and then
       h.offset = [(cat.rand() - 0.5) * m.idle[0] * D, (cat.rand() - 0.4) * m.idle[1] * D]; // for "about": nothing in particular
     }
-    const beast = h.target === "beast", range = beast ? m.beast.yaw : m.yaw, quick = beast || t < cat.calm ? m.beast.quick : m.quick;
-    let [yaw, pitch] = !h.target ? [0, 0] : h.target === "about" ? h.offset : aim(cat, beast ? b : h.target === "visitor" ? eye : things[h.target]);
+    const beast = h.target === "beast", asked = t < cat.until, range = beast ? m.beast.yaw : asked ? m.call.yaw : m.yaw;
+    const quick = beast || t < cat.calm ? m.beast.quick : asked ? m.call.quick : m.quick;
+    let [yaw, pitch] = !h.target ? [0, 0] : h.target === "about" || h.target === "away" ? h.offset : aim(cat, beast ? b : h.target === "visitor" ? eye : things[h.target]);
     // round by the side its body leaves free, and not quite all the way: a cat that shows us its face in profile seems to watch
     // what we see in the window, one with its back to us could be looking at anything
     if (beast) yaw = (yaw * range[0] < 0 ? yaw + Math.sign(range[0]) * 2 * Math.PI : yaw) * m.beast.share;
@@ -165,6 +172,7 @@ export function makeCats(room) {
     chase(h.pitch, pitch + 0.6 * Math.sin(s * 0.47 + 1.3) * D, quick * 0.85, dt);
     chase(h.roll, h.roll.g, quick * 0.5, dt);
     chase(h.crane, h.crane.g, m.beast.slow, dt);
+    chase(h.rise, h.rise.g, m.call.slow, dt);
   }
 
   function ears(cat, t, dt) {
@@ -244,8 +252,8 @@ export function makeCats(room) {
   // ---- the uniforms, from where every part has got to
   function pose(cat) {
     const { c, head: h, tail: T } = cat;
-    const { reach: [x, y, z], shoulders } = cat.mood.beast, k = h.crane.x, turned = shoulders * D * k, yaw = h.yaw.x - turned;
-    RIG.crane.value[c].set(x * k, y * k, z * k, turned);
+    const { beast: { reach, shoulders }, call } = cat.mood, turned = shoulders * D * h.crane.x, yaw = h.yaw.x - turned;
+    RIG.crane.value[c].set(...reach.map((r, i) => r * h.crane.x + call.reach[i] * h.rise.x), turned);
     // the head turns about the neck (up), nods about its own side and tilts about where it faces
     const turn = (q, a) => put(q, _q.setFromAxisAngle(UP, a).multiply(_r.setFromAxisAngle(cat.side, -h.pitch.x)).multiply(_r.setFromAxisAngle(cat.fwd, h.roll.x)));
     turn(RIG.headQ.value[c], yaw);
@@ -270,7 +278,7 @@ export function makeCats(room) {
   function hold([yaw = 0, pitch = 0, roll = 0, ear = 0, flick = 0, shut = 0, full = 0, sway = 0, curl = 0, crane = 0]) {
     RIG.rig.value = 1;
     for (const cat of cats) {
-      Object.assign(cat.head, { yaw: { x: yaw * D }, pitch: { x: pitch * D }, roll: { x: roll * D }, crane: { x: crane } });
+      Object.assign(cat.head, { yaw: { x: yaw * D }, pitch: { x: pitch * D }, roll: { x: roll * D }, crane: { x: crane }, rise: { x: 0 } });
       for (const e of cat.ears) Object.assign(e, { swivel: { x: ear * D }, flick: { x: flick * D } });
       cat.eyes.shut = shut;
       cat.breath.full = full * cat.mood.breath[1];
@@ -288,7 +296,53 @@ export function makeCats(room) {
     RIG.blink.value.set(0, 0, 0, 0);
   }
 
-  let moving = false, begun = false;
+  // ---- a click on one of them: returns whether it is glad of it. What it does then is a plan: [when, what], in order
+  const flick = (ear, much) => { ear.flick.v += much; };
+  const slowBlink = (cat, t, hold) => {
+    Object.assign(cat.eyes, { from: 0, to: 0.95, start: t, length: 0.35, hold, back: 0.6, quick: true });
+    cat.eyes.next = t + 3 + 2 * cat.rand();
+  };
+  function answer(cat, t) {
+    const { head: h, mood: { doze, call: m }, eyes: y, ears: [left, right], tail: T, rand } = cat, side = rand() < 0.5 ? -1 : 1;
+    const then = (after, f) => cat.plan.push([t + after, f]);
+    cat.heard = t;
+    flick(side < 0 ? left : right, 26 * side); // at once, whatever else: it has heard
+    if (cat.near) return false; // the beast is far more interesting
+    cat.calls = t - cat.called < 7 ? cat.calls + 1 : 1; // clicks in a row
+    cat.called = t;
+    if (cat.calls > 2) { // that will do: it looks away, ears back, and the end of its tail thumps
+      T.plan = [16, -14, 13, -10, 0].map((g, i) => [t + 0.15 + i * 0.42, g * D]);
+      if (cat.calls > 3) return false; // and stays so until it has been left alone
+      cat.plan = [];
+      cat.until = T.next = t + 6;
+      Object.assign(h, { target: "away", next: t + 6, offset: [side * m.yaw[1] * 0.8 * D, (doze ? -4 : 9) * D] });
+      h.rise.g = h.roll.g = 0;
+      for (const ear of [left, right]) { ear.swivel.g = 40 * D; ear.next = t + 6; }
+      if (doze) { Object.assign(y, { from: y.shut, to: 0.95, start: t, length: 0.4, quick: false }); y.next = t + 7; }
+      return false;
+    }
+    cat.plan = [];
+    cat.until = t + m.looks;
+    Object.assign(h, { target: "visitor", next: cat.until });
+    h.rise.g = 1;
+    h.roll.g = -side * m.tilt * 0.35 * D;
+    for (const ear of [left, right]) { ear.swivel.g = 0; ear.next = cat.until; }
+    if (doze) { Object.assign(y, { from: y.shut, to: 0, start: t, length: 0.45, quick: false }); y.next = cat.until; }
+    else y.next = t + 4; // no other blink before the slow one
+    then(0.7, () => { h.roll.g = side * m.tilt * D; }); // what is it?
+    then(1.1, () => { T.plan = [15, -9, 0].map((g, i) => [t + 1.1 + i * 0.8, side * g * D]); T.curl.v += 40 * D * 9; });
+    then(1.9, () => slowBlink(cat, t + 1.9, 0.6)); // a cat's smile
+    then(m.looks - 0.9, () => { h.rise.g = 0; h.roll.g *= 0.3; });
+    if (doze) then(m.looks, () => { // and back to sleep
+      Object.assign(y, { from: y.shut, to: 0.9, start: t + m.looks, length: 1.5, quick: false });
+      y.next = t + m.looks + 6 + 6 * rand();
+      h.target = null;
+      h.next = t + m.looks + 9;
+    });
+    return true;
+  }
+
+  let moving = false, begun = false, clock = 0;
   function begin(t) { // they sit as modelled at first: the first glance, swish and blink come a little after the room appears
     for (const cat of cats) {
       cat.head.next = t + between(cat.rand, [1.5, 5]);
@@ -298,9 +352,32 @@ export function makeCats(room) {
     }
     begun = true;
   }
+  const _ray = new THREE.Ray(), _box = new THREE.Box3(), _hit = v3();
   return {
+    // whom of them a ray meets first, and how far off. From far away they are easier to hit than they are large
+    at(ray) {
+      let found = null;
+      if (moving) for (const cat of cats) {
+        const far = ray.origin.distanceTo(_p.setFromMatrixPosition(RIG.catW.value[cat.c]));
+        _ray.copy(ray).applyMatrix4(RIG.catL.value[cat.c]); // the direction comes out as long as the frame is large, which intersectBox doesn't mind
+        if (!_ray.intersectBox(_box.copy(cat.box).expandByScalar(0.01 * far), _hit)) continue;
+        const away = _hit.applyMatrix4(RIG.catW.value[cat.c]).distanceTo(ray.origin);
+        if (!found || away < found.away) found = { who: cat.name, away };
+      }
+      return found;
+    },
+    // the pointer came to rest on one of them: an ear hears it
+    hover(who) {
+      const cat = cats.find(cat => cat.name === who);
+      if (clock - cat.heard < 2.5) return;
+      cat.heard = clock;
+      flick(cat.ears[Math.floor(cat.rand() * 2)], 20);
+    },
+    // a click on one of them
+    call(who) { if (answer(cats.find(cat => cat.name === who), clock)) purr(); },
     // t, dt in seconds; eye: where the camera is; still: keep them as modelled; beast: see notice()
     step(t, dt, eye, still, beast) {
+      clock = t;
       if (HOLD) return hold(HOLD);
       if (still || DOES.has("none")) {
         if (moving) rest();
@@ -312,6 +389,7 @@ export function makeCats(room) {
       if (!begun) begin(t);
       for (const cat of cats) {
         notice(cat, t, beast);
+        while (cat.plan.length && t >= cat.plan[0][0]) cat.plan.shift()[1]();
         look(cat, t, dt, eye, beast);
         ears(cat, t, dt);
         blink(cat, t);

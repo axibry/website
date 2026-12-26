@@ -1,6 +1,6 @@
 // node tools/listen.mjs out-dir [view,view,…] [seconds] [--only source,source] [--from seconds]
 // node tools/listen.mjs --matrix [views] [seconds] [--geom] [--from seconds]
-// node tools/listen.mjs --heard source,source [views] [seconds] [--from seconds]
+// node tools/listen.mjs --heard source,source [views] [seconds] [--from seconds] [--purr seconds[,seconds]]
 // node tools/listen.mjs --geom [views]
 //
 // Renders the cabin's ambient sound (site/sound.js) offline from each view to 16-bit stereo WAVs
@@ -12,6 +12,7 @@
 // --matrix prints a view × source RMS & peak dBFS table across views without writing WAVs.
 // --heard prints how loud each of those sources seems while everything else plays (ear.mjs), on a laptop's speakers and on
 // headphones: in sones, and as a share of all the rest at that moment. Use it whenever one sound has to be made out among the others.
+// --purr has a visitor click on one of the cats, so many seconds into the recording: its purr swells for about five. 1,4 for two clicks.
 // --geom prints distance (m) and gaze dot(fwd, toSrc) from each view to each spatial source in AT.
 // --root listens to another version: a branch, tag, commit or folder (site.mjs).
 import { chromium } from "playwright-core";
@@ -39,7 +40,7 @@ const matrix = takeFlag("--matrix");
 const heard = takeOpt("--heard")?.split(",");
 const geom = takeFlag("--geom");
 const onlyArg = takeOpt("--only");
-const from = +(takeOpt("--from") ?? 18);
+const from = +(takeOpt("--from") ?? 18), purr = takeOpt("--purr")?.split(",").map(Number) ?? [];
 const only = onlyArg ? onlyArg.split(",").map(s => s.trim()).filter(Boolean) : null;
 
 const HOME = { eye: [-0.1, -5.0, 1.75], at: [0.12, 0, 1.62] };
@@ -153,9 +154,9 @@ if (heard) {
   if (unknown.length) throw new Error(`no such source: ${unknown}. Choose from ${readSoundConstants().sources}`);
   const [viewSpec = "all", seconds = 20] = args;
   const views = known(expandViews(viewSpec, "all")), t0 = Date.now();
-  const tables = await eachView(views, async ([eye, at, night, seconds, from, names]) => {
+  const tables = await eachView(views, async ([eye, at, night, seconds, from, names, purr]) => {
     const { record, SOURCES } = await import("./sound.js"), { hear, loudness, speakers } = await import("./_ear.mjs");
-    const take = async only => { const b = await record(eye, at, night, seconds, only, "./", from); return hear([b.getChannelData(0), b.getChannelData(1)]); };
+    const take = async only => { const b = await record(eye, at, night, seconds, only, "./", from, purr); return hear([b.getChannelData(0), b.getChannelData(1)]); };
     const rest = await take(SOURCES.filter(s => !names.includes(s))), own = [];
     for (const n of names) own.push(await take([n]));
     const middle = a => a.toSorted((x, y) => x - y)[a.length >> 1];
@@ -170,7 +171,7 @@ if (heard) {
         return { sones, share: sones / middle(on.map(s => others[s])), rest: middle(others), least: Math.min(...on.map(s => amid[s])), most: Math.max(...amid) };
       });
     });
-  }, +seconds, from, heard);
+  }, +seconds, from, heard, purr);
   console.log(`HEARD while everything else plays (${seconds}s from ${from}s, ${Date.now() - t0} ms): sones (least to most) and share of the rest`);
   for (const [i, through] of ["A LAPTOP'S SPEAKERS", "HEADPHONES"].entries()) {
     const hdr = through.padEnd(20) + "REST".padStart(6) + heard.map(n => n.padStart(26)).join("");
@@ -186,11 +187,11 @@ if (heard) {
   const t0 = Date.now();
   const { sources, threshold } = readSoundConstants();
   const cols = ["ALL", ...(only || sources)];
-  const rows = (await eachView(views, async ([eye, at, night, seconds, cols, from]) => {
+  const rows = (await eachView(views, async ([eye, at, night, seconds, cols, from, purr]) => {
     const { record } = await import("./sound.js");
     const out = {};
     for (const col of cols) {
-      const buf = await record(eye, at, night, seconds, col === "ALL" ? null : [col], "./", from);
+      const buf = await record(eye, at, night, seconds, col === "ALL" ? null : [col], "./", from, purr);
       const n = buf.length, l = buf.getChannelData(0), r = buf.getChannelData(1);
       let sum = 0, peak = 0;
       for (let i = 0; i < n; i++) {
@@ -203,7 +204,7 @@ if (heard) {
       out[col] = { rms: db(Math.sqrt(sum / (n * 2))), peak: db(peak) };
     }
     return out;
-  }, +seconds, cols, from)).map((stats, i) => ({ name: views[i], stats }));
+  }, +seconds, cols, from, purr)).map((stats, i) => ({ name: views[i], stats }));
 
   const hdr = "VIEW".padEnd(13) + cols.map(c => c.padStart(9)).join("");
   console.log(`RMS dBFS (${seconds}s, ${Date.now() - t0} ms):`);
@@ -236,9 +237,9 @@ if (heard) {
   const views = known(expandViews(viewSpec, "home,night-home")), t0 = Date.now();
   fs.mkdirSync(out, { recursive: true });
 
-  const takes = await eachView(views, async ([eye, at, night, seconds, only, from]) => {
+  const takes = await eachView(views, async ([eye, at, night, seconds, only, from, purr]) => {
     const { record } = await import("./sound.js");
-    const buf = await record(eye, at, night, seconds, only, "./", from);
+    const buf = await record(eye, at, night, seconds, only, "./", from, purr);
     const n = buf.length, ch = [buf.getChannelData(0), buf.getChannelData(1)];
     const bytes = new DataView(new ArrayBuffer(44 + n * 4));
     const str = (o, s) => [...s].forEach((c, i) => bytes.setUint8(o + i, c.charCodeAt(0)));
@@ -256,7 +257,7 @@ if (heard) {
     const u = new Uint8Array(bytes.buffer);
     for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
     return { wav: btoa(bin), rms: Math.sqrt(sum / (n * 2)), peak };
-  }, +seconds, only, from);
+  }, +seconds, only, from, purr);
   const db = x => (20 * Math.log10(x || 1e-9)).toFixed(1);
   takes.forEach(({ wav, rms, peak }, i) => {
     fs.writeFileSync(path.join(out, `${views[i]}.wav`), Buffer.from(wav, "base64"));

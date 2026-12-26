@@ -1,4 +1,4 @@
-// node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, nav, Back, Escape, deep links,
+// node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, a cat, nav, Back, Escape, deep links,
 // dark mode, #theme toggle and its memory, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
 // Exits 1 if anything fails, or if no check has finished for three minutes. Takes a few minutes without a GPU, nearly all of
 // it in the 3D cabin: --fast runs the same checks on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only
@@ -187,6 +187,25 @@ try {
     await p.goto(U + "?ss=.25");
     await ready();
     await expect("load", "home");
+    // A click on a cat gets an answer, and leads nowhere: the calico, who dozes until then, lifts her head
+    {
+      const cat = await p.evaluate(async () => {
+        const { RIG } = await import("./cats.js");
+        window.raised = () => RIG.crane.value[1].z;
+        const v = RIG.headP.value[1].clone().applyMatrix4(RIG.catW.value[1]).project(CABIN.cam);
+        return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+      });
+      await p.mouse.move(...cat);
+      const before = await p.evaluate(() => ({ hand: document.getElementById("gl").classList.contains("hot"), lit: CABIN.lit, raised: raised() }));
+      await p.mouse.click(...cat);
+      const answers = await until(p, () => raised() > 0.02);
+      const after = await p.evaluate(() => ({ goal: CABIN.goal, hash: location.hash, raised: raised() }));
+      check(
+        "a click on a cat gets an answer, and leads nowhere",
+        before.hand && !before.lit && before.raised < 0.001 && answers && after.goal === "home" && after.hash === "",
+        JSON.stringify({ before, after })
+      );
+    }
     for (const k of await p.evaluate(() => Object.keys(CABIN.places).filter(k => k !== "home"))) {
       const [x, y] = await middle(k);
       await p.mouse.click(Math.max(4, x), y);

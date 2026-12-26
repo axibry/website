@@ -300,7 +300,8 @@ async function start() {
   // Every cabin.glb mesh except o_moon is static; freezing their matrices skips ~240 matrix checks per frame
   room.matrixAutoUpdate = false;
   room.traverse(o => { if (o.isMesh && o.material.name !== "o_moon") o.matrixAutoUpdate = false; });
-  cats = makeCats(room);
+  cats = makeCats(room, () => sound.purr());
+  if (cats) folk.push(cats);
 
   room.traverse(o => { if (o.isMesh && o.material.name === "o_ground") settle(o); });
   const castNothing = [sky, walker]; // nor does the forest outside
