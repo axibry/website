@@ -181,11 +181,11 @@ try {
       for (const night of [false, true]) {
         const suffix = night ? "-night" : "";
         for (let i = 0; i < LOAD.times.length; i++) {
-          const t = LOAD.times[i];
-          await page.evaluate(async ([spec, night, t]) => {
+          await page.evaluate(async ([spec, night, i]) => {
             const { P } = await import("./common.js");
-            const { cam, shared, paint } = await import("./stage.js");
+            const { cam, shared, paint, inkPass } = await import("./stage.js");
             const { animate } = await import("./extras.js");
+            const { times } = spec, t = times[i];
             cam.clearViewOffset();
             cam.fov = spec.fov;
             cam.aspect = 1;
@@ -195,8 +195,17 @@ try {
             shared.night.value = night ? 1 : 0;
             shared.time.value = t;
             animate(t);
+            // The trees sway back the way they came. A firefly flashes on and dies down, so run backwards it looks wrong: it keeps
+            // its place instead, and blinks once in the loop. fly.x is its seconds from one flash to the next (flyVert)
+            if (night) {
+              const flies = inkPass.children.find(m => m.geometry?.attributes.fly);
+              const { fly } = flies.geometry.attributes, usual = (flies.userData.usual ??= fly.clone());
+              for (let k = 0; k < fly.count; k++) fly.setX(k, times[0] / (times[0] / usual.getX(k) + i / times.length));
+              fly.needsUpdate = true;
+              flies.material.uniforms.time = { value: times[0] };
+            }
             paint();
-          }, [LOAD, night, t]);
+          }, [LOAD, night, i]);
           await page.screenshot({ path: path.join(tmp, `f_${String(i).padStart(3, "0")}.png`) });
         }
         const outAnim = path.join(SITE, "assets", `${LOAD.name}${suffix}.webp`);
