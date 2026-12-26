@@ -32,7 +32,7 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #label{position:fixed;left:0;top:0;z-index:1;will-change:transform,opacity;contain:layout style;padding:.3rem .8rem .35rem;color:var(--ink);border:2px solid transparent;border-image:var(--tag) 12 fill/12px/2px stretch;font:1.375rem/1.1 "Londrina Solid",sans-serif;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
 #label.on{opacity:1}
 /* a station's words */
-#panel{position:fixed;z-index:2;top:calc(var(--hud) + var(--kilim));right:0;bottom:0;width:min(25rem,42vw);padding:0 1.75rem 3rem;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--cream);color:var(--ink);border-left:3px solid transparent;border-image:var(--edge) 0 0 0 18/0 0 0 18px/0 0 0 10px round;background-clip:padding-box;transform:translate3d(calc(100% + 12px),0,0);pointer-events:none;will-change:transform;contain:layout style;transition:transform .45s cubic-bezier(.2,.8,.2,1),background .5s,color .5s,border-color .5s;outline:none}
+#panel{position:fixed;z-index:2;top:calc(var(--hud) + var(--kilim));right:0;bottom:0;width:min(25rem,42vw);padding:0 1.75rem 3rem;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--cream);color:var(--ink);border-left:3px solid transparent;border-image:var(--edge) 0 0 0 18/0 0 0 18px/0 0 0 10px round;background-clip:padding-box;transform:translate3d(calc(100% + 12px),0,0);pointer-events:none;will-change:transform;contain:layout style;transition:transform .45s cubic-bezier(.2,.8,.2,1);outline:none}
 #panel.open{transform:translate3d(0,0,0);pointer-events:auto}
 /* the woven band, with a line of ink under it that covers its cut edge, and the inner side of the panel's own ink along its left end:
    if the band only touched that ink, paper would show between them wherever the screen rounds the two to different pixels */
@@ -82,7 +82,7 @@ a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 #load.sorry .plate,#load.sorry .bar{display:none}
 @keyframes hearth{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}
 /* while the room loads, only the brand and Lo-fi show in the HUD; the links and #theme come in with the room */
-.loading #hud nav,.loading #theme,.loading #sound{opacity:0;visibility:hidden}.shown #hud nav{transition:opacity .6s}.shown #theme,.shown #sound{transition:background .15s,border-color .15s,transform .12s,opacity .6s}
+.loading #hud nav,.loading #theme,.loading #sound{opacity:0;visibility:hidden}.shown #hud nav{transition:opacity .6s}.shown #theme,.shown #sound{transition:transform .12s,opacity .6s}
 #nojs{position:fixed;inset:40% 1rem auto;text-align:center}#nojs a{color:var(--amber)}
 /* the bar gives up its icons, then some size, before it runs out of room */
 @media (max-width:1180px){#hud nav svg{display:none}#hud nav a,#hud .brand{padding:0 .65rem}}
