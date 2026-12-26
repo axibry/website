@@ -4,6 +4,7 @@ import * as THREE from "three";
 // ?still: one fixed frame, for previews (&eye=x,y,z&at=x,y,z: from anywhere). ?ss=: supersampling. ?lit=: a station to highlight.
 // ?lamps: work out the night lamps live from lamps.js, without shadows, instead of using the baked light.
 // ?solo=: comma-separated sound sources to audition live (room,window,stove,orrery,terminal,robot,cat,steps,breath). ?fps: live FPS overlay
+// ?moon=0.25: override tonight's lunar phase (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter; moon.js)
 // ?creature: the beast outside sets out 8 s after the page opened, not two minutes (visit.js)
 // ?star: bring the nocturnal shooting star after 5 s (and every 10 s after) for testing (extras.js)
 export const query = new URLSearchParams(location.search);

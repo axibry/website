@@ -116,6 +116,7 @@ export const shared = {
   sunDir: { value: sunDir },
   baked: { value: 0 }, // 1 when the model holds the night lamps' light
   night: { value: 0 }, // 0 is day, 1 is night
+  moonSun: { value: new THREE.Vector4(0, 0, 1, 1) }, // where the sun is, seen from the moon (xyz), and illuminated fraction 0..1 (w)
   starCfg: { value: new THREE.Vector2(query.has("star") ? 5 : 58, query.has("star") ? 10 : 75) }, // shooting star (first s, period s)
   carried: { value: new THREE.Vector4() }, // the walker's lantern: where it is, and 1 while it is out there
   sunMap: { value: shadowRT.depthTexture },

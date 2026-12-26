@@ -131,6 +131,7 @@ Everything that draws takes these switches (set up in `tools/browser.mjs`):
 | `?eye=&at=` | Move the home camera (comma separated, Blender coordinates) |
 | `?creature` | The beast outside sets out 8 seconds after the page opened, not two minutes |
 | `?star` | Triggers the nocturnal shooting star 5 seconds after load (and every 10 s after) |
+| `?moon=0.25` | Override tonight's lunar phase (`0` new, `0.25` first quarter, `0.5` full, `0.75` last quarter) |
 | `?lamps` | Works out the night lamps live instead of using the baked light |
 | `?solo=stove,cat` | Loads only those sound sources when audio is turned on |
 | `?cats=breath,blink,ears,look,tail` | Chooses what the cats do (`none`: nothing) |

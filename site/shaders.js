@@ -123,7 +123,7 @@ void main(){
 export const frag=`precision highp float; precision highp sampler2DShadow;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI;
 in vec3 vP,vN,vV,vL; uniform float baked; in vec2 vUv; in vec4 vC;
-uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
+uniform float lineW,hotK; uniform vec3 hotA,hotB; uniform vec3 base,sunDir; uniform vec4 moonSun; uniform float jit,sky,time,seed,px; uniform sampler2D tex; uniform sampler2DShadow sunMap; uniform mat4 sunMat;
 uniform float night,gleam,sheen,rust; uniform vec4 carried; // the walker's lantern
 #if IS_SKY==1
 uniform vec2 starCfg;
@@ -182,7 +182,7 @@ vec3 nightTone(vec3 c,vec3 N,vec3 Vd,float ao,float moon,float edge,out float I)
  I=dot(sum,vec3(.45,.4,.3))*(.4+.6*ao)+edge;
  vec3 tn=sum+.06; tn/=max(tn.r,max(tn.g,tn.b));
  vec3 t=I<.14?c*vec3(.18,.18,.37)+vec3(.04,.035,.12):I<.36?c*vec3(.42,.32,.5)+vec3(.04,.02,.09):I<.8?c*mix(vec3(.74,.64,.74),tn*.85,.5):c*mix(vec3(1.),tn,.6)*1.14+tn*.07;
- if(moon>.5) t=max(t,c*vec3(.5,.72,1.)+vec3(.05,.12,.24));
+ if(moon>.5){ vec3 mb=max(t,c*vec3(.5,.72,1.)+vec3(.05,.12,.24)); t=mix(t,mb,.2+.8*moonSun.w); }
 #if KIND==5
  if(dull>.5) return t;
  vec3 S=shine/max(.001,max(shine.r,max(shine.g,shine.b)));
@@ -205,8 +205,10 @@ void main(){
  vec3 lit=vec3(0.);
  float d=dot(N,normalize(vec3(.75,.35,.6))); if(base.g<.5){ float b=vP.y*.55+sin(vP.x*.35+vP.y*.2)*1.1; c=mix(c,vec3(1.,.72,.45),step(.45,fract(b*.33))); }
  if(night<1.){ lit=mix(c,vec3(1.,.83,.6),.12); if(d<.12) lit=mix(lit,vec3(.98,.6,.58),.62); }
- if(night>0.){ vec3 nl; // the moon is full; the planet is a dim thing behind it
-  if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96); }
+ if(night>0.){ vec3 nl; // the moon in tonight's phase; the planet is a dim thing behind it
+  if(sky>1.5){ float m=fbm(N.xy*2.3+5.); nl=m>.56?vec3(.74,.86,.95):m>.44?vec3(.87,.95,.98):vec3(.97,1.,.96);
+   if(dot(N,moonSun.xyz)<0.){ nl=m>.5?vec3(.15,.21,.44):vec3(.18,.25,.49);
+    if(moonSun.w<.08&&dot(N,Vd)<.34) nl=mix(nl,vec3(.38,.52,.74),.6*(1.-moonSun.w/.08)); } }
   else { nl=c*vec3(.42,.36,.66)+vec3(.05,.05,.16); if(d<.12) nl=mix(nl,vec3(.1,.08,.26),.7); }
   lit=night<1.?mix(lit,nl,night):nl; }
  if(night>0.){ vec4 st=shootingStar(normalize(vP-cameraPosition)); lit=mix(lit,st.rgb,st.a*night); }
@@ -438,7 +440,7 @@ void main(){ ivec2 at=ivec2(gl_FragCoord.xy); vec4 n=texelFetch(tN,at,0); float 
   PAINT(vec3(1.,1.,.74),DISC(d-1.)*min(1.,on*1.7))
   float off=smoothstep(0.,.2,n.w-z); c*=off; a*=off; } // it fades where it comes up against something
  o=vec4(c+add,a); }`;
-export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt; uniform vec2 starCfg;
+export const skyFrag=`precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oI; in vec3 vP; uniform float night,time; uniform vec3 moonAt; uniform vec4 moonSun; uniform vec2 starCfg;
 ${NOISE}
 // one star at most in each cell of a grid laid over the sky: a small diamond, the brightest with four long points
 vec3 stars(vec3 d,float cells,float keep){ vec2 p=vec2(atan(d.x,-d.z),asin(d.y))*cells,i=floor(p),h=h22(i+cells); if(h2(i+3.7)>keep) return vec3(0.); vec2 q=abs(p-i-.25-.5*h); float r=.05+.09*h.x*h.x; r*=.85+.15*sin(time*(1.+h.y*2.)+h.x*40.);
@@ -449,7 +451,7 @@ void main(){ float y=normalize(vP).y; float b=y*9.+sin(vP.x*.05+vP.y*.03)*.25; b
  if(night>0.){ vec3 d=normalize(vP-cameraPosition); vec3 n=mix(vec3(.12,.17,.44),vec3(.07,.07,.26),smoothstep(-.05,.3,b)); n=mix(n,vec3(.035,.03,.14),smoothstep(.25,.8,b));
   float way=fbm(d.xy*7.+3.)-abs(d.y-.16+d.x*.45)*3.2; n+=way>.36?vec3(.11,.08,.16):way>.2?vec3(.05,.04,.1):vec3(0.); // the galaxy
   n=max(n,stars(d,44.,.6)); n=max(n,stars(d,90.,.45)*.8); vec4 st=shootingStar(d); n=mix(n,max(n,st.rgb),st.a);
-  float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.);
+  float m=acos(clamp(dot(d,normalize(moonAt-cameraPosition)),-1.,1.)); n+=(m<.06?vec3(.16,.24,.3):m<.095?vec3(.08,.13,.2):m<.15?vec3(.03,.05,.1):vec3(0.))*(.2+.8*moonSun.w);
   c=night<1.?mix(c,n,night):n; }
  oC=vec4(c,1.); oN=vec4(0.,0.,1.,90.); oI=vec4(0.,0.,0.,1.); }`;
 

@@ -6,6 +6,7 @@ import { cam, scene, shared, mat, ink, inkPass } from "./stage.js";
 import { skyFrag, smokeVert, smokeFrag, flyVert, flyFrag } from "./shaders.js";
 import { STATIONS } from "./stations.js";
 import { walker, walk } from "./walker.js";
+import { tonight } from "./moon.js";
 import { FIRST, EVERY, LENGTH, curve, along, gone } from "./visit.js";
 
 scene.add(walker);
@@ -27,7 +28,7 @@ export const sky = new THREE.Mesh(
     depthWrite: false,
     vertexShader: `out vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: skyFrag,
-    uniforms: { night: shared.night, time: shared.time, moonAt: { value: new THREE.Vector3() }, starCfg: shared.starCfg },
+    uniforms: { night: shared.night, time: shared.time, moonAt: { value: new THREE.Vector3() }, moonSun: shared.moonSun, starCfg: shared.starCfg },
   }),
 );
 sky.renderOrder = 10; // draw last so opaque room geometry rejects >90% of sky pixels via Early-Z
@@ -37,6 +38,17 @@ scene.add(sky);
 const MOON = { day: P(-4.5, 95, 16.5), night: P(-3.2, 95, 9.4), grown: 1.6 }; // day is where scene/props.py puts it
 let moon = null;
 export function hangMoon(mesh) { moon = mesh; }
+
+// The sun goes round behind the moon at new and behind us at full. It lights the right side as the moon waxes (northern
+// hemisphere), tilted slightly from below as after sunset. w holds the illuminated fraction (0..1)
+const away = new THREE.Vector3(), right = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), LEAN = 0.35;
+function lightMoon() {
+  const turn = tonight() * 2 * Math.PI, to = shared.moonSun.value;
+  away.copy(MOON.night).sub(cam.position).normalize();
+  right.crossVectors(away, UP).normalize().applyAxisAngle(away, LEAN * Math.sign(Math.sin(turn)));
+  away.multiplyScalar(Math.cos(turn)).addScaledVector(right, Math.sin(turn));
+  to.set(away.x, away.y, away.z, 0.5 - 0.5 * Math.cos(turn));
+}
 
 function moveMoon() {
   const n = shared.night.value, size = 1 + (MOON.grown - 1) * n, at = sky.material.uniforms.moonAt.value;
@@ -170,7 +182,7 @@ function warn(time) {
 let met = false; // drawn once behind the loading cover, by day too, so that nothing is left to set up when night falls
 
 export function animate(t) {
-  if (moon) moveMoon();
+  if (moon) { moveMoon(); lightMoon(); }
   flies.visible = !met || shared.night.value > 0;
   met = true;
   if (flies.visible) warn(t);
