@@ -833,6 +833,16 @@ export function makeSound(button, only = null) {
   };
 }
 
+// Chrome loads its tables for HRTF panners in a thread of their own, and an offline context that begins to render before that
+// thread does now and then waits for it for ever. So the first recording makes a panner and gives them a head start. It keeps
+// that panner, or the tables would go with the last one, and the next recording would run the same risk
+let ears, begun;
+const headStart = sampleRate => (begun ??= new Promise(done => {
+  ears = new OfflineAudioContext(1, 1, sampleRate).createPanner();
+  ears.panningModel = "HRTF";
+  setTimeout(done, 250);
+}));
+
 // Offline renderer used by tools/listen.mjs to render WAV previews & measure levels
 const offlineCache = new Map();
 export async function record(eye, at, night = 0, seconds = 20, only = null, base = "./", from = 0) {
@@ -849,5 +859,6 @@ export async function record(eye, at, night = 0, seconds = 20, only = null, base
   m.linearRampToValueAtTime(1, Math.min(0.4, seconds * 0.1));
   m.setValueAtTime(1, Math.max(0.4, seconds - 0.4));
   m.linearRampToValueAtTime(0.0001, seconds);
+  await headStart(sr);
   return ctx.startRendering();
 }
