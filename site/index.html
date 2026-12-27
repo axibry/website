@@ -36,6 +36,7 @@ if (!new URLSearchParams(location.search).has("still")) try {
 <canvas id="gl" aria-label="The inside of a cabin in an alien forest. The links above lead to each part of it."></canvas>
 <header id="hud">
   <a class="brand" href="#">Alexei Bendebury</a>
+  <!-- the menu is written by tools/content.mjs: a section without a link here can't be opened in the room either -->
   <nav aria-label="Around the cabin">
     <a href="#about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><path d="M12 2.5V8M12 16v5.5M2.5 12H8M16 12h5.5"/></svg><span>About</span></a>
     <a href="#projects"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10.5" ry="4.5" transform="rotate(-28 12 12)"/><circle class="f" cx="12" cy="12" r="3"/><circle class="f" cx="20.5" cy="6.5" r="1.6"/></svg><span>Projects</span></a>

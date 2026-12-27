@@ -1,4 +1,6 @@
-// node tools/content.mjs : compiles content/<station>.md into site/basic.html and content/writing/*.md into site/writing/*.html, listed under Writing, newest first
+// node tools/content.mjs : compiles content/<station>.md into site/basic.html and content/writing/*.md into site/writing/*.html, listed under
+// Writing, newest first. It also writes the cabin's menu (the links in site/index.html). While there are no posts there is no Writing,
+// neither in basic.html nor in the menu, and what isn't in the menu can't be opened in the room either (site/view.js)
 import { Marked } from "marked";
 import fs from "fs";
 import path from "path";
@@ -12,7 +14,7 @@ const SITE_TITLE = "Alexei Bendebury";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Station icons (matching site/index.html HUD) + chapbook colophon tailpiece
+// Station icons, for both menus + chapbook colophon tailpiece
 const ICONS = {
   about: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><path d="M12 2.5V8M12 16v5.5M2.5 12H8M16 12h5.5"/></svg>`,
   projects: `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10.5" ry="4.5" transform="rotate(-28 12 12)"/><circle class="f" cx="12" cy="12" r="3"/><circle class="f" cx="20.5" cy="6.5" r="1.6"/></svg>`,
@@ -79,10 +81,10 @@ function renderMarkdown(md, shift = 0) {
   return parser.parse(md).trim().replace(/<table>[\s\S]*?<\/table>/g, m => `<div class="table-wrap">${m}</div>`);
 }
 
-const postList = () => `<ul>\n${posts.map(p =>
+const postList = posts => `<ul>\n${posts.map(p =>
   `<li><a href="writing/${encodeURIComponent(p.slug)}.html">${esc(p.title)}</a>${p.date ? ` <small>${esc(p.date)}</small>` : ""}</li>`).join("\n")}\n</ul>`;
 
-function compileSection(id) {
+function compileSection(id, posts) {
   const file = path.join(CONTENT, `${id}.md`);
   if (!fs.existsSync(file)) throw new Error(`Missing section markdown: ${path.relative(ROOT, file)}`);
   const { meta, body } = splitFrontmatter(fs.readFileSync(file, "utf8"));
@@ -96,7 +98,7 @@ function compileSection(id) {
   let html = renderMarkdown(body, shift);
   if (!headings.length) html = `<h2>${badge}${esc(label)}</h2>\n${html}`;
   else html = html.replace(/<h2>/, `<h2>${badge}`);
-  if (id === "writing" && posts.length) html += `\n${postList()}`;
+  if (id === "writing") html += `\n${postList(posts)}`;
   const indented = html.split("\n").map(l => l ? `  ${l}` : "").join("\n");
   const open = PICTURES.includes(id)
     ? `<section id="${esc(id)}" class="pictured">\n  <picture class="pic"><source media="(prefers-color-scheme:dark)" srcset="${srcset(`pic-${id}`, PIC_WIDTHS, true)}" sizes="${PIC_SIZES}"><img src="assets/pic-${id}-1600.webp" srcset="${srcset(`pic-${id}`, PIC_WIDTHS)}" sizes="${PIC_SIZES}" width="1600" height="529" alt="" loading="lazy"></picture>`
@@ -104,31 +106,24 @@ function compileSection(id) {
   return { id, label, icon, html: `${open}\n${indented}\n</section>` };
 }
 
-// Compile posts, content/writing/*.md -> site/writing/<slug>.html
-const writingDir = path.join(CONTENT, "writing");
-const outDir = path.join(SITE, "writing");
-const posts = [];
-if (fs.existsSync(writingDir)) {
-  const files = fs.readdirSync(writingDir).filter(f => f.endsWith(".md")).sort();
-  if (files.length) fs.mkdirSync(outDir, { recursive: true });
-  for (const f of files) {
-    const slug = f.slice(0, -3);
-    const { meta, body } = splitFrontmatter(fs.readFileSync(path.join(writingDir, f), "utf8"));
-    const tokens = new Marked({ gfm: true }).lexer(body);
-    const firstH1 = tokens.find(t => t.type === "heading" && t.depth === 1);
-    const title = meta.title || firstH1?.text || cap(slug.replace(/[-_]+/g, " "));
-    const rendered = renderMarkdown(body, 0);
-    const date = meta.date ? `\n<div class="post-meta">${esc(meta.date)}</div>` : "";
-    // the date goes under the post's own heading, or under one made from its title
-    const article = firstH1 ? rendered.replace("</h1>", () => `</h1>${date}`) : `<h1>${esc(title)}</h1>${date}\n${rendered}`;
-    const og = socialTags({
-      type: "article",
-      title,
-      description: meta.description || "",
-      date: meta.date || "",
-      image: meta.image || "../assets/og.jpg",
-    });
-    const postHtml = `<!DOCTYPE html>
+// A post, from its Markdown: { slug, title, date, html }, html being the whole page, site/writing/<slug>.html
+export function readPost(slug, src) {
+  const { meta, body } = splitFrontmatter(src);
+  const tokens = new Marked({ gfm: true }).lexer(body);
+  const firstH1 = tokens.find(t => t.type === "heading" && t.depth === 1);
+  const title = meta.title || firstH1?.text || cap(slug.replace(/[-_]+/g, " "));
+  const rendered = renderMarkdown(body, 0);
+  const date = meta.date ? `\n<div class="post-meta">${esc(meta.date)}</div>` : "";
+  // the date goes under the post's own heading, or under one made from its title
+  const article = firstH1 ? rendered.replace("</h1>", () => `</h1>${date}`) : `<h1>${esc(title)}</h1>${date}\n${rendered}`;
+  const og = socialTags({
+    type: "article",
+    title,
+    description: meta.description || "",
+    date: meta.date || "",
+    image: meta.image || "../assets/og.jpg",
+  });
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -140,7 +135,7 @@ ${og}
 <link rel="stylesheet" href="../basic.css">
 </head>
 <body class="post">
-<!-- Generated from content/writing/${esc(f)} by \`node tools/content.mjs\` -->
+<!-- Generated from content/writing/${esc(slug)}.md by \`node tools/content.mjs\` -->
 <div class="folio">
 <header class="masthead">
   <a class="site-name" href="../basic.html">${esc(SITE_TITLE)}</a>
@@ -158,31 +153,33 @@ ${article}
 </body>
 </html>
 `;
-    fs.writeFileSync(path.join(outDir, `${slug}.html`), postHtml);
-    posts.push({ slug, title, date: meta.date || "" });
-  }
-}
-posts.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)); // newest first
-
-// a post whose Markdown is gone shouldn't stay on the site
-if (fs.existsSync(outDir)) {
-  for (const f of fs.readdirSync(outDir)) {
-    const file = path.join(outDir, f);
-    if (f.endsWith(".html") && !posts.some(p => `${p.slug}.html` === f) && fs.readFileSync(file, "utf8").includes("<!-- Generated from content/writing/")) fs.rmSync(file);
-  }
+  return { slug, title, date: meta.date || "", html };
 }
 
-// Compile main sections (in the order declared by site/stations.js) into site/basic.html
-const sections = Object.keys(STATIONS).map(compileSection);
-const nav = sections.map(s => `<a href="#${esc(s.id)}">${s.icon}<span>${esc(s.label)}</span></a>`).join("\n    ");
-const basicDesc = `${SITE_TITLE}'s personal site (plain HTML edition).`;
-const basicOg = socialTags({
-  type: "website",
-  title: SITE_TITLE,
-  description: basicDesc,
-  image: "assets/og.jpg",
-});
-const basicHtml = `<!DOCTYPE html>
+// The site's pages for these posts: { file in site/: its text }. Compiles the main sections, in the order declared by site/stations.js
+export function compile(posts) {
+  posts = [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)); // newest first
+  const sections = Object.keys(STATIONS).filter(id => id !== "writing" || posts.length).map(id => compileSection(id, posts));
+  const nav = sections.map(s => `<a href="#${esc(s.id)}">${s.icon}<span>${esc(s.label)}</span></a>`).join("\n    ");
+  const cabin = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+  const menu = /(<nav aria-label="Around the cabin">)[\s\S]*?(\n  <\/nav>)/;
+  if (!menu.test(cabin)) throw new Error("site/index.html: can't find the cabin's menu");
+  return {
+    "index.html": cabin.replace(menu, (_, open, close) => `${open}\n    ${nav}${close}`),
+    "basic.html": basicPage(sections, nav),
+    ...Object.fromEntries(posts.map(p => [`writing/${p.slug}.html`, p.html])),
+  };
+}
+
+function basicPage(sections, nav) {
+  const basicDesc = `${SITE_TITLE}'s personal site (plain HTML edition).`;
+  const basicOg = socialTags({
+    type: "website",
+    title: SITE_TITLE,
+    description: basicDesc,
+    image: "assets/og.jpg",
+  });
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -219,7 +216,27 @@ ${sections.map(s => s.html).join("\n\n")}
 </body>
 </html>
 `;
+}
 
-fs.writeFileSync(path.join(SITE, "basic.html"), basicHtml);
+// run as a command, not imported by check.mjs
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === import.meta.filename) {
+  const from = path.join(CONTENT, "writing"), to = path.join(SITE, "writing");
+  const files = fs.existsSync(from) ? fs.readdirSync(from).filter(f => f.endsWith(".md")).sort() : [];
+  const posts = files.map(f => readPost(f.slice(0, -3), fs.readFileSync(path.join(from, f), "utf8")));
+  const pages = compile(posts);
+  for (const [name, text] of Object.entries(pages)) {
+    const file = path.join(SITE, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
 
-console.log(`CONTENT ${sections.length} sections -> site/basic.html` + (posts.length ? `, ${posts.length} posts -> site/writing/` : ""));
+  // a post whose Markdown is gone shouldn't stay on the site
+  if (fs.existsSync(to)) {
+    for (const f of fs.readdirSync(to)) {
+      const file = path.join(to, f);
+      if (f.endsWith(".html") && !pages[`writing/${f}`] && fs.readFileSync(file, "utf8").includes("<!-- Generated from content/writing/")) fs.rmSync(file);
+    }
+  }
+  const sections = pages["basic.html"].match(/<section /g).length;
+  console.log(`CONTENT ${sections} sections -> site/basic.html` + (posts.length ? `, ${posts.length} posts -> site/writing/` : ", no posts: no Writing"));
+}

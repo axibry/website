@@ -389,6 +389,7 @@ body.post article figure,body.post article p>img{
   .masthead{gap:.7rem .75rem}
   .cabin-link{padding:.34rem .62rem;font-size:1.05rem}
   .stations{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  .stations:has(a:nth-child(4):last-child){grid-template-columns:repeat(2,1fr)} /* four, while there is no Writing */
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
   .pic img{aspect-ratio:2.1;object-fit:cover}
   #about .pic img{object-position:25% 50%}

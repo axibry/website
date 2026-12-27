@@ -4,6 +4,7 @@
 // it in the 3D cabin: --fast runs the same checks on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only
 // the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
 import { launch } from "./browser.mjs";
+import { compile, readPost } from "./content.mjs";
 import http from "http";
 import fs from "fs";
 import path from "path";
@@ -24,11 +25,19 @@ const MT = {
   ".mp3": "audio/mpeg",
 };
 
+// Writing is there only while there are posts (content.mjs). Both ways are checked, whichever holds now: the server below has the
+// site twice more, without a post at no-posts/ and with a single one at one-post/
+const POST = "a-test";
+const variants = { "no-posts": compile([]), "one-post": compile([readPost(POST, "---\ntitle: A test\ndate: 2026-01-02\n---\n\nA post for check.mjs.\n")]) };
+
 const notFound = [];
 const audioHits = [];
 const srv = http
   .createServer((q, r) => {
-    const clean = path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/, "/index.html");
+    const whole = path.normalize(decodeURIComponent(q.url.split("?")[0])).replace(/\/$/, "/index.html");
+    const [, variant, rest] = whole.match(/^\/(no-posts|one-post)(\/.*)$/) ?? [], clean = rest ?? whole;
+    const own = variants[variant]?.[clean.slice(1)];
+    if (own) return r.writeHead(200, { "content-type": MT[path.extname(clean)] }).end(own);
     if (clean.startsWith("/assets/audio/")) audioHits.push(clean);
     const f = path.join(root, clean);
     fs.readFile(f, (e, b) => {
@@ -201,8 +210,8 @@ try {
     }
     await expect("escape", "home");
     await p.click('#hud a[href="#links"]');
-    await p.click('#hud a[href="#writing"]');
-    await expect("nav", "writing");
+    await p.click('#hud a[href="#projects"]');
+    await expect("nav", "projects");
     await p.goBack();
     await expect("back", "links");
     await p.click("#panel .close");
@@ -397,7 +406,7 @@ try {
       await ctx.addInitScript(handClock);
       const rp = await ctx.newPage();
       watch(rp, "calm");
-      await rp.goto(U + "?ss=.25&creature");
+      await rp.goto(U + "no-posts/?ss=.25&creature");
       await rp.waitForFunction("window.CABIN&&CABIN.frames>3", null, { timeout: 120000 });
       await rp.evaluate(() => window.__park());
       // frames drawn in two seconds at 60 Hz, after three to settle
@@ -414,6 +423,30 @@ try {
       check("?creature brings the beast within seconds", soon < 10, `after ${soon} s`);
       await rp.click('#hud a[href="#links"]');
       await expect("reduced motion nav", "links", "#links", rp);
+
+      // Without a post there is no Writing in the menu, its address leads home, and the desk is just a desk
+      const desk = await rp.evaluate(async () => {
+        const { STATIONS } = await import("./stations.js"), { P } = await import("./common.js"), canvas = document.getElementById("gl");
+        const heard = new Promise(done => addEventListener("hashchange", done, { once: true }));
+        location.hash = "#writing";
+        await heard;
+        window.__tick(3, 100);
+        const led = CABIN.goal, [a, b] = STATIONS.writing.box, v = P(...a.map((n, i) => (n + b[i]) / 2)).project(CABIN.cam);
+        const at = { pointerType: "mouse", pointerId: 1, isPrimary: true, clientX: (v.x * 0.5 + 0.5) * innerWidth, clientY: (0.5 - v.y * 0.5) * innerHeight };
+        const send = type => canvas.dispatchEvent(new PointerEvent(type, at));
+        send("pointermove");
+        const hand = canvas.classList.contains("hot"), lit = CABIN.lit;
+        send("pointerdown");
+        send("pointerup");
+        window.__tick(3, 100);
+        send("pointerleave");
+        return { menu: [...document.querySelectorAll("#hud nav a")].map(a => a.hash).join(" "), led, hand, lit, goal: CABIN.goal, hash: location.hash };
+      });
+      check(
+        "without a post, no Writing: not in the menu, by its address or at the desk",
+        desk.menu === "#about #projects #links #colophon" && desk.led === "home" && !desk.hand && !desk.lit && desk.goal === "home" && desk.hash === "",
+        JSON.stringify(desk)
+      );
       await rp.emulateMedia({ colorScheme: "dark" });
       const first = await rp.evaluate(async () => {
         for (let i = 0; i < 300 && !(CABIN.night > 0); i++) {
@@ -427,11 +460,11 @@ try {
       await ctx.close();
     }
 
-    // 5. Mobile viewport (390x800): no horizontal overflow, bottom-sheet panel opens & closes
+    // 5. Mobile viewport (390x800), with the longest menu: no horizontal overflow, bottom-sheet panel opens & closes
     {
       const mob = await b.newPage({ viewport: { width: 390, height: 800 } });
       watch(mob, "mobile");
-      await mob.goto(U + "?ss=.25");
+      await mob.goto(U + "one-post/?ss=.25");
       await ready(mob);
       const noOverflow = await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       await mob.click('#hud a[href="#projects"]');
@@ -461,7 +494,7 @@ try {
       await ctx.addInitScript(handClock);
       const fp = await ctx.newPage();
       watch(fp, "clock");
-      await fp.goto(U + "?ss=.25");
+      await fp.goto(U + "one-post/?ss=.25");
       await ready(fp);
       await fp.evaluate(() => window.__park());
 
@@ -561,6 +594,8 @@ try {
         window.__tick(60, 1000 / 60);
         return (CABIN.frames - a) / Math.max(1, passes);
       }, passes);
+      const listed = await fp.evaluate(() => ({ goal: CABIN.goal, posts: [...document.querySelectorAll('#words a[href^="writing/"]')].map(a => a.getAttribute("href")) }));
+      check("with a post, Writing is there and lists it", listed.goal === "writing" && listed.posts.join() === `writing/${POST}.html`, JSON.stringify(listed));
       check("idle writing desk throttles to ~30 fps", fpsWriting >= 25 && fpsWriting <= 35, `fps=${fpsWriting}`);
       await ctx.close();
     }
@@ -603,6 +638,23 @@ try {
       if (!hasArticle) postOk = false;
     }
     check(`writing posts (no JS, ${imgStatus.posts.length} page(s))`, postOk);
+
+    // basic.html without a post, and with one: the section, its link in the menu, and whatever else leads there
+    const plain = async variant => {
+      await np.goto(`${U}${variant}/basic.html`);
+      return np.evaluate(() => ({
+        sections: [...document.querySelectorAll("main>section")].map(s => s.id).join(" "),
+        menu: [...document.querySelectorAll(".stations a")].map(a => a.hash.slice(1)).join(" "),
+        there: document.querySelectorAll('[href*="writing"]').length > 0,
+      }));
+    };
+    const without = await plain("no-posts"), withOne = await plain("one-post");
+    check(
+      "basic.html has Writing only with a post",
+      without.sections === "about projects links colophon" && without.menu === without.sections && !without.there &&
+        withOne.sections === "about projects writing links colophon" && withOne.menu === withOne.sections,
+      JSON.stringify({ without, withOne })
+    );
     await nojsCtx.close();
   }
 
