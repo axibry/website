@@ -28,6 +28,7 @@ python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/serve.mjs                                     # every branch not merged yet, each on a port of its own from 8081 up
 node tools/serve.mjs . --slow 10                         # this folder, with a loading screen that stays for 10 s
 node tools/content.mjs                                   # compile content/*.md -> site/basic.html, and the cabin's menu
+SITE_URL=https://example.com node tools/content.mjs      # the same, with sitemap.xml and robots.txt (the deploy does this)
 
 # the room
 .venv-blender/bin/python scene/build.py                  # rebuild it, ~1 min
