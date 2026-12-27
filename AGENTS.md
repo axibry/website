@@ -63,7 +63,7 @@ node tools/content.mjs                                   # compile content/*.md 
 node tools/compress.mjs                                  # compress cabin.glb (~27 MB -> ~2.9 MB), ~2 s
 node tools/shot.mjs /tmp/previews home,night-home 1600 900 1.25 --fast  # take pictures of it
 node tools/lint.mjs                                      # quick checks, <1 s: after every change
-node tools/check.mjs --fast                              # browser test, ~3 min: before a commit
+node tools/check.mjs --fast                              # browser test, ~40 s: before a commit
 ```
 
 **Read [TOOLS.md](TOOLS.md) before you render, compare, film, time or listen to anything, or show the owner a choice of looks.** It says which tool to use when, and has every command, the names of the views, the URL parameters (`?still`, `?creature`, `?catpose=`, `?lamps` and more), what to do when a tool fails, and the setup for a new machine.

@@ -18,7 +18,7 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | change the words round the window | `script.mjs`, to see them written out first ([SCRIPT.md](SCRIPT.md)) |
 | bring the committed pictures up to date | `art.mjs`, once a new look is settled |
-| test | `lint.mjs` after every change, `check.mjs --fast` before a commit. The deploy runs `check.mjs` without it, so after changing `check.mjs` itself do so too: a wait that held with `--fast` ended too soon there, and the deploy failed |
+| test | `lint.mjs` after every change, `check.mjs --fast` before a commit, `check.mjs` before a push, which is how the deploy runs it. While you work on one thing, only its part, in seconds: `check.mjs phone --fast` |
 
 ## Commands
 
@@ -60,9 +60,10 @@ node tools/listen.mjs --heard steps,breath all 24 --from 12  # can these be hear
 # timing and testing
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
-node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, phone and swipes, no-JS), ~7 min
-node tools/check.mjs --fast                              # the same checks on the quicker renderer, ~3 min
-node tools/check.mjs --lofi                              # only the plain pages (basic.html, writing posts): no 3D cabin, ~3 s
+node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, phone and swipes, no-JS), ~1.5 min
+node tools/check.mjs --fast                              # the same checks on the quicker renderer, ~40 s
+node tools/check.mjs phone idle --fast                   # only these parts: room, sound, kept, calm, phone, idle or plain, 2 to 15 s each
+node tools/check.mjs --lofi                              # only the plain pages (basic.html, writing posts): no 3D cabin, ~2 s
 ```
 
 ## Versions and views
@@ -154,7 +155,7 @@ What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#command
 
 ## When a tool fails
 
-- **`check.mjs` stops with `page.click: Timeout 90000ms exceeded`:** rerun it with nothing else going on before suspecting your change. In software rendering, the first click while the camera flies can take 4 to 10 s on a 4-core laptop, and a second browser running beside it makes that worse.
+- **`check.mjs` fails:** run the part that failed by itself (`node tools/check.mjs phone`), without `--fast` too. What it finds doesn't depend on how fast the computer is or what else it is doing, so it isn't bad luck: something is broken, on the site or in the check. A check that fails only now and then is itself at fault (see below).
 - **`check.mjs` says it is stuck:** run it again. It gives up when no check has finished for three minutes. Until December 2026 Chrome froze now and then while it recorded the beast's steps, with nothing wrong on the site: a recording that began at once could wait for ever for the browser's own 3D sound tables (`headStart` in `sound.js` cures it).
 - **A large picture times out:** don't run two large `shot.mjs` renders in parallel, because they compete for the processor. If a single one times out, lower the supersampling.
 - **`--gpu` renders come out black or in scattered triangles:** compare with a SwiftShader render of the same view. When only the card's is wrong, the Linux container's graphics are at fault, not the page, and restarting the machine has fixed it. Timings taken in that state mean nothing, even with no GL error.
@@ -163,7 +164,11 @@ What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#command
 
 - `tools/site.mjs` gives it versions, the names of the views and pictures of them; `tools/browser.mjs` gives it a browser, with `--fast` and `--gpu`.
 - To test a swipe, open a page with `hasTouch` and send real touches (`Input.dispatchTouchEvent`, as `check.mjs` does). Pointer events made in the page don't show when the browser takes a swipe for its own scrolling. How far the view leans shows in `CABIN.cam.position`, against `CABIN.places.home.eye`.
-- To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
+- **A check must not depend on how fast the computer is.** Until December 2026 `check.mjs` watched the page in real time, and failed now and then with nothing wrong on the site, once in the deploy. Drawing in software keeps the browser so busy that a click or the change to dark mode reaches the page seconds late, and a check that looks after a while catches the camera half way. So never wait for a while and then look:
+  - What the page does by itself, let it do by hand: `handClock` replaces `requestAnimationFrame` through Playwright's `addInitScript`, `__tick(steps, ms)` runs so many frames at once, and `__rest()` goes on until the view and the light have come to rest. Frame rates are counted there with `CABIN.frames`.
+  - What the browser does, wait for with `until()`, however long it takes. Before stepping on after a click or a touch, wait until the page has heard of it.
+  - Nothing is drawn meanwhile, only counted, which also makes the test five times as fast. `__show()` draws a picture for a check that looks at it.
+  - Plant the fault that the check is meant to find in a copy of the site, and see that it does.
 - Say at the top of its file how to use it, and add it to the two lists at the top of this page.
 
 ## Setup on a new machine
