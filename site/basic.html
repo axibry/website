@@ -19,6 +19,7 @@
 <meta name="twitter:description" content="Alexei Bendebury's personal site (plain HTML edition).">
 <meta name="twitter:image" content="assets/og.jpg">
 <link rel="stylesheet" href="basic.css">
+<script src="basic.js"></script>
 </head>
 <body>
 <!-- Generated from content/*.md by `node tools/content.mjs` — edit content/*.md, not this file.
@@ -32,7 +33,10 @@
     <a href="#links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L21.5 12 12 21.5 2.5 12zM12 7.5l4.5 4.5-4.5 4.5L7.5 12z"/></svg><span>Links</span></a>
     <a href="#colophon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5v-7a7.5 7.5 0 0 1 15 0v7zM12 5V2"/><circle class="f" cx="9" cy="13" r="1.7"/><circle class="f" cx="15" cy="13" r="1.7"/></svg><span>Colophon</span></a>
   </nav>
-  <a class="cabin-link" href="./" title="Visit the 3D cabin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5L12 4l9.5 7.5M5 10v10h14V10"/><circle cx="12" cy="14.5" r="3"/><circle class="f" cx="12" cy="14.5" r="1"/></svg><span>3D cabin</span></a>
+  <div class="keys">
+    <button hidden id="theme" type="button" aria-label="Switch to night" aria-pressed="false" title="Switch to night"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg></button>
+    <a class="cabin-link" href="./" title="Visit the 3D cabin" aria-label="Visit the 3D cabin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5L12 4l9.5 7.5M5 10v10h14V10"/><circle cx="12" cy="14.5" r="3"/><circle class="f" cx="12" cy="14.5" r="1"/></svg></a>
+  </div>
 </header>
 <div class="banner"><picture><source media="(prefers-color-scheme:dark)" srcset="assets/cabin-800-night.webp 800w, assets/cabin-1600-night.webp 1600w, assets/cabin-2400-night.webp 2400w" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="assets/cabin-800.webp 800w, assets/cabin-1600.webp 1600w, assets/cabin-2400.webp 2400w" sizes="100vw" width="1600" height="640" alt="A bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></div>
 <div class="folio">

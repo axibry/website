@@ -29,6 +29,10 @@ const ICONS = {
 };
 const CABIN_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5L12 4l9.5 7.5M5 10v10h14V10"/><circle cx="12" cy="14.5" r="3"/><circle class="f" cx="12" cy="14.5" r="1"/></svg>`;
 
+// The cabin's own button for day and night, as site/index.html has it. site/basic.js brings it to life, and shows it
+const THEME = fs.readFileSync(path.join(SITE, "index.html"), "utf8").match(/<button id="theme"[\s\S]*?<\/button>/)?.[0].replace("<button", "<button hidden");
+if (!THEME) throw new Error("site/index.html: can't find #theme");
+
 function socialTags({ type, title, description, image, date }) {
   const tags = [
     `<meta property="og:type" content="${esc(type)}">`,
@@ -137,12 +141,14 @@ ${meta.description ? `<meta name="description" content="${esc(meta.description)}
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 ${og}
 <link rel="stylesheet" href="../basic.css">
+<script src="../basic.js"></script>
 </head>
 <body class="post">
 <!-- Generated from content/writing/${esc(slug)}.md by \`node tools/content.mjs\` -->
 <div class="folio">
 <header class="masthead">
   <a class="site-name" href="../basic.html">${esc(SITE_TITLE)}</a>
+  <div class="keys">${THEME}</div>
 </header>
 <main>
 <article>
@@ -226,6 +232,7 @@ function basicPage(sections, nav) {
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 ${basicOg}
 <link rel="stylesheet" href="basic.css">
+<script src="basic.js"></script>
 </head>
 <body>
 <!-- Generated from content/*.md by \`node tools/content.mjs\` — edit content/*.md, not this file.
@@ -236,7 +243,10 @@ ${basicOg}
   <nav class="stations" aria-label="Sections">
     ${nav}
   </nav>
-  <a class="cabin-link" href="./" title="Visit the 3D cabin">${CABIN_ICON}<span>3D cabin</span></a>
+  <div class="keys">
+    ${THEME}
+    <a class="cabin-link" href="./" title="Visit the 3D cabin" aria-label="Visit the 3D cabin">${CABIN_ICON}</a>
+  </div>
 </header>
 <div class="banner"><picture><source media="(prefers-color-scheme:dark)" srcset="${srcset("cabin", BANNER_WIDTHS, true)}" sizes="100vw"><img src="assets/cabin-1600.webp" srcset="${srcset("cabin", BANNER_WIDTHS)}" sizes="100vw" width="1600" height="640" alt="A bed alcove, a desk, a great round window onto an alien forest, a robot and a red iron stove."></picture></div>
 <div class="folio">

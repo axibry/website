@@ -44,6 +44,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/cabin.css`, `site/edges.css` | How the HUD, panel and label look. `edges.css` holds their ink lines, drawn by `tools/edges.mjs`: change them there. The back button's drawing is in `index.html` |
 | `content/*.md` | **All the words** (one Markdown file per station, plus posts in `content/writing/*.md`, see below) |
 | `site/basic.html` | Compiled from `content/*.md` by `node tools/content.mjs`, which also writes the menu in `site/index.html`. The panels fetch their text from its `<section id>`s |
+| `site/basic.css`, `site/basic.js` | How `basic.html` and the posts look, and their day/night button, which keeps the same choice as the cabin's (`main.js`). It works by rewriting the `prefers-color-scheme` queries, so night is written once and works without JavaScript |
 | `tools/`, [TOOLS.md](TOOLS.md) | Compiling the words, taking and comparing pictures, filming, timing, listening, testing, and drawing what is committed: which tool to use when, and how |
 | `PERFORMANCE.md` | Benchmarking workflow, active GPU/CPU/compositor optimizations, critical invariants (`gpuTurn`, `outsideVisible`, CSS layers), and rejected ideas |
 | `IDEAS.md` | What was tried for the room's look: what is in, what was turned down, what waits for the owner |
