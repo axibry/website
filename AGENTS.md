@@ -155,7 +155,7 @@ Add `content/writing/<slug>.md` and run `node tools/content.mjs`, then `node too
 
 ## Search engines
 
-`content.mjs` writes `site/sitemap.xml` (the cabin, `basic.html` and every post) and `site/robots.txt` (everything may be crawled) when `SITE_URL` holds the site's address. The deploy takes it from GitHub Pages, so a custom domain set there is picked up by itself at the next deploy. Neither file is committed. Crawlers read `robots.txt` only at the root of a domain: at `<user>.github.io/<repo>/` it does nothing, and the sitemap has to be submitted by hand (Google Search Console).
+`content.mjs` writes `site/sitemap.xml` (the cabin, `basic.html` and every post) and `site/robots.txt` (everything may be crawled) when `SITE_URL` holds the site's address. It then also gives each page its full address (`canonical`, `og:url`) and that of its preview picture (`og:image`, `twitter:image`), which some sites need to show it. The deploy takes it from GitHub Pages, so a custom domain set there is picked up by itself at the next deploy. None of this is committed: after a local run with `SITE_URL`, run `content.mjs` without it, which takes it all out again. Crawlers read `robots.txt` only at the root of a domain: at `<user>.github.io/<repo>/` it does nothing, and the sitemap has to be submitted by hand (Google Search Console).
 
 ## Day and night
 
@@ -213,4 +213,3 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
-- Update `og:image` / `twitter:image` in `site/index.html` and `tools/content.mjs` to absolute URLs once deployed on a domain.

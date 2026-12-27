@@ -2,8 +2,9 @@
 // Writing, newest first. It also writes the cabin's menu (the links in site/index.html). While there are no posts there is no Writing,
 // neither in basic.html nor in the menu, and what isn't in the menu can't be opened in the room either (site/view.js)
 //
-// SITE_URL=https://example.com node tools/content.mjs : also writes site/sitemap.xml and site/robots.txt for search engines. Both need
-// the site's full address, so the deploy makes them (it asks GitHub Pages for the address) and they aren't committed
+// SITE_URL=https://example.com node tools/content.mjs : also writes site/sitemap.xml and site/robots.txt for search engines, and
+// gives every page its own full address and that of its preview picture. The deploy does this (it asks GitHub Pages for the address);
+// none of it is committed. The next run without SITE_URL takes it all out again
 import { Marked } from "marked";
 import fs from "fs";
 import path from "path";
@@ -159,12 +160,21 @@ ${article}
   return { slug, title, date: meta.date || "", html };
 }
 
-// For search engines, once the site's address is known: robots.txt lets them read everything and points to the list of pages
-function forCrawlers(address, posts) {
+// Once the site's address is known: each page says where it is (canonical, og:url), and gives the full address of its preview picture,
+// which some sites that show a card for a link need. robots.txt lets search engines read everything and points to the list of pages
+function withAddress(pages, address) {
   const root = new URL(address.replace(/\/*$/, "/"));
   if (!/^https?:$/.test(root.protocol)) throw new Error(`SITE_URL should start with https://, not "${address}"`);
-  const urls = ["", "basic.html", ...posts.map(p => `writing/${encodeURIComponent(p.slug)}.html`)].map(page => new URL(page, root).href);
+  const urls = [], out = {};
+  for (const [file, html] of Object.entries(pages)) {
+    const url = new URL(file === "index.html" ? "" : file.split("/").map(encodeURIComponent).join("/"), root).href;
+    urls.push(url);
+    out[file] = html
+      .replace(PREVIEW, (_, open, image, close) => open + esc(new URL(image.replaceAll("&amp;", "&"), url).href) + close)
+      .replace(/<meta property="og:type"/, tag => `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" content="${esc(url)}">\n${tag}`);
+  }
   return {
+    ...out,
     "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${new URL("sitemap.xml", root).href}\n`,
     "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -174,21 +184,27 @@ ${urls.map(url => `  <url><loc>${esc(url)}</loc></url>`).join("\n")}
   };
 }
 
+const PREVIEW = /(<meta (?:property="og:image"|name="twitter:image") content=")([^"]*)(">)/g;
+// site/index.html is written by hand but for its menu, so what withAddress() put there in an earlier run has to come out
+const withoutAddress = html => html
+  .replace(/<link rel="canonical"[^>]*>\n|<meta property="og:url"[^>]*>\n/g, "")
+  .replace(PREVIEW, "$1assets/og.jpg$3");
+
 // The site's pages for these posts: { file in site/: its text }. Compiles the main sections, in the order declared by site/stations.js.
 // With the site's address, the files for search engines too
 export function compile(posts, address) {
   posts = [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)); // newest first
   const sections = Object.keys(STATIONS).filter(id => id !== "writing" || posts.length).map(id => compileSection(id, posts));
   const nav = sections.map(s => `<a href="#${esc(s.id)}">${s.icon}<span>${esc(s.label)}</span></a>`).join("\n    ");
-  const cabin = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+  const cabin = withoutAddress(fs.readFileSync(path.join(SITE, "index.html"), "utf8"));
   const menu = /(<nav aria-label="Around the cabin">)[\s\S]*?(\n  <\/nav>)/;
   if (!menu.test(cabin)) throw new Error("site/index.html: can't find the cabin's menu");
-  return {
+  const pages = {
     "index.html": cabin.replace(menu, (_, open, close) => `${open}\n    ${nav}${close}`),
     "basic.html": basicPage(sections, nav),
     ...Object.fromEntries(posts.map(p => [`writing/${p.slug}.html`, p.html])),
-    ...(address ? forCrawlers(address, posts) : {}),
   };
+  return address ? withAddress(pages, address) : pages;
 }
 
 function basicPage(sections, nav) {

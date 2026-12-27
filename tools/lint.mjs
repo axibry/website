@@ -305,7 +305,8 @@ function check(label, problems) {
   }));
 }
 
-// 8. sitemap.xml and robots.txt, which content.mjs writes when it is told the site's address (SITE_URL, in the deploy): every page is listed
+// 8. sitemap.xml and robots.txt, which content.mjs writes when it is told the site's address (SITE_URL, in the deploy): every page is
+// listed, says itself that it is there, and gives the full address of a preview picture
 {
   const probs = [], read = f => (fs.existsSync(path.join(SITE, f)) ? fs.readFileSync(path.join(SITE, f), "utf8") : null);
   const sitemap = read("sitemap.xml"), robots = read("robots.txt");
@@ -318,6 +319,15 @@ function check(label, problems) {
     else {
       for (const p of pages) if (!listed.includes(p)) probs.push(`sitemap.xml doesn't list ${p}`);
       for (const p of listed) if (!pages.includes(p)) probs.push(`sitemap.xml lists ${p}, which isn't a page`);
+      for (const p of pages) {
+        const html = read(decodeURIComponent(p.slice(root.length)) || "index.html").replaceAll("&amp;", "&");
+        for (const tag of ['<link rel="canonical" href="', '<meta property="og:url" content="']) if (html.split(`${tag}${p}"`).length !== 2) probs.push(`${p} should have one ${tag}${p}">`);
+        for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+          const image = html.match(new RegExp(`<meta ${tag} content="([^"]*)"`))?.[1] ?? "";
+          if (!/^https?:/.test(image)) probs.push(`${p}: ${tag} isn't a full address: "${image}"`);
+          else if (image.startsWith(root) && read(decodeURIComponent(image.slice(root.length))) === null) probs.push(`${p}: ${tag} isn't there: ${image}`);
+        }
+      }
     }
     if (!/^User-agent: \*\nAllow: \/$/m.test(robots) || /^Disallow: *\S/m.test(robots)) probs.push("robots.txt doesn't let every crawler in");
   } else if (sitemap || robots || process.env.SITE_URL) probs.push("sitemap.xml or robots.txt is missing (run `node tools/content.mjs` with SITE_URL)");
