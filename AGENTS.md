@@ -25,7 +25,7 @@ The `.glb` carries only shapes, UVs, material *names* and baked light: contact s
 | `site/main.js` | Starts everything: loading, pointer events, and when to draw |
 | `site/lamps.js` | The lights in the room: `DAY` (five) and `NIGHT` (everything that glows) |
 | `site/stage.js` | Renderer, the sun's shadow (the moon's too), materials from `materials.js`, the passes that make a frame |
-| `site/view.js` | The camera's spring, leaning after the pointer, picking and highlighting stations |
+| `site/view.js` | The camera's spring, leaning after the pointer or a finger, picking and highlighting stations |
 | `site/extras.js` | What isn't in the model: sky, the moon's place at night, the projector's orrery, smoke from the censer and the kettle, and the fireflies in the forest at night |
 | `site/moon.js` | Works out the phase of tonight's real moon, for the one outside the window. A `?still` always has a full moon, so that pictures repeat |
 | `site/walker.js` | The beast that walks past the window now and then: its shapes, coat and gait. One mesh, posed by joints |
@@ -63,7 +63,7 @@ node tools/content.mjs                                   # compile content/*.md 
 node tools/compress.mjs                                  # compress cabin.glb (~27 MB -> ~2.9 MB), ~2 s
 node tools/shot.mjs /tmp/previews home,night-home 1600 900 1.25 --fast  # take pictures of it
 node tools/lint.mjs                                      # quick checks, <1 s: after every change
-node tools/check.mjs --fast                              # browser test, ~2 min: before a commit
+node tools/check.mjs --fast                              # browser test, ~3 min: before a commit
 ```
 
 **Read [TOOLS.md](TOOLS.md) before you render, compare, film, time or listen to anything, or show the owner a choice of looks.** It says which tool to use when, and has every command, the names of the views, the URL parameters (`?still`, `?creature`, `?catpose=`, `?lamps` and more), what to do when a tool fails, and the setup for a new machine.
@@ -192,6 +192,18 @@ Dark mode (`prefers-color-scheme`) is night by default, and visitors can also to
 - **The beast is heard through a window.** Its sounds come from the spot on the window it is behind (`entry`), not from where it stands, which is mostly behind the wall. They are dulled as thin old glass dulls, 2 mm (`GLASS`: one fixed shelf that takes the highs down 16 dB and leaves the thud; a 4 mm pane starts an octave lower, and took the middle, where it is heard, as well) and carry a little of the room's echo (`makeEcho`). The first version had a low-pass that opened as the camera came near, as the forest's own still does, and at `about` the beast sounded as if the window were open. The forest's opening is older and deliberate.
 - **The crickets and cats hush for the beast** (`hush()`): by night the crickets sink by 9 dB as it comes, and day or night the cats' purring dips while they wake and crane after it at the window, returning smoothly once it has passed.
 - **Check both day and night mixes.** `orrery` and `robot` get a `nightBoost`, and `window` crossfades to `forest-night.mp3`.
+
+## Looking around
+
+The view leans toward a mouse: the eye moves sideways, by up to 14% of the distance to what it looks at (6% up or down, and half of both at a station), and goes on looking at it. A finger leans it the same way, by dragging: `main.js` tells a swipe from a tap, `drag()` in `view.js` does the rest.
+
+- **To either side, a phone shows no more of the room than a desktop does** (held upright it shows somewhat more of the roof and the floor, leaning or not). This is the owner's choice (December 2026): that part of the room is the one that has been worked out. A first version, which turned freely as far as the trunk and the sun wheels on the left wall, was turned down.
+- **Held upright, a phone sees only 35° of the room**, so there the lean also slides the picture sideways across what a desktop shows, until its edge is where a desktop's is (`WIDE`). Without that the bed and the stove could never be tapped. A mouse doesn't do this, however narrow the window.
+- **The room follows the finger:** a swipe to the right leans to the left and brings in the bed. `SWIPE` pixels lead from the middle to either end, and with that the middle of the room keeps up with the finger on a phone.
+- **The lean stays when the finger lets go**, or nothing that it brought in could be tapped. A station starts straight, and home is found as it was left.
+- Under `prefers-reduced-motion` a mouse doesn't lean the view, and a finger does so without any easing.
+
+After moving the home camera, the bed nook or the trunk, look at both ends of the lean on a phone ([Taking pictures](TOOLS.md#taking-pictures) has the views): it stops just short of the trunk.
 
 ## When frames are drawn
 

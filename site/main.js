@@ -67,11 +67,22 @@ function point({ name = null, who = null, some }) {
   canvas.classList.toggle("hot", !!(name || who));
 }
 
-let down = null, contextLost = false, restoreState = null;
+const TAP = 8; // a press that goes no further than this many pixels is a click
+let down = null, contextLost = false, restoreState = null; // down: the press under way, { id, at: [x, y], drags }
 addEventListener("resize", () => { ui.measure(); if (!contextLost) { resize(); awake = true; } });
 // a still is a fixed picture: a real pointer over a visible window (shot.mjs on the GPU) must not lean the camera or highlight
 canvas.addEventListener("pointermove", e => {
-  if (STILL || e.pointerType !== "mouse") return;
+  if (STILL) return;
+  if (e.pointerType !== "mouse") { // a finger, or a pen, isn't anywhere before it touches: it drags the room along
+    if (down?.id !== e.pointerId) return;
+    const x = e.clientX - down.at[0], y = e.clientY - down.at[1];
+    if (!down.drags && Math.hypot(x, y) < TAP) return;
+    down.drags = true;
+    down.at = [e.clientX, e.clientY];
+    view.drag(x, y);
+    awake = true;
+    return;
+  }
   view.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   awake = true;
   point(under(e));
@@ -86,12 +97,13 @@ canvas.addEventListener("pointerleave", e => {
 });
 canvas.addEventListener("pointerdown", e => {
   if (!e.isPrimary || e.button !== 0) return;
-  down = [e.pointerId, e.clientX, e.clientY];
+  if (document.documentElement.classList.contains("loading")) return; // the loading screen lets presses through
+  down = { id: e.pointerId, at: [e.clientX, e.clientY] };
 });
-canvas.addEventListener("pointercancel", e => { if (down?.[0] === e.pointerId) down = null; });
+canvas.addEventListener("pointercancel", e => { if (down?.id === e.pointerId) down = null; });
 canvas.addEventListener("pointerup", e => {
-  if (down?.[0] !== e.pointerId) return;
-  if (e.button === 0 && Math.hypot(e.clientX - down[1], e.clientY - down[2]) < 8) { // a click, not a drag
+  if (down?.id !== e.pointerId) return;
+  if (e.button === 0 && !down.drags && Math.hypot(e.clientX - down.at[0], e.clientY - down.at[1]) < TAP) { // a click, not a drag
     const { name, who, some } = under(e);
     if (who) {
       some.call(who);
