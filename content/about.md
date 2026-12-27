@@ -12,3 +12,9 @@ Some publications that credit me:
 - [AlphaGeometry/AlphaProof IMO silver medal](https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/) <small>2024, acknowledged</small>
 
 In my spare time, I like to explore books and music and play around with ways to discover more of them with LLMs.
+
+Some books I like:
+
+- [The Book of the New Sun](https://en.wikipedia.org/wiki/The_Book_of_the_New_Sun)
+- [Two Years Before the Mast](https://en.wikipedia.org/wiki/Two_Years_Before_the_Mast)
+- [The Belkin Tales](https://en.wikipedia.org/wiki/The_Belkin_Tales)
