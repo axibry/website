@@ -153,6 +153,10 @@ Add `content/writing/<slug>.md` and run `node tools/content.mjs`, then `node too
 
 **No posts, no Writing.** While `content/writing/` holds no Markdown, `content.mjs` leaves Writing out of `basic.html` and out of both menus, and the room follows its menu (`view.js`): the desk doesn't light up or open, and `#writing` leads home. The first post brings it all back, in the deploy too. `check.mjs` tests both ways, whatever posts there are. `og.jpg` shows the cabin's menu, so run `node tools/art.mjs og` when Writing comes or goes.
 
+## Search engines
+
+`content.mjs` writes `site/sitemap.xml` (the cabin, `basic.html` and every post) and `site/robots.txt` (everything may be crawled) when `SITE_URL` holds the site's address. It then also gives each page its full address (`canonical`, `og:url`) and that of its preview picture (`og:image`, `twitter:image`), which some sites need to show it. The deploy takes it from GitHub Pages, so a custom domain set there is picked up by itself at the next deploy. None of this is committed: after a local run with `SITE_URL`, run `content.mjs` without it, which takes it all out again. Crawlers read `robots.txt` only at the root of a domain: at `<user>.github.io/<repo>/` it does nothing, and the sitemap has to be submitted by hand (Google Search Console).
+
 ## Day and night
 
 Dark mode (`prefers-color-scheme`) is night by default, and visitors can also toggle manually via the HUD `#theme` button (`data-theme="day"|"night"` on `<html>`; OS scheme changes clear the manual override). The button's choice is kept for the next visit (`localStorage`, `cabin-theme`) as long as it differs from the system's mode; `main.js` keeps it, and a script in the head of `index.html` reads it before anything is drawn, so the loading screen opens in it too. A `?still` ignores it. `shared.night` eases from 0 (day) to 1 (night) over `DUSK` seconds, or snaps at once under `prefers-reduced-motion`. `main.js` sets it and the shaders blend by it. `basic.html` shows the `-night` pictures through `<picture>`, and the panel has dark colours in `cabin.css` (driven by both `prefers-color-scheme:dark` and `[data-theme="night"]`).
@@ -209,4 +213,3 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
 - Most of the text in `content/*.md`.
-- Update `og:image` / `twitter:image` in `site/index.html` and `tools/content.mjs` to absolute URLs once deployed on a domain.

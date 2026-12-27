@@ -4,6 +4,9 @@ node_modules
 __pycache__/
 # copyrighted reference images: other people's art, kept on this machine only
 /refs/copyrighted/
+# made by tools/content.mjs when it knows the site's address (SITE_URL), as in the deploy
+/site/sitemap.xml
+/site/robots.txt
 # rebuilt by scene/build.py
 *.blend
 *.blend1

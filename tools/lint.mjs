@@ -305,5 +305,34 @@ function check(label, problems) {
   }));
 }
 
+// 8. sitemap.xml and robots.txt, which content.mjs writes when it is told the site's address (SITE_URL, in the deploy): every page is
+// listed, says itself that it is there, and gives the full address of a preview picture
+{
+  const probs = [], read = f => (fs.existsSync(path.join(SITE, f)) ? fs.readFileSync(path.join(SITE, f), "utf8") : null);
+  const sitemap = read("sitemap.xml"), robots = read("robots.txt");
+  if (sitemap && robots) {
+    const root = robots.match(/^Sitemap: (https?:\/\/.+\/)sitemap\.xml$/m)?.[1];
+    const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1].replaceAll("&amp;", "&"));
+    const posts = fs.existsSync(path.join(SITE, "writing")) ? fs.readdirSync(path.join(SITE, "writing")).filter(f => f.endsWith(".html")) : [];
+    const pages = ["", "basic.html", ...posts.map(f => `writing/${encodeURIComponent(f.slice(0, -5))}.html`)].map(p => new URL(p, root ?? "http://none/").href);
+    if (!root) probs.push("robots.txt doesn't give the sitemap's full address");
+    else {
+      for (const p of pages) if (!listed.includes(p)) probs.push(`sitemap.xml doesn't list ${p}`);
+      for (const p of listed) if (!pages.includes(p)) probs.push(`sitemap.xml lists ${p}, which isn't a page`);
+      for (const p of pages) {
+        const html = read(decodeURIComponent(p.slice(root.length)) || "index.html").replaceAll("&amp;", "&");
+        for (const tag of ['<link rel="canonical" href="', '<meta property="og:url" content="']) if (html.split(`${tag}${p}"`).length !== 2) probs.push(`${p} should have one ${tag}${p}">`);
+        for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+          const image = html.match(new RegExp(`<meta ${tag} content="([^"]*)"`))?.[1] ?? "";
+          if (!/^https?:/.test(image)) probs.push(`${p}: ${tag} isn't a full address: "${image}"`);
+          else if (image.startsWith(root) && read(decodeURIComponent(image.slice(root.length))) === null) probs.push(`${p}: ${tag} isn't there: ${image}`);
+        }
+      }
+    }
+    if (!/^User-agent: \*\nAllow: \/$/m.test(robots) || /^Disallow: *\S/m.test(robots)) probs.push("robots.txt doesn't let every crawler in");
+  } else if (sitemap || robots || process.env.SITE_URL) probs.push("sitemap.xml or robots.txt is missing (run `node tools/content.mjs` with SITE_URL)");
+  check(sitemap ? "sitemap & robots.txt" : "sitemap & robots.txt (not made: no SITE_URL)", probs);
+}
+
 console.log(bad ? `${bad} failed` : "all ok");
 process.exit(bad ? 1 : 0);

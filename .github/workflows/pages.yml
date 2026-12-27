@@ -28,13 +28,16 @@ jobs:
           cache: npm
           cache-dependency-path: tools/package-lock.json
       - run: npm --prefix tools ci
-      - run: node tools/content.mjs
-      - run: node tools/lint.mjs
+      # the site's address, with a custom domain if there is one: the sitemap and robots.txt need it
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: node tools/content.mjs && node tools/lint.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
       # don't publish a site whose navigation is broken
       - run: npx --prefix tools playwright-core install --with-deps chromium-headless-shell
       - run: node tools/check.mjs
         timeout-minutes: 10
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
