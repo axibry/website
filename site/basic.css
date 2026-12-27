@@ -1,6 +1,6 @@
 @import "fonts.css";
 :root{
-  color-scheme:light dark;
+  color-scheme:light;
   --outer:#2c163a;
   --paper:#fdf0d8;
   --paper2:#f5dfba;
@@ -23,8 +23,10 @@
   --divider:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='22' viewBox='0 0 260 22'%3E%3Cg fill='none' stroke='%2321102b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11h72M186 11h72' stroke-opacity='.45'/%3E%3Ccircle cx='88' cy='11' r='4.2' fill='%23fdf0d8'/%3E%3Cpath d='M105 6.8a4.2 4.2 0 1 0 0 8.4 3.1 3.1 0 0 1 0-8.4z' fill='%2321102b'/%3E%3Cpath d='M130 2.5L139.5 11 130 19.5 120.5 11z' fill='%23ffb938'/%3E%3Cpath d='M130 6.5L134.5 11 130 15.5 125.5 11z' fill='%23c9304a' stroke='none'/%3E%3Cpath d='M155 6.8a4.2 4.2 0 1 1 0 8.4 3.1 3.1 0 0 0 0-8.4z' fill='%2321102b'/%3E%3Ccircle cx='172' cy='11' r='4.2' fill='%231f8f92'/%3E%3C/g%3E%3C/svg%3E");
   --bullet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 1L11 6 6 11 1 6z' fill='%23ffb938' stroke='%2321102b' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='6' cy='6' r='1.7' fill='%23c9304a'/%3E%3C/svg%3E");
 }
+/* for night. The button rewrites every query like this one (basic.js), so keep each a rule of its own, with nothing else in its condition */
 @media (prefers-color-scheme:dark){
   :root{
+    color-scheme:dark;
     --outer:#120718;
     --paper:#23122f;
     --paper2:#2f1940;
@@ -122,26 +124,31 @@ body{
 .stations a:hover svg{stroke:#21102b}
 .stations a:hover svg .f{fill:#21102b}
 
-.cabin-link{
-  display:inline-flex;
-  align-items:center;
-  gap:.42rem;
-  padding:.36rem .78rem;
+/* ---- day or night, and the way back to the cabin: two keys at the end of the masthead ---- */
+.keys{display:flex;gap:.6rem;margin-left:auto}
+#theme,.cabin-link{
+  display:grid;
+  place-items:center;
+  width:38px;height:38px;
+  padding:0;
   background:var(--amber);
   color:#21102b;
   border:2px solid #0d0414;
   box-shadow:2px 2px 0 #0d0414;
-  font:400 1.15rem/1 "Londrina Solid","Alegreya Sans",sans-serif;
-  text-decoration:none;
-  white-space:nowrap;
+  cursor:pointer;
   transition:transform .12s,background .12s,color .12s,border-color .12s;
 }
-.cabin-link svg{
-  width:18px;height:18px;flex:none;
+#theme[hidden]{display:none}
+#theme{background:#311842;color:var(--amber);border-color:rgba(255,185,56,.45)}
+#theme:focus-visible,.cabin-link:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+#theme .sun,#theme.night .moon{display:none}
+#theme.night .sun{display:block}
+#theme svg,.cabin-link svg{
+  width:22px;height:22px;
   fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;
 }
 .cabin-link svg .f{fill:currentColor;stroke:none}
-.cabin-link:hover{
+#theme:hover,.cabin-link:hover{
   background:var(--cream);
   color:#21102b;
   border-color:#0d0414;
@@ -387,7 +394,6 @@ body.post article figure,body.post article p>img{
 }
 @media (max-width:600px){
   .masthead{gap:.7rem .75rem}
-  .cabin-link{padding:.34rem .62rem;font-size:1.05rem}
   .stations{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
   .stations:has(a:nth-child(4):last-child){grid-template-columns:repeat(2,1fr)} /* four, while there is no Writing */
   .stations a{justify-content:center;padding:.4rem .35rem;font-size:1.02rem}
@@ -397,6 +403,7 @@ body.post article figure,body.post article p>img{
   .pictured .sec-icon{width:32px;height:32px}
   .pictured .sec-icon svg{width:19px;height:19px}
 }
+@media (max-width:345px){.masthead h1,.masthead .site-name{font-size:1.6rem}} /* or the keys drop to a line of their own */
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *{transition-duration:0s!important}
@@ -404,7 +411,7 @@ body.post article figure,body.post article p>img{
 @media print{
   body{background:#fff;color:#000;padding:0}
   .folio{border:0;box-shadow:none;max-width:none}
-  section::before,.folio::after,.pic,.stations,.cabin-link,.tailpiece{display:none}
+  section::before,.folio::after,.pic,.stations,.keys,.tailpiece{display:none}
   .masthead{background:#fff;color:#000;border-bottom:2px solid #000;padding:0 0 .75rem}
   .masthead h1,.masthead .site-name{color:#000}
 }

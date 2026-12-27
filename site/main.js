@@ -175,6 +175,12 @@ function choose(night) {
 }
 themeBtn?.addEventListener("click", () => choose(!wantNight()));
 dark.addEventListener("change", () => choose(null));
+addEventListener("pageshow", e => { // back from a plain page (basic.js), where the choice may have been changed
+  if (!e.persisted) return;
+  let kept = null;
+  try { kept = localStorage.getItem(CHOICE); } catch {}
+  choose(kept ? kept === "night" : null);
+});
 
 // Returns true while it is getting dark or light
 function turn(dt, snap) {

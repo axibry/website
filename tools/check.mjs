@@ -7,7 +7,7 @@
 //   calm   reduced motion, and the site without a post
 //   phone  a small upright screen and real touches
 //   idle   how often it draws, a cat, the robot, and the site with a post
-//   plain  basic.html and the writing posts without JavaScript, in seconds: for changes to them alone (--lofi means the same)
+//   plain  basic.html and the writing posts, without JavaScript and with their #theme, in seconds: for changes to them alone (--lofi means the same)
 //
 // What it finds must not depend on how fast the computer is, so nothing here waits for a while and then looks:
 // - What the page does by itself (the camera's flights, the dusk, the cats) follows the page's clock, which is worked by hand (handClock).
@@ -364,6 +364,13 @@ async function sound() {
   await page.click("#theme"); // not sooner: any click after a reload also wakes the sound
   const left = await page.evaluate(() => localStorage.getItem("cabin-theme"));
   check("#theme forgets the choice once it is taken back", left === null, String(left));
+  const back = await page.evaluate(() => ["night", null].map(kept => {
+    if (kept) localStorage.setItem("cabin-theme", kept);
+    else localStorage.removeItem("cabin-theme");
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); // as the Back button does
+    return document.documentElement.dataset.theme ?? null;
+  }));
+  check("back from a plain page, the cabin takes up the choice made there", back[0] === "night" && back[1] === null, JSON.stringify(back));
 
   // The beast outside is heard as its feet land (visit.js), and not while it is away: recorded offline, as listen.mjs does
   const tread = await page.evaluate(async () => {
@@ -683,7 +690,7 @@ async function idle() {
   check("idle writing desk throttles to ~30 fps", desk.fps >= 25 && desk.fps <= 35, `fps=${desk.fps}`);
 }
 
-// ---- basic.html and the compiled posts, without JavaScript. No timer runs and no event comes on such a page, so what it waits for is
+// ---- basic.html and the compiled posts, first without JavaScript. No timer runs and no event comes on such a page, so what it waits for is
 // asked for from here
 async function plain() {
   const ctx = await b.newContext({ viewport: { width: 1200, height: 800 }, javaScriptEnabled: false }), page = await ctx.newPage();
@@ -722,6 +729,52 @@ async function plain() {
       withOne.sections === "about projects writing links colophon" && withOne.menu === withOne.sections,
     JSON.stringify({ without, withOne })
   );
+  check("the plain pages have no dead #theme without JavaScript", await page.evaluate(() => getComputedStyle(document.getElementById("theme")).display === "none"));
+
+  // With JavaScript the button turns all of the page, pictures too, whatever the system's mode; the choice goes along to a post; and
+  // taking it back, or a change of the system's mode, forgets it
+  for (const system of ["light", "dark"]) {
+    const page = await b.newPage({ colorScheme: system });
+    page.setDefaultTimeout(limit);
+    watch(page);
+    const other = { light: "dark", dark: "light" }[system], name = { light: "day", dark: "night" };
+    const is = async want => {
+      const seen = () => {
+        const style = getComputedStyle(document.documentElement), theme = document.getElementById("theme"), banner = document.querySelector(".banner img");
+        return JSON.stringify({
+          scheme: style.colorScheme,
+          paper: style.getPropertyValue("--paper"),
+          button: theme.offsetWidth > 0 && theme.title,
+          banner: banner && banner.currentSrc.includes("-night"),
+          kept: localStorage.getItem("cabin-theme"),
+        });
+      };
+      const night = want.scheme === "dark", all = JSON.stringify({
+        scheme: want.scheme, paper: night ? "#23122f" : "#fdf0d8", button: night ? "Switch to day" : "Switch to night",
+        banner: want.post ? null : night, kept: want.kept ? name[want.scheme] : null,
+      });
+      await until(page, ([seen, all]) => eval(seen)() === all, [`(${seen})`, all]);
+      const got = await page.evaluate(seen);
+      return got === all ? "" : `${got} should be ${all}`;
+    };
+    const wrong = [];
+    await page.goto(U + "one-post/basic.html");
+    wrong.push(await is({ scheme: system }));
+    await page.click("#theme");
+    wrong.push(await is({ scheme: other, kept: true }));
+    await page.goto(`${U}one-post/writing/${POST}.html`);
+    wrong.push(await is({ scheme: other, kept: true, post: true }));
+    await page.click("#theme");
+    wrong.push(await is({ scheme: system, post: true }));
+    await page.goto(U + "one-post/basic.html");
+    await page.click("#theme");
+    await page.emulateMedia({ colorScheme: other });
+    wrong.push(await is({ scheme: other }));
+    await page.emulateMedia({ colorScheme: system });
+    wrong.push(await is({ scheme: system }));
+    check(`#theme turns the plain pages, on a ${system} system`, !wrong.some(Boolean), wrong.filter(Boolean).join(" | "));
+    await page.close();
+  }
 }
 
 // ---- all of them, or those that were asked for
