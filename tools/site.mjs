@@ -78,9 +78,10 @@ export function rolls(names) {
   return Object.values(byPage).map(roll => roll.sort((a, b) => !!view(a).eye - !!view(b).eye));
 }
 
-// Still pictures of a roll of views, as a visitor's window of that size would show them: yields [name, PNG]
-export async function* photograph(browser, site, roll, width, height, ss) {
-  const p = await browser.newPage({ viewport: { width: +width, height: +height }, colorScheme: view(roll[0]).colorScheme });
+// Still pictures of a roll of views, as a visitor's window of that size would show them: yields [name, PNG]. dpr: how many pixels the
+// screen has to one of the window's
+export async function* photograph(browser, site, roll, width, height, ss, dpr = 1) {
+  const p = await browser.newPage({ viewport: { width: +width, height: +height }, deviceScaleFactor: +dpr, colorScheme: view(roll[0]).colorScheme });
   p.on("console", m => { if (["error", "warning"].includes(m.type()) && !/ReadPixels|404/.test(m.text())) console.log(m.type(), m.text().slice(0, 1500)); });
   p.on("pageerror", e => console.log("PAGEERROR", e.message));
   try {

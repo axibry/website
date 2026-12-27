@@ -1,4 +1,4 @@
-// node tools/compare.mjs out-dir view[,view] version[=label] version[=label] […] [--size 1600x900] [--ss 2] [--title "…"] [--fast|--gpu] :
+// node tools/compare.mjs out-dir view[,view] version[=label] version[=label] […] [--size 1600x900] [--ss 2] [--dpr 1] [--title "…"] [--fast|--gpu] :
 // the same views of two or more versions of the site. Prints how far each version's pictures are from the first one's, and
 // makes out-dir/index.html, a page to compare them on: drag a divider, side by side, or only what changed. It needs nothing
 // but its folder, so it can be sent or put online as it is. A version is a branch, tag or commit, or a folder ("." is this one);
@@ -9,7 +9,7 @@ import path from "path";
 import { launch, argv, option, FAST } from "./browser.mjs";
 import { git, photograph, REPO, rolls, serve, view } from "./site.mjs";
 
-const [width, height] = option("--size", "1600x900").split("x").map(Number), ss = option("--ss", 2), title = option("--title", "Side by side");
+const [width, height] = option("--size", "1600x900").split("x").map(Number), ss = option("--ss", 2), dpr = option("--dpr", 1), title = option("--title", "Side by side");
 const [,, out, views, ...named] = argv;
 if (named.length < 2) throw new Error("name at least two versions: node tools/compare.mjs out-dir view[,view] version[=label] version[=label]");
 const versions = named.map(v => {
@@ -54,7 +54,7 @@ const shots = new Map(), jobs = rolls(views.split(",")).flatMap(roll => versions
 await Promise.all(Array.from({ length: FAST ? 2 : 1 }, async () => {
   for (let job; (job = jobs.shift()); ) {
     const [roll, { site, slug }] = job;
-    for await (const [name, png] of photograph(browser, site, roll, width, height, ss)) shots.set(name + slug, png);
+    for await (const [name, png] of photograph(browser, site, roll, width, height, ss, dpr)) shots.set(name + slug, png);
   }
 }));
 for (const name of views.split(",")) {
