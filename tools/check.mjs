@@ -532,6 +532,15 @@ try {
       await expect("a tap on the bed", "links", "#links", mob);
       await mob.tap("#panel .close"); // a click would bring a mouse, and the view leans after that
       check("back home, the view is as the finger left it", await there(), String(await mob.evaluate(() => CABIN.cam.position.x)));
+
+      // A mouse leans a window of this shape just as far: how much the view turns depends on the window, not on what leads it
+      const looks = () => mob.evaluate(() => CABIN.cam.getWorldDirection(CABIN.cam.position.clone()).x);
+      const byFinger = await looks();
+      await mob.mouse.move(389, 400);
+      await until(mob, () => CABIN.cam.position.x - CABIN.places.home.eye.x > 0.69, null, 30000);
+      await mob.mouse.move(0, 400);
+      await there();
+      check("a mouse leans a narrow window as far as a finger does", Math.abs((await looks()) - byFinger) < 0.02, `${byFinger} by finger, ${await looks()} by mouse`);
       await mob.close();
     }
 
