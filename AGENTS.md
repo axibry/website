@@ -202,6 +202,7 @@ The view leans toward a mouse: the eye moves sideways, by up to 14% of the dista
 - **The room follows the finger:** a swipe to the right leans to the left and brings in the bed. `SWIPE` pixels lead from the middle to either end, and with that the middle of the room keeps up with the finger on a phone.
 - **The lean stays when the finger lets go**, or nothing that it brought in could be tapped. A station starts straight, and home is found as it was left.
 - Under `prefers-reduced-motion` a mouse doesn't lean the view, and a finger does so without any easing.
+- **On the way to the window the lens stays as it is.** A narrow picture takes a wider lens at a station, or the place wouldn't fit beside its panel. Through the window one sees far, and there it showed: the moon shrank to half its size while the window grew. So at About a narrow picture keeps the lens of home, and the camera stops further back (`pane` in `stations.js`, `fillFrame` in `view.js`). Only the camera does: the sound is heard from the station's usual place (`view.ear`), or the fire would drown the forest.
 
 After moving the home camera, the bed nook or the trunk, look at both ends of the lean on a phone ([Taking pictures](TOOLS.md#taking-pictures) has the views): it stops just short of the trunk.
 

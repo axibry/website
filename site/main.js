@@ -197,7 +197,7 @@ function draw(t, snap, maxDt = 0.1, track = false) {
   cats?.step(moment, dt, cam.position, STILL || calm.matches, shared.carried.value);
   robot?.step(moment, dt, cam.position, view.goal, STILL || calm.matches);
   awake = view.step(dt, snap) || turning;
-  sound.listen(cam, shared.night.value);
+  sound.listen(view.ear, cam, shared.night.value);
   if (track) paintTracked();
   else paint();
 }

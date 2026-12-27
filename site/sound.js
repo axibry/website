@@ -832,10 +832,10 @@ export function makeSound(button, only = null) {
       if (wake) return "waiting";
       return ctx?.state === "running" ? "on" : "suspended";
     },
-    listen(cam, night) {
-      lastEye.copy(cam.position);
+    listen(ear, cam, night) {
+      lastEye.copy(ear);
       cam.getWorldDirection(tmpAt);
-      lastAt.copy(cam.position).add(tmpAt);
+      lastAt.copy(ear).add(tmpAt);
       lastNight = night;
       if (graph && ctx?.state === "running") {
         graph.update(lastEye, lastAt, night, false);
