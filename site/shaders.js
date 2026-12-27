@@ -131,6 +131,9 @@ uniform vec2 starCfg;
 #if KIND==11
 uniform vec3 hues[HUES];
 #endif
+#ifdef HELD
+uniform mat4 held; // from where it is now to where it was modelled
+#endif
 ${NOISE}
 #if IS_SKY==1
 ${SHOOTING_STAR}
@@ -214,7 +217,12 @@ void main(){
  if(night>0.){ vec4 st=shootingStar(normalize(vP-cameraPosition)); lit=mix(lit,st.rgb,st.a*night); }
  oC=vec4(lit,1.); oN=vec4(N,60.); oI=vec4(id,251./255.,.5,1.); return;
 #else
+#ifdef HELD
+ vec3 at=(held*vec4(vP,1.)).xyz,a=abs(mat3(held)*N); // on what is turned as a whole (robot.js), the strokes stay where they were drawn
+ vec2 p=a.y>a.x&&a.y>a.z?at.xz:a.x>a.z?at.zy:at.xy;
+#else
  vec3 a=abs(N); vec2 p=a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy;
+#endif
 #if KIND==1
  vec2 q=vec2(vUv.x*1.1,vUv.y*13.)+id*40.; float n=q.x*3.2+fbm(q*vec2(.9,.4)+vec2(0.,fbm(q*.5)*1.6))*4.; /* grain runs along the board, wavering, rather than closing into rings */ float f=fine(q,.55);
  float br=step(.42,vn(vec2(vUv.x*3.+id*9.,floor(n)*3.7))); ink=ln(fract(n)-.5,w*.7)*f*br*.85;

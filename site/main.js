@@ -12,6 +12,7 @@ import { places, makeView } from "./view.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
 import { makeCats, RIG } from "./cats.js";
+import { makeRobot } from "./robot.js";
 
 const MOMENT = 3.2;       // the time shown in stills, and to visitors who asked for less motion
 const IDLE = 1000 / 30;   // ms between frames when smoke, fire, orrery, terminal or night stars move
@@ -24,7 +25,7 @@ const LIVE_NIGHT = new Set(["home", "about", "projects", "writing", "links", "co
 function idleMs(t) {
   const g = view.goal;
   if ((shared.night.value > 0 ? LIVE_NIGHT : LIVE_DAY).has(g)) return IDLE;
-  if (g === "colophon" && passing(t)) return IDLE; // the beast outside, in the corner of the window
+  if (g === "colophon" && (passing(t) || robot?.busy(t))) return IDLE; // the beast outside, in the corner of the window, or the robot stirs
   return Infinity;
 }
 
@@ -173,7 +174,7 @@ function turn(dt, snap) {
 }
 
 // ---- drawing
-let before = 0, cats = null;
+let before = 0, cats = null, robot = null;
 function draw(t, snap, maxDt = 0.1, track = false) {
   const moment = calm.matches ? MOMENT : t;
   shared.time.value = moment;
@@ -182,6 +183,7 @@ function draw(t, snap, maxDt = 0.1, track = false) {
   const turning = turn(dt, snap);
   animate(moment);
   cats?.step(moment, dt, cam.position, STILL || calm.matches, shared.carried.value);
+  robot?.step(moment, dt, cam.position, view.goal, STILL || calm.matches);
   awake = view.step(dt, snap) || turning;
   sound.listen(cam, shared.night.value);
   if (track) paintTracked();
@@ -306,6 +308,8 @@ async function start() {
   room.traverse(o => { if (o.isMesh && o.material.name === "o_ground") settle(o); });
   const castNothing = [sky, walker]; // nor does the forest outside
   room.traverse(o => { if (o.isMesh && o.material.name.startsWith("o_")) castNothing.push(o); });
+  robot = makeRobot(room);
+  if (robot) folk.push(robot);
   castSun(castNothing);
   setProgress(0.84);
   if (step) await step();
@@ -387,6 +391,7 @@ window.CABIN = {
   get night() { return shared.night.value; },
   get frames() { return baseFrames === null ? 0 : renderer.info.render.frame - baseFrames; },
   get sound() { return sound.state; },
+  get robot() { return robot?.head; },
   audio: sound.debug,
 };
 

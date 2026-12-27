@@ -59,7 +59,7 @@ const MOODS = {
 };
 
 // A seeded stream of random numbers, so a recording replays the same
-function stream(seed) {
+export function stream(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -67,21 +67,21 @@ function stream(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const dof = () => ({ x: 0, v: 0, g: 0 });
+export const dof = () => ({ x: 0, v: 0, g: 0 });
 // a critically damped spring: o.x follows g at pace w (1/s), as the camera does in view.js
-function chase(o, g, w, dt) {
+export function chase(o, g, w, dt) {
   const d = o.x - g, q = (o.v + w * d) * dt, e = Math.exp(-w * dt);
   o.x = g + (d + q) * e;
   o.v = (o.v - w * q) * e;
 }
 // a springier one, which overshoots a little and settles (damping z < 1): ears, the end of a tail
-function bounce(o, g, w, z, dt) {
+export function bounce(o, g, w, z, dt) {
   for (let n = Math.ceil(dt / 0.004), h = dt / n; n-- > 0;) {
     o.v += (-w * w * (o.x - g) - 2 * z * w * o.v) * h;
     o.x += o.v * h;
   }
 }
-const smooth = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+export const smooth = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const between = (r, [a, b]) => a + (b - a) * r();
 function pick(r, weights) {

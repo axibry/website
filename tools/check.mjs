@@ -507,15 +507,16 @@ try {
       );
 
       // Static station (#colophon in daytime) should draw 0 frames once settled. It does draw while the beast outside goes by
-      // its corner of the window (walker.js), so wait for a second without a frame first; again if he walks in just then
+      // its corner of the window (walker.js), and while the robot stirs (robot.js), as it does for a visitor: wait for a second
+      // without a frame first; again if either begins just then
       await fp.click('#hud a[href="#colophon"]');
       const dfStatic = await fp.evaluate(() => {
         window.__tick(80, 100);
         let drawn = 1;
         for (let tries = 0; tries < 3 && drawn; tries++) {
-          for (let a = -1, s = 0; a !== CABIN.frames && s < 40; s++) {
+          for (let a = -1, s = 0; a !== CABIN.frames && s < 60; s++) {
             a = CABIN.frames;
-            window.__tick(1, 1000);
+            window.__tick(10, 100);
           }
           const a = CABIN.frames;
           window.__tick(120, 1000 / 60);
@@ -524,6 +525,33 @@ try {
         return drawn;
       });
       check("idle static station (#colophon) draws 0 frames", dfStatic === 0, `passes/2s=${dfStatic}`);
+
+      // A click on the robot wakes it: it lifts its head, frames are drawn for that, and when it has nodded off again they stop.
+      // With a finger, after ten seconds without a frame: a mouse has the page draw as it comes, and hides it if the robot's clock stood still
+      const face = await fp.evaluate(async () => {
+        const v = (await import("./common.js")).P(1.93, 2.25, 0.86).project(CABIN.cam);
+        return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+      });
+      const woken = await fp.evaluate(([passes, clientX, clientY]) => {
+        const second = () => {
+          const a = CABIN.frames;
+          window.__tick(30, 1000 / 30);
+          return (CABIN.frames - a) / passes;
+        };
+        window.__tick(80, 100);
+        for (const type of ["pointerdown", "pointerup"]) {
+          document.getElementById("gl").dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 7, isPrimary: true, clientX, clientY }));
+        }
+        window.__tick(20, 100);
+        const up = { fps: second(), lift: CABIN.robot.pitch };
+        window.__tick(180, 100);
+        return { up, asleep: { fps: second(), lift: CABIN.robot.pitch }, goal: CABIN.goal };
+      }, [passes, ...face]);
+      check(
+        "a click wakes the robot, and it nods off again",
+        woken.goal === "colophon" && woken.up.fps > 25 && woken.up.lift > 0.15 && woken.asleep.fps === 0 && woken.asleep.lift < 0,
+        JSON.stringify(woken)
+      );
 
       // Writing desk (#writing in daytime) should tick at IDLE (~30 fps)
       await fp.click('#hud a[href="#writing"]');

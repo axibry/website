@@ -538,6 +538,15 @@ export function warmup(step) {
       uniforms: shared,
     }));
   }
+  for (const kind of [5, 6]) { // the robot's head (robot.js)
+    add(new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      defines: { KIND: kind, OUTSIDE: 0, IS_SKY: 0, HELD: 1 },
+      vertexShader: vert,
+      fragmentShader: frag,
+      uniforms: shared,
+    }));
+  }
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
     add(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
