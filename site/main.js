@@ -371,9 +371,10 @@ async function start() {
   setProgress(1);
   load.remove();
   await ui.ready;
-  if (query.has("lit")) {
-    view.light(query.get("lit"));
-    ui.mark(query.get("lit"));
+  const lit = query.get("lit");
+  if (places[lit]) {
+    view.light(lit);
+    ui.mark(lit);
   }
   baseFrames = renderer.info.render.frame;
   draw(MOMENT, true);

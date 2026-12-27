@@ -63,6 +63,7 @@ export function view(name) {
     colorScheme: night ? "dark" : "light",
     address: params + (eye ? `&eye=${eye}&at=${at}` : "") + (station ? `#${station}` : ""),
     station, params, eye, at, time,
+    needs: station ?? (lit ? v.slice(4) : null), // the station that has to be there for it
   };
 }
 
@@ -84,11 +85,14 @@ export async function* photograph(browser, site, roll, width, height, ss) {
   p.on("pageerror", e => console.log("PAGEERROR", e.message));
   try {
     for (const name of roll) {
-      const { address, eye, at, time } = view(name), open = name !== roll[0] && (await p.evaluate(() => !!window.CABIN?.shoot)); // old versions of the site can't
+      const { address, eye, at, time, needs } = view(name), open = name !== roll[0] && (await p.evaluate(() => !!window.CABIN?.shoot)); // old versions of the site can't
       if (!open) {
         await p.goto(`${site.url}?still&ss=${ss}${address}`);
         await p.waitForFunction("window.READY", null, { timeout: 240000 });
         await p.waitForTimeout(1000);
+        if (needs && (await p.evaluate(name => !!window.CABIN?.places && !CABIN.places[name], needs))) {
+          throw new Error(`there is no ${needs} in this version${needs === "writing" ? ": it has no posts" : ""}`);
+        }
       }
       if (open || time !== undefined) await p.evaluate(shot => CABIN.shoot(...shot), [eye, at, time]);
       yield [name, await p.screenshot({ timeout: 120000 })];

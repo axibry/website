@@ -3,7 +3,7 @@
 A personal website set in a cel-shaded cabin in an alien forest.
 
 - `site/` is the whole website: static files, no build step. Serve it with `python3 -m http.server -d site 8080`.
-- `content/*.md` holds all the words. `node tools/content.mjs` compiles them into `site/basic.html`, which the cabin's panels read. Posts go in `content/writing/`.
+- `content/*.md` holds all the words. `node tools/content.mjs` compiles them into `site/basic.html`, which the cabin's panels read. Posts go in `content/writing/`; the Writing section is there only while there are some.
 - `site/stations.js` says where each station is, where the camera stands, and what can be clicked.
 - `site/materials.js` is the palette, `site/shaders.js` the cel shading and ink, `site/textures.js` the textiles. `site/script.js` is the script round the window: `SCRIPT.md` says how to change its words.
 - `scene/build.py` models the room in Blender and writes `site/assets/cabin.glb`. Run `.venv-blender/bin/python scene/build.py` (Python 3.13, `bpy==5.2.5`), then `node tools/compress.mjs`.

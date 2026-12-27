@@ -162,30 +162,30 @@ function check(label, problems) {
 // 4. Station & content sync across stations.js, index.html, content/*.md, basic.html, and writing/*.html
 {
   const probs = [];
-  const ids = Object.keys(STATIONS);
-  const indexHtml = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
-  const navBlock = indexHtml.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] || "";
-  const navIds = [...navBlock.matchAll(/href="#([A-Za-z0-9_-]+)"/g)].map(m => m[1]);
-  if (navIds.join(",") !== ids.join(",")) {
-    probs.push(`index.html nav (${navIds.join(",")}) !== STATIONS (${ids.join(",")})`);
-  }
-
-  const basicHtml = fs.readFileSync(path.join(SITE, "basic.html"), "utf8");
-  const secIds = [...basicHtml.matchAll(/<section\s+id="([A-Za-z0-9_-]+)"/g)].map(m => m[1]);
-  if (secIds.join(",") !== ids.join(",")) {
-    probs.push(`basic.html sections (${secIds.join(",")}) !== STATIONS (${ids.join(",")})`);
-  }
-
-  for (const id of ids) {
-    const md = path.join(CONTENT, `${id}.md`);
-    if (!fs.existsSync(md)) probs.push(`missing content/${id}.md`);
-  }
-
   const writingMdDir = path.join(CONTENT, "writing");
   const writingOutDir = path.join(SITE, "writing");
   const slugs = fs.existsSync(writingMdDir)
     ? fs.readdirSync(writingMdDir).filter(f => f.endsWith(".md")).map(f => f.slice(0, -3)).sort()
     : [];
+  const ids = Object.keys(STATIONS).filter(id => id !== "writing" || slugs.length); // no posts, no Writing (content.mjs)
+  const indexHtml = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+  const navBlock = indexHtml.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] || "";
+  const navIds = [...navBlock.matchAll(/href="#([A-Za-z0-9_-]+)"/g)].map(m => m[1]);
+  if (navIds.join(",") !== ids.join(",")) {
+    probs.push(`index.html nav (${navIds.join(",")}) should be ${ids.join(",")} (run \`node tools/content.mjs\`)`);
+  }
+
+  const basicHtml = fs.readFileSync(path.join(SITE, "basic.html"), "utf8");
+  const secIds = [...basicHtml.matchAll(/<section\s+id="([A-Za-z0-9_-]+)"/g)].map(m => m[1]);
+  if (secIds.join(",") !== ids.join(",")) {
+    probs.push(`basic.html sections (${secIds.join(",")}) should be ${ids.join(",")} (run \`node tools/content.mjs\`)`);
+  }
+
+  for (const id in STATIONS) {
+    const md = path.join(CONTENT, `${id}.md`);
+    if (!fs.existsSync(md)) probs.push(`missing content/${id}.md`);
+  }
+
   for (const slug of slugs) {
     const htmlFile = path.join(writingOutDir, `${slug}.html`);
     if (!fs.existsSync(htmlFile)) probs.push(`missing compiled site/writing/${slug}.html (run \`node tools/content.mjs\`)`);

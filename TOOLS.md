@@ -27,7 +27,7 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 python3 -m http.server -d site 8080 --bind 127.0.0.1     # serve it
 node tools/serve.mjs                                     # every branch not merged yet, each on a port of its own from 8081 up
 node tools/serve.mjs . --slow 10                         # this folder, with a loading screen that stays for 10 s
-node tools/content.mjs                                   # compile content/*.md -> site/basic.html
+node tools/content.mjs                                   # compile content/*.md -> site/basic.html, and the cabin's menu
 
 # the room
 .venv-blender/bin/python scene/build.py                  # rebuild it, ~1 min
@@ -75,7 +75,7 @@ A **view** is where to look from:
 | View | Shows |
 | --- | --- |
 | `home` | The whole room |
-| `about` `projects` `writing` `links` `colophon` | A station with its panel open |
+| `about` `projects` `writing` `links` `colophon` | A station with its panel open. `writing` is there only while there are posts |
 | `lit-projects` | The home view with that station highlighted |
 | `night-home`, `night-links`, … | Any of these in dark mode, when it is night |
 | `foot@2.2_-2.6_1.6@3.5_-1.4_2.2` | A free camera: `name@eye@target`, in Blender coordinates, saved as `foot.png` |

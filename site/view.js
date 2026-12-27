@@ -6,7 +6,9 @@ import { STATIONS } from "./stations.js";
 
 const from = (key, fallback) => P(...(query.get(key)?.split(",").map(Number) || fallback));
 export const places = { home: { eye: from("eye", [-0.1, -5.0, 1.75]), at: from("at", [0.12, 0, 1.62]) } };
+const menu = [...document.querySelectorAll("#hud nav a")].map(a => a.hash.slice(1));
 for (const [name, { eye, at, box }] of Object.entries(STATIONS)) {
+  if (!menu.includes(name)) continue; // Writing, while there are no posts (tools/content.mjs): the desk is then just a desk
   places[name] = { eye: P(...eye), at: P(...at), box: new THREE.Box3().setFromPoints(box.map(p => P(...p))) };
 }
 
@@ -132,9 +134,9 @@ export function makeView(ui) {
     pick(e) {
       const r = aimRay(e);
       let best = null, least = Infinity;
-      for (const name in STATIONS) {
+      for (const name in places) {
         const { box } = places[name];
-        if (name === goal || box.containsPoint(cam.position) || !r.intersectBox(box, hit)) continue;
+        if (!box || name === goal || box.containsPoint(cam.position) || !r.intersectBox(box, hit)) continue;
         const d = hit.distanceTo(cam.position);
         if (d < least) { least = d; best = name; }
       }
