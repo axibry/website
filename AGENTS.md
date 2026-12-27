@@ -227,4 +227,3 @@ See [PERFORMANCE.md](PERFORMANCE.md) for render-target sizing, culling, and fram
 ## Not done yet
 
 - iOS Safari WebGL2/MRT and discrete/mobile GPU performance are untested (Intel UHD integrated graphics on ChromeOS has been profiled and tuned; see [PERFORMANCE.md](PERFORMANCE.md)).
-- Most of the text in `content/*.md`.
