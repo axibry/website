@@ -486,6 +486,20 @@ try {
       await mob.goto(U + "one-post/?ss=.25");
       await ready(mob);
       const noOverflow = await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+      // On the way to the window it grows, and the moon outside keeps its size, as for anyone who walks up to one. The wider lens that
+      // a phone takes for the other stations would shrink the moon to half of it
+      const widths = () => mob.evaluate(places => places.map(([x, y, z]) => {
+        const [left, right] = [-1, 1].map(side => CABIN.cam.position.clone().set(x + side, z, -y).project(CABIN.cam).x);
+        return right - left;
+      }), [[0.35, 3.2, 2], [-3.2, 95, 9.4]]); // of two metres at the window, and at the moon
+      const far = await widths();
+      await mob.tap('#hud a[href="#about"]');
+      await expect("mobile nav to about", "about", "#about", mob);
+      const arrived = await until(mob, () => CABIN.places.about.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.02), null, 30000);
+      const [pane, moon] = (await widths()).map((v, i) => +(v / far[i]).toFixed(3));
+      check("a phone comes up to the window, and the moon keeps its size", arrived && pane > 1.15 && moon > 0.97 && moon < 1.06, JSON.stringify({ arrived, pane, moon }));
+
       await mob.click('#hud a[href="#projects"]');
       await mob.waitForFunction(
         () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,

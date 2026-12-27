@@ -7,9 +7,9 @@ import { STATIONS } from "./stations.js";
 const from = (key, fallback) => P(...(query.get(key)?.split(",").map(Number) || fallback));
 export const places = { home: { eye: from("eye", [-0.1, -5.0, 1.75]), at: from("at", [0.12, 0, 1.62]) } };
 const menu = [...document.querySelectorAll("#hud nav a")].map(a => a.hash.slice(1));
-for (const [name, { eye, at, box }] of Object.entries(STATIONS)) {
+for (const [name, { eye, at, box, pane }] of Object.entries(STATIONS)) {
   if (!menu.includes(name)) continue; // Writing, while there are no posts (tools/content.mjs): the desk is then just a desk
-  places[name] = { eye: P(...eye), at: P(...at), box: new THREE.Box3().setFromPoints(box.map(p => P(...p))) };
+  places[name] = { eye: P(...eye), at: P(...at), box: new THREE.Box3().setFromPoints(box.map(p => P(...p))), pane };
 }
 
 const deg = Math.PI / 180;
@@ -27,17 +27,17 @@ export function makeView(ui) {
   const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 }; // from -1 to 1: where the lean is to go, and how far it has got
   let finger = matchMedia("(pointer:coarse)").matches; // whether a finger leads it, and not a mouse
   let kept = { x: 0, y: 0 }; // how a finger left home
-  const now = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels, slide
-  const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0];
+  const now = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels, slide, step back
+  const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0];
   const speed = now.map(() => 0);
-  const target = new THREE.Vector3(), tag = new THREE.Vector3(), upright = new THREE.Vector3(0, 1, 0);
+  const target = new THREE.Vector3(), ear = new THREE.Vector3(), tag = new THREE.Vector3(), upright = new THREE.Vector3(0, 1, 0);
 
   // the part of the window left for the room once the HUD and a station's panel have taken theirs
   function fillFrame(out) {
-    const w = innerWidth, h = innerHeight, top = ui.hudHeight();
+    const w = innerWidth, h = innerHeight, top = ui.hudHeight(), usual = w / h > 1.5 ? 50 : w / h > 1 ? 56 : 68;
     if (goal === "home") {
-      out[6] = w / h > 1.5 ? 50 : w / h > 1 ? 56 : 68;
-      out[7] = 0;
+      out[6] = usual;
+      out[7] = out[10] = 0;
       out[8] = -top * 0.35;
       // a narrow picture is a part of the desktop's, and slides across it as a finger leans the view: at the end of the lean its
       // edge is where the desktop's is. This is how far it turns for that, in radians
@@ -45,7 +45,16 @@ export function makeView(ui) {
       return;
     }
     const panel = ui.panelSize(), fw = w - panel.w, fh = h - top - panel.h;
-    const half = Math.max(0.4, (0.6 * fh) / fw);
+    const tall = side => Math.max(0.4, (side * fh) / fw); // half of what it has to show up and down, to show so much to either side
+    const { pane } = places[goal], most = (Math.tan((usual / 2) * deg) * fh) / h; // what home's lens shows up and down
+    let half = tall(0.6);
+    out[10] = 0;
+    if (pane && half > most) {
+      // A narrow picture takes a wider lens than home's. On the way to the window the trees and the moon outside would shrink with it
+      // while the window grew. So the lens stays as it is and the camera further back, where the window and both cats fill the picture
+      half = most;
+      out[10] = Math.max(0, tall(0.54) / most - 1) * pane;
+    }
     out[6] = (2 * Math.atan((half * h) / fh) * 180) / Math.PI;
     out[7] = panel.w / 2;
     out[8] = (panel.h - top) / 2;
@@ -59,8 +68,8 @@ export function makeView(ui) {
     dest[3] = at.x; dest[4] = at.y; dest[5] = at.z;
     fillFrame(dest);
     let moving = false, far = false;
-    for (let i = 0; i < 10; i++) {
-      const to = dest[i], d = now[i] - to, near = i < 6 || i > 8 ? 0.0005 : 0.05; // metres and radians; degrees and pixels
+    for (let i = 0; i < now.length; i++) {
+      const to = dest[i], d = now[i] - to, near = i < 6 || i > 8 ? 0.0005 : 0.05; // metres, radians and shares; degrees and pixels
       if (snap || calm.matches || (Math.abs(d) < near && Math.abs(speed[i]) < near)) {
         now[i] = to;
         speed[i] = 0;
@@ -88,9 +97,11 @@ export function makeView(ui) {
     const w = innerWidth, h = innerHeight, reach = goal === "home" ? 1 : 0.5;
     cam.position.fromArray(now, 0);
     target.fromArray(now, 3);
+    cam.position.lerp(target, -now[10]);
     const d = cam.position.distanceTo(target);
     cam.position.x += lean.x * d * 0.14 * reach;
     cam.position.y -= lean.y * d * 0.06 * reach;
+    ear.copy(cam.position).lerp(target, now[10] / (1 + now[10]));
     cam.lookAt(target);
     if (now[9] && lean.x) cam.rotateOnWorldAxis(upright, -lean.x * now[9]);
     cam.fov = now[6];
@@ -127,6 +138,7 @@ export function makeView(ui) {
   travel(0, true);
   return {
     now,
+    ear, // where the visitor stands, and hears the room from: the camera's place, but for the step back
     get goal() { return goal; },
     get lit() { return lit; },
     get travelling() { return flying; },
