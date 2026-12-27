@@ -75,6 +75,7 @@ const check = (what, ok, detail = "") => {
 };
 
 function watch(page, tag) {
+  page.setDefaultTimeout(LONG);
   page.on("pageerror", e => {
     bad++;
     console.log("FAIL", `${tag} pageerror:`, e.message);
@@ -92,13 +93,17 @@ function watch(page, tag) {
   });
 }
 
+// How long to wait for anything, in ms. A wait ends as soon as it can, so a long limit costs time only when something is broken, and a
+// short one fails on a slow computer when nothing is: with software rendering the browser may take seconds over a single frame
+const LONG = 90000;
+
 const p = await b.newPage({ viewport: { width: 800, height: 450 } });
 watch(p, "desktop");
 // ready: drawing, and past the loading screen
 const ready = (page = p) => page.waitForFunction("window.CABIN&&CABIN.frames>6&&!document.documentElement.classList.contains(\"loading\")", null, { timeout: 120000 });
-// wait until fn(arg) holds in the page, 10 s at most, and say whether it did. Polled every 50 ms rather than on animation
+// wait until fn(arg) holds in the page, and say whether it did. Polled every 50 ms rather than on animation
 // frames, which the hand-driven clock holds back
-const until = (page, fn, arg, timeout = 10000) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(() => true, () => false);
+const until = (page, fn, arg, timeout = LONG) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(() => true, () => false);
 
 // The page's requestAnimationFrame, driven by hand once parked: __tick(steps, ms) draws that many frames of that length at
 // once, so frame rates, and holding still, are counted rather than waited for (groups 4 and 6)
@@ -177,17 +182,17 @@ const middle = k =>
 const waitNight = async (to, trigger) => {
   await trigger();
   return p.evaluate(
-    to =>
+    ([to, LONG]) =>
       new Promise(done => {
         const all = [];
         const t0 = performance.now();
         const look = () => {
           all.push(CABIN.night);
-          all.at(-1) === to || performance.now() - t0 > 60000 ? done(all) : requestAnimationFrame(look);
+          all.at(-1) === to || performance.now() - t0 > LONG ? done(all) : requestAnimationFrame(look);
         };
         look();
       }),
-    to
+    [to, LONG]
   );
 };
 
@@ -310,7 +315,7 @@ try {
       );
 
       await p.click("#sound");
-      await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+      await p.waitForFunction(() => CABIN.sound === "on");
       const onSt = await p.evaluate(() => ({
         state: CABIN.sound,
         pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
@@ -341,7 +346,7 @@ try {
         JSON.stringify(waitSt)
       );
       await p.click("#sound");
-      await p.waitForFunction(() => CABIN.sound === "on", null, { timeout: 30000 });
+      await p.waitForFunction(() => CABIN.sound === "on");
       const resumeSt = await p.evaluate(() => ({
         state: CABIN.sound,
         pressed: document.getElementById("sound")?.getAttribute("aria-pressed"),
@@ -467,13 +472,12 @@ try {
         JSON.stringify({ ...lean, idle })
       );
       await rp.emulateMedia({ colorScheme: "dark" });
-      const first = await rp.evaluate(async () => {
-        for (let i = 0; i < 300 && !(CABIN.night > 0); i++) {
-          window.__tick(1);
-          await new Promise(r => setTimeout(r, 10)); // let the page hear of the change
-        }
-        return CABIN.night;
+      // the page hears of the change with the browser's next frame, which can be seconds away
+      await until(rp, () => {
+        window.__tick(1);
+        return CABIN.night > 0;
       });
+      const first = await rp.evaluate(() => CABIN.night);
       const after = await drawn();
       check("reduced motion goes straight to night, then holds still", first === 1 && after === 0, `night=${first} frames/2s=${after}`);
       await ctx.close();
@@ -496,7 +500,7 @@ try {
       const far = await widths();
       await mob.tap('#hud a[href="#about"]');
       await expect("mobile nav to about", "about", "#about", mob);
-      const arrived = await until(mob, () => CABIN.places.about.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.02), null, 30000);
+      const arrived = await until(mob, () => CABIN.places.about.eye.toArray().every((v, i) => Math.abs(CABIN.now[i] - v) < 0.02));
       const [pane, moon] = (await widths()).map((v, i) => +(v / far[i]).toFixed(3));
       check("a phone comes up to the window, and the moon keeps its size", arrived && pane > 1.15 && moon > 0.97 && moon < 1.06, JSON.stringify({ arrived, pane, moon }));
 
@@ -504,7 +508,7 @@ try {
       await mob.waitForFunction(
         () => document.getElementById("panel").getBoundingClientRect().bottom <= innerHeight + 2,
         null,
-        { timeout: 30000, polling: 200 }
+        { polling: 200 }
       );
       const panelRect = await mob.evaluate(() => {
         const r = document.getElementById("panel").getBoundingClientRect();
@@ -528,14 +532,20 @@ try {
         const v = CABIN.cam.position.clone().set(x, z, -y).project(CABIN.cam);
         return [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((0.5 - v.y * 0.5) * innerHeight)];
       }), [[-3, 0.5, 0.7], [-2.4, -2.48, 0.3]]); // where on the screen the bed is, and the near end of the trunk
+      // home again, with the flight there over: on the way the camera may already be as far to the side as the lean takes it, while the
+      // bed isn't in the picture yet. leant: as far to the left as it goes
+      const settled = leant => until(mob, leant => {
+        const { eye, at } = CABIN.places.home;
+        return CABIN.goal === "home" && [...eye, ...at].every((v, i) => Math.abs(CABIN.now[i] - v) < 0.01) && (!leant || eye.x - CABIN.cam.position.x > 0.7);
+      }, leant);
+      await settled(false);
       const [before] = await spots();
       for (let i = 0; i < 2; i++) {
         await touch("touchStart", { x: 40, y: 500 });
         for (const x of [140, 240, 350]) await touch("touchMove", { x, y: 520 });
         await touch("touchEnd");
       }
-      const there = () => until(mob, () => CABIN.places.home.eye.x - CABIN.cam.position.x > 0.7 && CABIN.goal === "home", null, 30000);
-      const leant = await there(), [bed, trunk] = await spots();
+      const leant = await settled(true), [bed, trunk] = await spots();
       check(
         "swipes lean the view as far as the bed, and no further than a desktop's picture goes",
         leant && before[0] < 0 && bed[0] > 40 && bed[0] < 200 && trunk[0] < 0,
@@ -545,7 +555,7 @@ try {
       await touch("touchEnd");
       await expect("a tap on the bed", "links", "#links", mob);
       await mob.tap("#panel .close"); // a click would bring a mouse, and the view leans after that
-      check("back home, the view is as the finger left it", await there(), String(await mob.evaluate(() => CABIN.cam.position.x)));
+      check("back home, the view is as the finger left it", await settled(true), String(await mob.evaluate(() => CABIN.cam.position.x)));
       await mob.close();
     }
 

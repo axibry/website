@@ -18,7 +18,7 @@ Everything in `tools/`, and the Blender scripts that are run by hand. Run them f
 | know what a change costs | `bench.mjs` on both versions with `--root`, in turns ([PERFORMANCE.md](PERFORMANCE.md)) |
 | change the words round the window | `script.mjs`, to see them written out first ([SCRIPT.md](SCRIPT.md)) |
 | bring the committed pictures up to date | `art.mjs`, once a new look is settled |
-| test | `lint.mjs` after every change, `check.mjs --fast` before a commit. The deploy runs `check.mjs` without it |
+| test | `lint.mjs` after every change, `check.mjs --fast` before a commit. The deploy runs `check.mjs` without it, so after changing `check.mjs` itself do so too: a wait that held with `--fast` ended too soon there, and the deploy failed |
 
 ## Commands
 
@@ -154,7 +154,7 @@ What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#command
 
 ## When a tool fails
 
-- **`check.mjs` stops with `page.click: Timeout 30000ms exceeded`:** rerun it with nothing else going on before suspecting your change. In software rendering, the first click while the camera flies can take 4 to 10 s on a 4-core laptop, and a second browser running beside it makes that worse.
+- **`check.mjs` stops with `page.click: Timeout 90000ms exceeded`:** rerun it with nothing else going on before suspecting your change. In software rendering, the first click while the camera flies can take 4 to 10 s on a 4-core laptop, and a second browser running beside it makes that worse.
 - **`check.mjs` says it is stuck:** run it again. It gives up when no check has finished for three minutes. Until December 2026 Chrome froze now and then while it recorded the beast's steps, with nothing wrong on the site: a recording that began at once could wait for ever for the browser's own 3D sound tables (`headStart` in `sound.js` cures it).
 - **A large picture times out:** don't run two large `shot.mjs` renders in parallel, because they compete for the processor. If a single one times out, lower the supersampling.
 - **`--gpu` renders come out black or in scattered triangles:** compare with a SwiftShader render of the same view. When only the card's is wrong, the Linux container's graphics are at fault, not the page, and restarting the machine has fixed it. Timings taken in that state mean nothing, even with no GL error.
