@@ -570,6 +570,20 @@ async function phone() {
   await page.tap("#panel .close"); // a click would bring a mouse, and the view leans after that
   const home = await comesTo(page, "home"), again = await look();
   check("back home, the view is as the finger left it", home && again.left === after.left, JSON.stringify({ after, again }));
+
+  // A mouse leans a window of this shape just as far: how much the view turns depends on the window, not on what leads it
+  await page.evaluate(() => addEventListener("pointermove", e => { window.__mouse = e.clientX; }, true));
+  const mouse = async x => {
+    await page.mouse.move(x, 440);
+    await until(page, x => window.__mouse === x, x);
+    return look();
+  };
+  const right = await mouse(389), left = await mouse(0);
+  check(
+    "a mouse leans a narrow window as far as a finger does",
+    right.left < -0.6 && Math.abs(left.left - after.left) < 0.02 && Math.abs(left.bed[0] - after.bed[0]) < 8,
+    JSON.stringify({ after, right, left })
+  );
 }
 
 // ---- how often it draws while nobody does anything, and who in the room answers a click. All of it takes less than two minutes by the

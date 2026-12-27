@@ -17,7 +17,7 @@ const STIFF = 4.6;      // the spring's pace
 const FOLLOW = 2.45;    // how quickly the view leans after the pointer, per second
 const HOLD = 6;         // and after a finger, which expects the room to come along
 const SWIPE = 260;      // pixels that a finger drags from the middle to the end of the lean: the middle of the room then keeps up with it
-const WIDE = 42 * deg;  // half of what a desktop's window shows from home, side to side
+const WIDE = 42 * deg;  // half of what a wide window shows from home, side to side
 const FADE = 7;         // how quickly a highlight comes and goes, per second
 
 const clamp = v => Math.max(-1, Math.min(1, v));
@@ -39,9 +39,9 @@ export function makeView(ui) {
       out[6] = usual;
       out[7] = out[10] = 0;
       out[8] = -top * 0.35;
-      // a narrow picture is a part of the desktop's, and slides across it as a finger leans the view: at the end of the lean its
-      // edge is where the desktop's is. This is how far it turns for that, in radians
-      out[9] = finger ? Math.max(0, WIDE - Math.atan((Math.tan((out[6] / 2) * deg) * w) / h)) : 0;
+      // a narrower window shows less of the sides. There the lean turns the view as well, and at its end the picture's edge is
+      // where a wide window's is. This is how far it turns for that, in radians
+      out[9] = Math.max(0, WIDE - Math.atan((Math.tan((out[6] / 2) * deg) * w) / h));
       return;
     }
     const panel = ui.panelSize(), fw = w - panel.w, fh = h - top - panel.h;
