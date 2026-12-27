@@ -12,17 +12,25 @@ for (const [name, { eye, at, box }] of Object.entries(STATIONS)) {
   places[name] = { eye: P(...eye), at: P(...at), box: new THREE.Box3().setFromPoints(box.map(p => P(...p))) };
 }
 
+const deg = Math.PI / 180;
 const STIFF = 4.6;      // the spring's pace
 const FOLLOW = 2.45;    // how quickly the view leans after the pointer, per second
+const HOLD = 6;         // and after a finger, which expects the room to come along
+const SWIPE = 260;      // pixels that a finger drags from the middle to the end of the lean: the middle of the room then keeps up with it
+const WIDE = 42 * deg;  // half of what a desktop's window shows from home, side to side
 const FADE = 7;         // how quickly a highlight comes and goes, per second
+
+const clamp = v => Math.max(-1, Math.min(1, v));
 
 export function makeView(ui) {
   let goal = "home", lit = null, glow = 0, flying = false;
-  const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
-  const now = [0, 0, 0, 0, 0, 0, 50, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels
-  const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0];
+  const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 }; // from -1 to 1: where the lean is to go, and how far it has got
+  let finger = matchMedia("(pointer:coarse)").matches; // whether a finger leads it, and not a mouse
+  let kept = { x: 0, y: 0 }; // how a finger left home
+  const now = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0]; // eye, target, field of view, offset of the picture's centre in pixels, slide
+  const dest = [0, 0, 0, 0, 0, 0, 50, 0, 0, 0];
   const speed = now.map(() => 0);
-  const target = new THREE.Vector3(), tag = new THREE.Vector3();
+  const target = new THREE.Vector3(), tag = new THREE.Vector3(), upright = new THREE.Vector3(0, 1, 0);
 
   // the part of the window left for the room once the HUD and a station's panel have taken theirs
   function fillFrame(out) {
@@ -31,6 +39,9 @@ export function makeView(ui) {
       out[6] = w / h > 1.5 ? 50 : w / h > 1 ? 56 : 68;
       out[7] = 0;
       out[8] = -top * 0.35;
+      // a narrow picture is a part of the desktop's, and slides across it as a finger leans the view: at the end of the lean its
+      // edge is where the desktop's is. This is how far it turns for that, in radians
+      out[9] = finger ? Math.max(0, WIDE - Math.atan((Math.tan((out[6] / 2) * deg) * w) / h)) : 0;
       return;
     }
     const panel = ui.panelSize(), fw = w - panel.w, fh = h - top - panel.h;
@@ -38,6 +49,7 @@ export function makeView(ui) {
     out[6] = (2 * Math.atan((half * h) / fh) * 180) / Math.PI;
     out[7] = panel.w / 2;
     out[8] = (panel.h - top) / 2;
+    out[9] = 0;
   }
 
   // a critically damped spring. Returns true while it is still travelling
@@ -47,8 +59,8 @@ export function makeView(ui) {
     dest[3] = at.x; dest[4] = at.y; dest[5] = at.z;
     fillFrame(dest);
     let moving = false, far = false;
-    for (let i = 0; i < 9; i++) {
-      const to = dest[i], d = now[i] - to, near = i < 6 ? 0.0005 : 0.05; // metres; then degrees and pixels
+    for (let i = 0; i < 10; i++) {
+      const to = dest[i], d = now[i] - to, near = i < 6 || i > 8 ? 0.0005 : 0.05; // metres and radians; degrees and pixels
       if (snap || calm.matches || (Math.abs(d) < near && Math.abs(speed[i]) < near)) {
         now[i] = to;
         speed[i] = 0;
@@ -58,7 +70,7 @@ export function makeView(ui) {
       now[i] = to + (d + q) * decay;
       speed[i] = (speed[i] - STIFF * q) * decay;
       moving = true;
-      if (Math.abs(d) > (i < 6 ? 0.02 : 0.5)) far = true;
+      if (i < 9 && Math.abs(d) > (i < 6 ? 0.02 : 0.5)) far = true;
     }
     flying = far;
     return moving;
@@ -66,8 +78,7 @@ export function makeView(ui) {
 
   // the view leans a little toward the pointer
   function follow(dt) {
-    if (calm.matches) return false;
-    const k = 1 - Math.exp(-FOLLOW * dt);
+    const k = calm.matches ? 1 : 1 - Math.exp(-(finger ? HOLD : FOLLOW) * dt);
     lean.x += (pointer.x - lean.x) * k;
     lean.y += (pointer.y - lean.y) * k;
     return Math.hypot(pointer.x - lean.x, pointer.y - lean.y) > 0.002;
@@ -81,6 +92,7 @@ export function makeView(ui) {
     cam.position.x += lean.x * d * 0.14 * reach;
     cam.position.y -= lean.y * d * 0.06 * reach;
     cam.lookAt(target);
+    if (now[9] && lean.x) cam.rotateOnWorldAxis(upright, -lean.x * now[9]);
     cam.fov = now[6];
     cam.setViewOffset(w, h, now[7], now[8], w, h);
     cam.updateMatrixWorld();
@@ -118,9 +130,30 @@ export function makeView(ui) {
     get goal() { return goal; },
     get lit() { return lit; },
     get travelling() { return flying; },
-    go(name) { if (name !== goal) { goal = name; flying = !calm.matches; } },
+    go(name) {
+      if (name === goal) return;
+      if (finger) { // a station starts straight, and home is found as it was left. A mouse says for itself where to lean
+        if (goal === "home") kept = { ...pointer };
+        Object.assign(pointer, name === "home" ? kept : { x: 0, y: 0 });
+      }
+      goal = name;
+      flying = !calm.matches;
+    },
     light(name) { lit = name; },
-    lookToward(x, y) { pointer.x = x; pointer.y = y; },
+    // a mouse is here, from -1 to 1 across the window. With less motion it moves nothing, and only a finger leans the view
+    lookToward(x, y) {
+      if (calm.matches) return;
+      finger = false;
+      pointer.x = x;
+      pointer.y = y;
+    },
+    // a finger has dragged the room this many pixels along: lean as for a mouse on the side that it comes from. When the finger
+    // lets go the lean stays, or what it has brought in couldn't be tapped
+    drag(x, y) {
+      finger = true;
+      pointer.x = clamp(pointer.x - x / SWIPE);
+      pointer.y = clamp(pointer.y - y / SWIPE);
+    },
 
     // one step of dt seconds. Returns true if the picture is still changing
     step(dt, snap) {

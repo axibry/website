@@ -1,5 +1,5 @@
 // node tools/check.mjs [--lofi] [--fast] : clicks through the site in a headless browser (stations, a cat, nav, Back, Escape, deep links,
-// dark mode, #theme toggle and its memory, reduced motion, idle frame throttling, mobile viewport, and no-JS basic.html).
+// dark mode, #theme toggle and its memory, reduced motion, idle frame throttling, a phone and its swipes, and no-JS basic.html).
 // Exits 1 if anything fails, or if no check has finished for three minutes. Takes a few minutes without a GPU, nearly all of
 // it in the 3D cabin: --fast runs the same checks on a quicker renderer (browser.mjs), in about 2. With --lofi it checks only
 // the plain pages (basic.html and the writing posts, their pictures, 404s and console), in seconds: for changes to them alone
@@ -447,6 +447,25 @@ try {
         desk.menu === "#about #projects #links #colophon" && desk.led === "home" && !desk.hand && !desk.lit && desk.goal === "home" && desk.hash === "",
         JSON.stringify(desk)
       );
+
+      // A finger leans the view, which stops where the finger does, without drifting on
+      const lean = await rp.evaluate(() => {
+        const send = (type, clientX) => document.getElementById("gl").dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 7, isPrimary: true, clientX, clientY: 250 }));
+        send("pointerdown", 500);
+        send("pointermove", 450);
+        send("pointermove", 400);
+        window.__tick(5);
+        const held = CABIN.cam.position.x;
+        send("pointerup", 400);
+        window.__tick(30, 100);
+        return { held, after: CABIN.cam.position.x, goal: CABIN.goal };
+      });
+      const idle = await drawn();
+      check(
+        "reduced motion: the view leans with a finger, and stops with it",
+        lean.held > 0.1 && lean.after === lean.held && lean.goal === "home" && idle === 0,
+        JSON.stringify({ ...lean, idle })
+      );
       await rp.emulateMedia({ colorScheme: "dark" });
       const first = await rp.evaluate(async () => {
         for (let i = 0; i < 300 && !(CABIN.night > 0); i++) {
@@ -462,7 +481,7 @@ try {
 
     // 5. Mobile viewport (390x800), with the longest menu: no horizontal overflow, bottom-sheet panel opens & closes
     {
-      const mob = await b.newPage({ viewport: { width: 390, height: 800 } });
+      const mob = await b.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true });
       watch(mob, "mobile");
       await mob.goto(U + "one-post/?ss=.25");
       await ready(mob);
@@ -485,6 +504,34 @@ try {
       );
       await mob.click("#panel .close");
       await expect("mobile close panel", "home", "", mob);
+
+      // A finger leans the view, and a phone's narrow picture slides along: two swipes bring in the bed, which it doesn't show at
+      // first, and stop where a desktop's picture ends, short of the trunk. They open nothing; a tap on the bed does, and back home
+      // the view is as the finger left it. With real touches, so that it shows if the browser takes them for its own
+      const cdp = await mob.context().newCDPSession(mob);
+      const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      const spots = () => mob.evaluate(places => places.map(([x, y, z]) => {
+        const v = CABIN.cam.position.clone().set(x, z, -y).project(CABIN.cam);
+        return [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((0.5 - v.y * 0.5) * innerHeight)];
+      }), [[-3, 0.5, 0.7], [-2.4, -2.48, 0.3]]); // where on the screen the bed is, and the near end of the trunk
+      const [before] = await spots();
+      for (let i = 0; i < 2; i++) {
+        await touch("touchStart", { x: 40, y: 500 });
+        for (const x of [140, 240, 350]) await touch("touchMove", { x, y: 520 });
+        await touch("touchEnd");
+      }
+      const there = () => until(mob, () => CABIN.places.home.eye.x - CABIN.cam.position.x > 0.7 && CABIN.goal === "home", null, 30000);
+      const leant = await there(), [bed, trunk] = await spots();
+      check(
+        "swipes lean the view as far as the bed, and no further than a desktop's picture goes",
+        leant && before[0] < 0 && bed[0] > 40 && bed[0] < 200 && trunk[0] < 0,
+        JSON.stringify({ leant, before, bed, trunk })
+      );
+      await touch("touchStart", { x: bed[0], y: bed[1] });
+      await touch("touchEnd");
+      await expect("a tap on the bed", "links", "#links", mob);
+      await mob.tap("#panel .close"); // a click would bring a mouse, and the view leans after that
+      check("back home, the view is as the finger left it", await there(), String(await mob.evaluate(() => CABIN.cam.position.x)));
       await mob.close();
     }
 
@@ -586,14 +633,29 @@ try {
         JSON.stringify(woken)
       );
 
+      // A finger leans a station too, opens nothing with it, and once the view has come to rest nothing is drawn again
+      const leaned = await fp.evaluate(passes => {
+        const send = (type, clientX) => document.getElementById("gl").dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 7, isPrimary: true, clientX, clientY: 200 }));
+        send("pointerdown", 100);
+        send("pointermove", 200);
+        send("pointermove", 260);
+        send("pointerup", 260);
+        window.__tick(30, 100);
+        const a = CABIN.frames;
+        window.__tick(60, 1000 / 60);
+        return { fps: (CABIN.frames - a) / passes, off: CABIN.cam.position.distanceTo(CABIN.places.colophon.eye), goal: CABIN.goal };
+      }, passes);
+      check("#colophon leans with a finger, and comes to rest", leaned.fps === 0 && leaned.off > 0.05 && leaned.goal === "colophon", JSON.stringify(leaned));
+
       // Writing desk (#writing in daytime) should tick at IDLE (~30 fps)
       await fp.click('#hud a[href="#writing"]');
-      const fpsWriting = await fp.evaluate(passes => {
+      const { fps: fpsWriting, off } = await fp.evaluate(passes => {
         window.__tick(80, 100);
         const a = CABIN.frames;
         window.__tick(60, 1000 / 60);
-        return (CABIN.frames - a) / Math.max(1, passes);
+        return { fps: (CABIN.frames - a) / Math.max(1, passes), off: CABIN.cam.position.distanceTo(CABIN.places.writing.eye) };
       }, passes);
+      check("the next station starts straight", off < 0.001, `off by ${off} m`);
       const listed = await fp.evaluate(() => ({ goal: CABIN.goal, posts: [...document.querySelectorAll('#words a[href^="writing/"]')].map(a => a.getAttribute("href")) }));
       check("with a post, Writing is there and lists it", listed.goal === "writing" && listed.posts.join() === `writing/${POST}.html`, JSON.stringify(listed));
       check("idle writing desk throttles to ~30 fps", fpsWriting >= 25 && fpsWriting <= 35, `fps=${fpsWriting}`);

@@ -60,8 +60,8 @@ node tools/listen.mjs --heard steps,breath all 24 --from 12  # can these be hear
 # timing and testing
 node tools/bench.mjs home,night-home                     # time a frame (median ms), ~1 min (--gpu: on the graphics card)
 node tools/lint.mjs                                      # static GLB, material/texture, station & asset checks, <1 s
-node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, mobile, no-JS), ~7 min
-node tools/check.mjs --fast                              # the same checks on the quicker renderer, ~2 min
+node tools/check.mjs                                     # browser test (nav, theme, sound, idle fps, phone and swipes, no-JS), ~7 min
+node tools/check.mjs --fast                              # the same checks on the quicker renderer, ~3 min
 node tools/check.mjs --lofi                              # only the plain pages (basic.html, writing posts): no 3D cabin, ~3 s
 ```
 
@@ -91,7 +91,7 @@ A **view** is where to look from:
 - **Ask for all the cameras in one go.** With the same theme and parameters they share a page, so the room loads only once. At 900×506 with `--fast` the first picture takes 6 to 10 s and each further one 0.4 s; without it a further one takes about 2 s. Another station, the other theme or other parameters load the room again. Note that `&…` parameters are stripped from output filenames (`night-about&moon=0.25` and `night-about&moon=0` both write `night-about.png`), so use separate output directories or distinct free-camera `name@eye@target` names when comparing parameter variants. If a page fails, the rest of its pictures fail with it: the `FAIL` line names them.
 - Use supersampling 1.25 for drafts.
 - Make close-ups wider than 760 px; at or below that the taller phone HUD hides the top of the picture.
-- For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges.
+- For phones, try `390 800`. `home` uses a wider lens there, so check it when moving things near the edges. A finger can lean that view: `left@-.8_-5_1.75@-2.04_-.16_1.62` and `right@.6_-5_1.75@2.24_-.28_1.62` are the two ends on a phone.
 - Put scratch renders outside the repo (e.g. `/tmp/previews`).
 - **Pictures repeat, byte for byte**, on SwiftShader and with `--fast`. After a refactor, compare renders from before and after with `cmp`, or with `compare.mjs`. Two patches of `home` don't always repeat: on SwiftShader the rug by the stove, at the bottom right (170×30 px of 1200×674, by at most 12/255, by day or night), and once with `--fast` the cushion beside the table. If only those differ, compare `master` with itself before you blame the change. `art.mjs` very nearly repeats: of its 26 `basic.html` pictures made twice in a row, two differed in one spot about 15 px across, by at most 6/255. Don't commit a picture that changed when the room didn't (`git checkout` it), as `trim-*.webp` did at the December 2026 remake: a few levels all over, from unchanged patterns.
 
@@ -162,6 +162,7 @@ What to do before committing a `cabin.glb` is under [Commands](AGENTS.md#command
 ## Writing a tool
 
 - `tools/site.mjs` gives it versions, the names of the views and pictures of them; `tools/browser.mjs` gives it a browser, with `--fast` and `--gpu`.
+- To test a swipe, open a page with `hasTouch` and send real touches (`Input.dispatchTouchEvent`, as `check.mjs` does). Pointer events made in the page don't show when the browser takes a swipe for its own scrolling. How far the view leans shows in `CABIN.cam.position`, against `CABIN.places.home.eye`.
 - To test logic that depends on time (the slow-card check, the 30 fps limit), replace `requestAnimationFrame` with a fake clock through Playwright's `addInitScript`, and count `CABIN.frames` (`handClock` in `check.mjs`). Checks never wait a fixed time: they wait for the page's state (`until`, `expect`), or count frames on that clock.
 - Say at the top of its file how to use it, and add it to the two lists at the top of this page.
 
