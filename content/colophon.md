@@ -1,6 +1,6 @@
 # Colophon
 
-The cabin is modelled by a Python script in Blender and drawn live in the browser with Three.js. The flat colour, hatching and ink lines are shaders; the rugs, banners and alien script are drawn in code.
+The cabin is modelled by a Python script in Blender and drawn live in the browser with Three.js. The flat color, hatching and ink lines are shaders; the rugs, banners and alien script are drawn in code.
 
 It owes a great deal to [Moebius](https://www.moebius.fr/), [<cite>Kill Six Billion Demons</cite>](https://killsixbilliondemons.com/), [<cite>Sable</cite>](https://store.steampowered.com/app/757310/Sable/) and [<cite>In Other Waters</cite>](https://store.steampowered.com/app/890720/In_Other_Waters/).
 

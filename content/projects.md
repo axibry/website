@@ -6,4 +6,4 @@ A web app for exploring music on Spotify. You plant a seed, such as "make me a c
 
 ## [Spotify Playlist MCP](https://github.com/axibry/spotify-playlist-mcp)
 
-A small server that lets Claude build private Spotify playlists from exact tracks. It checks that each one is the version you asked for, then reads the playlist back to confirm it matches.
+A small server that lets Claude build private Spotify playlists from exact tracks, unlike the standard Spotify connector. It checks that each one is the version you asked for, then reads the playlist back to confirm it matches.
