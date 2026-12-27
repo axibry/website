@@ -184,6 +184,7 @@ export const ink = {
   tI: { value: null },
   res: { value: new THREE.Vector2() },
   lw: { value: 1 },
+  pen: { value: 1 },
   time: shared.time,
   night: shared.night,
   NL: { value: NIGHT.map(() => new THREE.Vector3()) },
@@ -217,6 +218,10 @@ const MAX_PIXELS = 3840 * 2160;
 let supersample = +query.get("ss") || 2;
 let lastK = supersample;
 let targets;
+// A narrow window takes a wide lens (view.js), up to 96 degrees at a station on a phone, and the room gets smaller for it. The pen has to
+// follow, or a rib of the robot's, 4 pixels wide there, disappears under its own outline. PLAIN: up to this lens it stays as it is
+const PLAIN = 58;
+let hatch = 1; // half the width of a hatching line, before that
 
 export function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
@@ -258,7 +263,7 @@ export function resize() {
   ink.res.value.set(W, H);
   const s = Math.max(0.75, H / k / 1000) * k; // line widths follow the window's height
   ink.lw.value = 1.5 * s;
-  shared.px.value = 0.62 * s;
+  hatch = 0.62 * s;
   cam.aspect = w / h;
 }
 
@@ -622,6 +627,9 @@ export function warmup(step) {
 
 export function paint() {
   cam.updateProjectionMatrix();
+  const half = Math.PI / 360;
+  ink.pen.value = Math.min(1, Math.tan(PLAIN * half) / Math.tan(cam.fov * half));
+  shared.px.value = hatch * ink.pen.value;
   ink.unproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   if (shared.night.value > 0) {
     _midRay.set(0, 0, 1, 1).applyMatrix4(ink.unproject.value);

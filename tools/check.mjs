@@ -174,14 +174,26 @@ function handClock(drawing) {
     }
     return false;
   };
-  // draws what the page shows now, and says how many colours there are in a small copy of it, 32 by 18: about 500 in a good picture, and one in a blank one
-  window.__show = async () => {
-    const { paint } = await import("./stage.js"), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  // draws what the page shows now, and gives a part of it (left, top, width and height, from 0 to 1) back as pixels, scaled to so many
+  const picture = async ([x, y, w, h], across, down) => {
+    const { paint } = await import("./stage.js"), copy = document.createElement("canvas"), gl = document.getElementById("gl");
+    copy.width = across ?? Math.round(w * gl.width);
+    copy.height = down ?? Math.round(h * gl.height);
+    const g = copy.getContext("2d", { willReadFrequently: true });
     drawing = true;
     paint();
     drawing = false;
-    small.drawImage(document.getElementById("gl"), 0, 0, 32, 18);
-    return new Set(new Uint32Array(small.getImageData(0, 0, 32, 18).data.buffer)).size;
+    g.drawImage(gl, x * gl.width, y * gl.height, w * gl.width, h * gl.height, 0, 0, copy.width, copy.height);
+    return g.getImageData(0, 0, copy.width, copy.height).data;
+  };
+  // how many colours there are in a small copy of it, 32 by 18: about 500 in a good picture, and one in a blank one
+  window.__show = async () => new Set(new Uint32Array((await picture([0, 0, 1, 1], 32, 18)).buffer)).size;
+  // how much of a part of it is as dark as the pen, from 0 to 1
+  window.__ink = async part => {
+    const c = await picture(part);
+    let dark = 0;
+    for (let i = 0; i < c.length; i += 4) if (Math.max(c[i], c[i + 1], c[i + 2]) < 70) dark++;
+    return (dark * 4) / c.length;
   };
 }
 
@@ -475,8 +487,8 @@ async function calm() {
 
 // ---- a small upright screen (390x800) and real touches, with the longest menu
 async function phone() {
-  const page = await visitor({ viewport: { width: 390, height: 800 }, hasTouch: true });
-  await enter(page, "one-post/?ss=.25");
+  const page = await visitor({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, hasTouch: true });
+  await enter(page, "one-post/?ss=2");
   const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
   // On the way to the window it grows, and the moon outside keeps its size, as for anyone who walks up to one. The wider lens that a phone
@@ -500,6 +512,17 @@ async function phone() {
     return { width: Math.round(width), top: Math.round(top), bottom: Math.round(bottom) };
   });
   check("mobile layout & bottom-sheet panel", noOverflow && sheet.width >= 380 && sheet.top > 150 && sheet.bottom <= 800, JSON.stringify({ noOverflow, sheet }));
+
+  // The lens is so wide at a station that the robot's ribs are 4 pixels thick. With a desktop's pen two thirds of his chest was ink (64% as it
+  // is measured here, 44% with a finer one)
+  await page.tap('#hud a[href="#colophon"]');
+  await comesTo(page, "colophon");
+  const ink = await page.evaluate(([x, y, z]) => {
+    const { cam } = CABIN, heart = cam.position.clone().set(x, z, -y), metre = 1 / (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(heart)); // in heights of the screen
+    const v = heart.project(cam), across = (metre * innerHeight) / innerWidth;
+    return window.__ink([v.x / 2 + 0.5 - 0.14 * across, 0.5 - v.y / 2 - 0.08 * metre, 0.28 * across, 0.36 * metre]); // from his collar to his hips
+  }, [1.958, 2.359, 0.412]);
+  check("the robot's ribs show on a phone", ink < 0.54, `${Math.round(ink * 100)}% of his chest is ink`);
   await page.tap("#panel .close");
   await expect(page, "mobile close panel", "home");
 
