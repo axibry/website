@@ -1,5 +1,9 @@
 # Projects
 
+## [This website](https://github.com/axibry/website)
+
+Built with Python scripts in Blender and rendered live in Three.js.
+
 ## [Clotho](https://github.com/axibry/clotho)
 
 A web app for exploring music on Spotify. You plant a seed, such as "make me a cumbia playlist", and an AI agent plays a first round. The places where your likes cluster grow into threads, which go deeper or branch out.
